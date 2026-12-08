@@ -313,7 +313,7 @@ function renderSt(){let h='<table><thead><tr><th>라인</th>'+TFS.map(t=>`<th>${
 
 /* ---------- 60MA 셋업 ---------- */
 let SETUP=null;
-function calcSetup(){const A=D[curTf];if(!A||!A.mp[60])return null;const P=A.c.at(-1),[m60,m60p]=A.mp[60],fc=A.fc[60],long=P>=m60;const ma=p=>A.mp[p]?.[0];
+function calcSetup(){const A=D[curTf];if(!A||!A.mp[60])return null;const P=A.c.at(-1),[m60,m60p]=A.mp[60],fc=A.fc[60],long=m60>m60p?P>=m60*0.99:P>=m60*1.01;const ma=p=>A.mp[p]?.[0];
  const en=fc[3],zl=Math.min(fc[0],fc[7]),zh=Math.max(fc[0],fc[7]);
  let sl;if(long){const c=[80,120,240].map(ma).filter(v=>v&&v<en*0.996);sl=(c.length?Math.max(...c):en*0.99)*0.997}else{const c=[80,120,240].map(ma).filter(v=>v&&v>en*1.004);sl=(c.length?Math.min(...c):en*1.01)*1.003}
  const all=[];TFS.forEach(([k,n])=>{const B=D[k];if(!B)return;MAS.forEach(p=>{const v=B.mp[p]?.[0];if(v)all.push({v,p,l:`${n} ${p}MA`})})});

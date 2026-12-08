@@ -107,7 +107,7 @@ main{max-width:1280px;margin:auto;padding:16px}
  <div id="btcGate"></div>
  <div class="card"><h2>알트 급등 후보 스캐너</h2>
   <p class="mut" style="margin-top:0">Bybit USDT 무기한 전 종목 중 거래대금 상위 종목의 4시간봉·일봉을 받아, 매집봉(거래량 급증 양봉)과 세력 평단, 스토캐스틱 대파동 바닥 전환, 라인 폭 수렴, 이평 수렴을 점수로 매깁니다. 진입은 매집봉 시가와 4H 이평, 익절은 직전 고점선과 상위 이평 기준입니다.</p>
-  <div class="grid g4"><div><label>최소 24시간 거래대금 (USDT)</label><input id="aTurn" type="number" value="3000000"></div><div><label>검사할 종목 수</label><select id="aN"><option>40</option><option selected>80</option><option>150</option></select></div><div><label>제외 종목</label><input id="aEx" value="BTCUSDT,ETHUSDT,USDCUSDT"></div><div style="align-self:end"><button class="pri" id="aRun" style="width:100%">스캔 시작</button></div></div>
+  <div class="grid g4"><div><label>최소 24시간 거래대금 (USDT)</label><input id="aTurn" type="number" value="3000000"></div><div><label>검사할 종목 수</label><select id="aN"><option>40</option><option selected>80</option><option>150</option></select></div><div><label>제외 종목</label><input id="aEx" value="BTCUSDT,ETHUSDT,USDCUSDT"><label style="display:flex;gap:6px;align-items:center;margin-top:6px;color:var(--ink)"><input type="checkbox" id="aCo" checked style="width:16px;height:16px">코인만 (주식·ETF·원자재·외환 제외)</label></div><div style="align-self:end"><button class="pri" id="aRun" style="width:100%">스캔 시작</button></div></div>
   <p id="aMsg" class="mut"></p><div class="scroll" id="aOut"></div>
   <p class="mut" style="font-size:12px;margin:8px 0 0">자동 계산된 후보와 가격대이며 매수 권유가 아닙니다. 유동성이 얇은 종목은 지정가로만, 레버리지는 표시된 권장 최대치 이하로 쓰세요.</p></div>
  <div class="card" style="margin-top:14px"><h2>관심 종목 셋업</h2><div class="scroll" id="wOut"></div></div>
@@ -373,14 +373,15 @@ function altEval(sym,t,b4,bD){const n=b4.length;if(n<130)return null;const A=ana
  if(!sup.length)return{sym,P,ch,turn:+t.turnover24h,sc,R,none:true};
  const e1=sup[0],e2=sup.find(x=>x.v<e1.v*0.975)||null;const z1=[e1.v,Math.min(e1.v*1.012,P)],z2=e2?[e2.v*0.993,e2.v*1.005]:null;
  const base=e2?e2.v:e1.v;let sl=(acc&&acc.l<base&&acc.l>base*0.92?acc.l:base)*0.975;const avg=e2?(z1[0]+z1[1]+z2[0]+z2[1])/4:(z1[0]+z1[1])/2;
- const lv=[...swingHighs(b4).map(v=>({v,l:'직전 고점'})),...[120,240].map(p=>({v:ma(p),l:`4H ${p}이평`})),...(B?[20,60,120].map(p=>({v:B.mp[p]?.[0],l:`일봉 ${p}이평`})):[])].filter(x=>x.v&&x.v>avg*1.04).sort((a,b)=>a.v-b.v);
+ const lv=[...swingHighs(b4).map(v=>({v,l:'직전 고점'})),...[120,240].map(p=>({v:ma(p),l:`4H ${p}이평`})),...(B?[20,60,120].map(p=>({v:B.mp[p]?.[0],l:`일봉 ${p}이평`})):[])].filter(x=>x.v&&x.v>Math.max(avg*1.04,P*1.02,z1[1]*1.02)).sort((a,b)=>a.v-b.v);
  const tps=[];lv.forEach(x=>{const g=tps[tps.length-1];if(g&&x.v<g.v*1.02){if(!g.l.split(' · ').includes(x.l))g.l+=' · '+x.l}else tps.push({...x})});const tp=tps.slice(0,3).map(x=>({v:x.v*0.995,l:x.l}));
  const rr=tp.length?(tp[0].v-avg)/(avg-sl):0;if(rr>=2){sc+=1;R.push(`1차 손익비 ${rr.toFixed(1)}`)}
  let ml=Math.max(1,Math.min(10,Math.floor(0.8/((avg-sl)/avg+0.005))));if(+t.turnover24h<2e7)ml=Math.min(ml,5);
  return{sym,P,ch,turn:+t.turnover24h,sc,R,z1,z2,e1:e1.l,e2:e2?.l,sl,avg,tp,rr,ml}}
 $('#aRun').onclick=async()=>{const btn=$('#aRun');btn.disabled=true;const msg=t=>$('#aMsg').textContent=t;try{msg('종목 목록 받는 중…');await btcGate();renderGate();const tk=(await getJ('/v5/market/tickers?category=linear')).list;tk.forEach(t=>TKS[t.symbol]=t);
+ let crypto=null;if($('#aCo').checked){try{const ins=(await getJ('/v5/market/instruments-info?category=linear&limit=1000')).list;crypto=new Set(ins.filter(x=>x.status==='Trading'&&(!x.symbolType||x.symbolType==='innovation')).map(x=>x.symbol))}catch(e){}}
  const ex=$('#aEx').value.split(',').map(x=>x.trim().toUpperCase()),mt=+$('#aTurn').value||0,N=+$('#aN').value;
- const pool=tk.filter(t=>t.symbol.endsWith('USDT')&&!ex.includes(t.symbol)&&+t.turnover24h>=mt).sort((a,b)=>+b.turnover24h-+a.turnover24h).slice(0,N);
+ const pool=tk.filter(t=>t.symbol.endsWith('USDT')&&(!crypto||crypto.has(t.symbol))&&!ex.includes(t.symbol)&&+t.turnover24h>=mt).sort((a,b)=>+b.turnover24h-+a.turnover24h).slice(0,N);
  const out=[];let done=0;const work=async t=>{try{const [b4,bD]=await Promise.all([kl(t.symbol,'240',400),kl(t.symbol,'D',200)]);const r=altEval(t.symbol,t,b4,bD);if(r)out.push(r)}catch(e){}done++;msg(`분석 중… ${done}/${pool.length}`)};
  for(let i=0;i<pool.length;i+=6)await Promise.all(pool.slice(i,i+6).map(work));
  out.sort((a,b)=>b.sc-a.sc||b.turn-a.turn);ALT={at:Date.now(),list:out.slice(0,20)};LS.set('alt',ALT);msg(`${pool.length}개 종목 분석 완료 · ${new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})}`);renderAlt()}catch(e){msg('스캔 실패: '+e.message)}finally{btn.disabled=false}};

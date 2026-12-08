@@ -409,7 +409,7 @@ function calcSetup(){const A=D[curTf];if(!A||!A.mp[60])return null;const P=A.c.a
   en=fc[3];zl=Math.min(fc[0],fc[7]);zh=Math.max(fc[0],fc[7]);
   if(long){const c=[80,120,240].map(ma).filter(v=>v&&v<en*0.996);sl=(c.length?Math.max(...c):en*0.99)*0.997}else{const c=[80,120,240].map(ma).filter(v=>v&&v>en*1.004);sl=(c.length?Math.min(...c):en*1.01)*1.003}
  }else{wait=true;const vs=[Pp.mp[60]?.[0],Pp.mp[120]?.[0]].filter(v=>v&&(long?v<P:v>P));if(!vs.length)return{...base,blocked:`상위 ${tn(pk)} 대파동 도달 범위(60~120이평)가 이미 지나간 자리 — 관망`,why:why+' → 관망'};
-  zl=Math.min(...vs);zh=Math.max(...vs);en=long?zh:zl;sl=long?zl*0.99:zh*1.01}
+  zl=Math.min(...vs);zh=Math.max(...vs);if(zh/zl-1<0.002){zl*=0.997;zh*=1.003;if(long)zh=Math.min(zh,P);else zl=Math.max(zl,P)}en=long?zh:zl;sl=long?zl*0.99:zh*1.01}
  const all=[];TFS.forEach(([k,nn])=>{const B=D[k];if(!B)return;MAS.forEach(p=>{const v=B.mp[p]?.[0];if(v)all.push({v,p,l:`${nn} ${p}MA`})})});
  let sup=null;if(st){if(long){if(st.lo<P&&st.lo>sl)sup={v:st.lo,l:`${st.name} 저점선${st.kind==='ch'?'(채널 하단)':''}`};if(st.hi>en)all.push({v:st.hi,p:999,l:`${st.name} 고점선`});if(st.brk&&!st.brk.fake&&st.brk.dir==='up')all.push({v:st.brk.tgt,p:999,l:'구조 측정 목표'})}
   else{if(st.hi>P&&st.hi<sl)sup={v:st.hi,l:`${st.name} 고점선${st.kind==='ch'?'(채널 상단)':''}`};if(st.lo<en)all.push({v:st.lo,p:999,l:`${st.name} 저점선`});if(st.brk&&!st.brk.fake&&st.brk.dir==='dn')all.push({v:st.brk.tgt,p:999,l:'구조 측정 목표'})}}

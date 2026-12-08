@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>파동쟁이 안경태</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+/* VOICE 차분한 트레이딩 데스크, 숫자가 주인공
+   IDEA 안경 너머로 파동을 읽는 개인 작업 노트
+   PICTURE 첫 화면은 실시간 차트와 60MA 셋업 카드
+   COLOUR 깊은 남색 바탕, 상승 청록, 하락 적색, 강조 호박색
+   TYPE Pretendard, 숫자는 tabular */
+:root{--bg:#0b0f17;--pn:#121826;--pn2:#182033;--ln:#263049;--ink:#e6ebf5;--mut:#8b96ad;--up:#22c3a6;--dn:#f0545f;--ac:#f5b942;--bl:#5aa9ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.up{color:var(--up)}.dn{color:var(--dn)}.mut{color:var(--mut)}.ac{color:var(--ac)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--pn2);border:1px solid var(--ln);border-radius:8px;padding:8px 14px;cursor:pointer;min-height:40px}
+button:hover{border-color:var(--bl)}button.pri{background:var(--bl);border-color:var(--bl);color:#05101f;font-weight:700}
+input,select,textarea{background:#0e1422;border:1px solid var(--ln);border-radius:8px;padding:8px 10px;font-size:15px;width:100%}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--bl);outline-offset:1px}
+label{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:6px 8px;border-bottom:1px solid var(--ln);text-align:right}th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:500}
+.card{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:16px}
+.grid{display:grid;gap:14px}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+h2{font-size:18px;margin:0 0 10px}h3{font-size:15px;margin:0 0 8px;color:var(--mut);font-weight:600}
+.scroll{overflow-x:auto}.badge{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--pn2);border:1px solid var(--ln);margin:2px 4px 2px 0}
+.b-up{border-color:var(--up);color:var(--up)}.b-dn{border-color:var(--dn);color:var(--dn)}.b-ac{border-color:var(--ac);color:var(--ac)}
+@media(max-width:900px){.g3,.g4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.mkg{grid-template-columns:minmax(0,2.1fr) minmax(0,1fr)}.jrg{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+@media(max-width:980px){.mkg,.jrg{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.g2,.g3,.g4{grid-template-columns:minmax(0,1fr)}main{padding:10px}.card{padding:12px}#chartWrap{height:340px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{position:sticky;top:0;z-index:20;background:rgba(11,15,23,.94);backdrop-filter:blur(6px);border-bottom:1px solid var(--ln)}
+.hd{max-width:1280px;margin:auto;padding:10px 16px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px}
+.tick{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px}.tick b{font-size:16px}
+nav{max-width:1280px;margin:auto;padding:0 16px;display:flex;gap:4px;overflow-x:auto}
+nav button{flex:none;background:none;border:0;border-bottom:2px solid transparent;border-radius:0;padding:8px 12px;color:var(--mut);white-space:nowrap}
+nav button.on{color:var(--ink);border-bottom-color:var(--ac)}
+main{max-width:1280px;margin:auto;padding:16px}
+#warn{display:none;background:#3a1218;border:1px solid var(--dn);color:#ffd5d8;border-radius:10px;padding:10px 14px;margin-bottom:14px}
+</style>
+<header>
+ <div class="hd">
+  <div class="logo">
+   <svg width="44" height="26" viewBox="0 0 44 26" aria-hidden="true"><circle cx="11" cy="13" r="9" fill="none" stroke="#f5b942" stroke-width="2.4"/><circle cx="33" cy="13" r="9" fill="none" stroke="#f5b942" stroke-width="2.4"/><path d="M20 12q2-2 4 0" fill="none" stroke="#f5b942" stroke-width="2.4"/><path d="M4 15q3.5-6 7 0t7 0M26 15q3.5-6 7 0t7 0" fill="none" stroke="#22c3a6" stroke-width="1.8"/></svg>
+   파동쟁이 안경태
+  </div>
+  <div class="tick" id="tick"><span class="mut">Bybit 시세 불러오는 중…</span></div>
+  <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
+   <select id="sym" style="width:auto"></select>
+   <span class="mut" style="font-size:12px" id="upd"></span>
+  </div>
+ </div>
+ <nav id="nav">
+  <button data-t="mk" class="on">시황 분석</button><button data-t="alt">알트 스캐너</button><button data-t="calc">포지션 계산기</button><button data-t="coach">코치 리포트</button><button data-t="jr">거래일지</button><button data-t="br">데일리 브리핑</button><button data-t="set">설정·백업</button>
+ </nav>
+</header>
+<main>
+<div id="warn"></div>
+
+<!-- 시황 -->
+<style>
+#chartWrap{height:430px;position:relative}#stWrap{height:170px;position:relative;margin-top:6px}
+.tfb button{padding:6px 12px;min-height:34px}.tfb button.on{border-color:var(--ac);color:var(--ac)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;margin-top:8px}.legend i{display:inline-block;width:12px;height:3px;vertical-align:middle;margin-right:4px}
+.big{font-size:28px;font-weight:800;line-height:1.1}
+.ev{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--ln);font-size:14px}
+</style>
+<section id="t-mk">
+ <div class="grid mkg">
+  <div class="card">
+   <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-bottom:8px">
+    <div class="tfb" id="tfb"></div>
+    <div class="mut" style="font-size:12px">시간은 한국 기준 · 1분마다 자동 갱신</div>
+   </div>
+   <div id="chartWrap"></div>
+   <div id="stWrap"></div>
+   <div class="legend" id="lgd"></div>
+  </div>
+  <div class="grid" style="align-content:start">
+   <div class="card" id="setup"><h2>60MA 셋업</h2><p class="mut">계산 중…</p></div>
+   <div class="card" id="posBox"><h2>내 포지션</h2><p class="mut">설정·백업 탭에서 Bybit 읽기 전용 API를 연결하면 보유 포지션이 여기에 표시됩니다.</p></div>
+   <div class="card"><h2>이벤트 일정</h2><div id="evList"></div>
+    <div class="grid g2" style="margin-top:8px"><input id="evName" placeholder="이벤트 이름"><input id="evTime" type="datetime-local"></div>
+    <button style="margin-top:8px;width:100%" id="evAdd">일정 추가</button></div>
+  </div>
+ </div>
+ <div class="card" style="margin-top:14px"><h2>멀티 타임프레임 bakkta MA</h2><div class="scroll" id="maTbl"></div>
+  <p class="mut" style="font-size:13px;margin:8px 0 0">괄호 안은 MA Forecast: 가격이 지금 그대로일 때 4봉 뒤 예상 위치입니다. ↑↓는 MA 기울기입니다.</p></div>
+ <div class="card" style="margin-top:14px"><h2>파동에너지 판독 <span class="mut" style="font-size:13px;font-weight:400">1D·12H·6H·4H·2H·1H·30분</span></h2><div class="scroll" id="waveTbl"><p class="mut">계산 중…</p></div>
+  <p class="mut" style="font-size:13px;margin:8px 0 0">라인 폭 = 스토캐스틱 5줄 %K의 최댓값 − 최솟값(작을수록 수렴). 큰 힘·작은 힘은 바로 위 시간봉 대파동(201010)과 비교합니다. 도달 범위는 소파동 10~20이평, 중파동 20~60이평, 대파동 60~120이평 기준이며 부모 파동 상태로 조정합니다.</p></div>
+ <div class="card" style="margin-top:14px"><h2>bakkta 스토캐스틱 (K / D)</h2><div class="scroll" id="stTbl"></div>
+  <p class="mut" style="font-size:13px;margin:8px 0 0">쌍바닥·쌍봉 표시는 최근 80봉 안에서 K가 20 아래(또는 80 위)에서 두 번 꺾인 경우를 자동으로 찾은 것입니다. 참고용입니다.</p></div>
+</section>
+
+<!-- 알트 -->
+<style>.alt td{vertical-align:top}.altd{background:var(--pn2);border-radius:8px;padding:10px;margin:6px 0;font-size:14px}</style>
+<section id="t-alt" hidden>
+ <div id="btcGate"></div>
+ <div class="card"><h2>알트 급등 후보 스캐너</h2>
+  <p class="mut" style="margin-top:0">Bybit USDT 무기한 전 종목 중 거래대금 상위 종목의 4시간봉·일봉을 받아, 매집봉(거래량 급증 양봉)과 세력 평단, 스토캐스틱 대파동 바닥 전환, 라인 폭 수렴, 이평 수렴을 점수로 매깁니다. 진입은 매집봉 시가와 4H 이평, 익절은 직전 고점선과 상위 이평 기준입니다.</p>
+  <div class="grid g4"><div><label>최소 24시간 거래대금 (USDT)</label><input id="aTurn" type="number" value="3000000"></div><div><label>검사할 종목 수</label><select id="aN"><option>40</option><option selected>80</option><option>150</option></select></div><div><label>제외 종목</label><input id="aEx" value="BTCUSDT,ETHUSDT,USDCUSDT"></div><div style="align-self:end"><button class="pri" id="aRun" style="width:100%">스캔 시작</button></div></div>
+  <p id="aMsg" class="mut"></p><div class="scroll" id="aOut"></div>
+  <p class="mut" style="font-size:12px;margin:8px 0 0">자동 계산된 후보와 가격대이며 매수 권유가 아닙니다. 유동성이 얇은 종목은 지정가로만, 레버리지는 표시된 권장 최대치 이하로 쓰세요.</p></div>
+ <div class="card" style="margin-top:14px"><h2>관심 종목 셋업</h2><div class="scroll" id="wOut"></div></div>
+</section>
+
+<!-- 계산기 -->
+<style>.chk label{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px;margin:6px 0}.chk input{width:18px;height:18px}
+.res div{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--ln)}</style>
+<section id="t-calc" hidden>
+ <div class="grid g2">
+  <div class="card"><h2>포지션 크기 계산</h2>
+   <div class="grid g2">
+    <div><label>계좌 잔고 (USDT)</label><input id="cBal" type="number" step="any"></div>
+    <div><label>1회 최대 손실 (%)</label><input id="cRisk" type="number" step="any"></div>
+    <div><label>진입가</label><input id="cEn" type="number" step="any"></div>
+    <div><label>손절가</label><input id="cSl" type="number" step="any"></div>
+    <div><label>레버리지 (배)</label><input id="cLev" type="number" step="any"></div>
+    <div><label>유지증거금률 (%)</label><input id="cMmr" type="number" step="any"></div>
+   </div>
+   <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button id="cFromSetup">60MA 셋업 값 가져오기</button><button class="pri" id="cRun">계산</button></div>
+  </div>
+  <div class="card"><h2>결과</h2><div class="res" id="cOut"><p class="mut">값을 입력하고 계산을 눌러주세요.</p></div></div>
+ </div>
+ <div class="card chk" style="margin-top:14px"><h2>진입 전 체크리스트</h2>
+  <div id="chkList"></div><p id="chkMsg" class="mut" style="margin:8px 0 0"></p></div>
+</section>
+
+<!-- 코치 -->
+<style>.kpi .v{font-size:22px;font-weight:800}.kpi .l{font-size:12px;color:var(--mut)}
+.bar{height:8px;border-radius:4px}.hrow{display:grid;grid-template-columns:44px minmax(0,1fr) 90px;gap:8px;align-items:center;font-size:13px;margin:3px 0}
+.fig{position:relative;min-height:220px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.tip{padding:10px 12px;border-left:3px solid var(--ac);background:var(--pn2);border-radius:6px;margin:8px 0}</style>
+<section id="t-coach" hidden>
+ <div class="card"><h2>Bybit 거래내역</h2>
+  <p id="syncInfo" style="margin-top:0"></p>
+  <details><summary class="mut" style="cursor:pointer">CSV 파일로 불러오기 (API를 쓰지 않을 때)</summary>
+  <p class="mut">Bybit 웹 → 주문 → 선물 주문 → <b>손익 마감(Closed P&amp;L)</b> → 내보내기에서 받은 CSV 파일을 올려주세요. 같은 거래는 한 번만 저장됩니다.</p>
+  <input type="file" id="csvIn" accept=".csv,text/csv" style="max-width:420px">
+  <div id="mapBox" style="margin-top:10px"></div></details>
+  <details style="margin-top:10px"><summary class="mut" style="cursor:pointer">거래 직접 추가</summary>
+   <div class="grid g4" style="margin-top:8px">
+    <div><label>청산 시각</label><input id="mT" type="datetime-local"></div><div><label>종목</label><input id="mS" value="BTCUSDT"></div>
+    <div><label>방향</label><select id="mD"><option>Long</option><option>Short</option></select></div><div><label>수량</label><input id="mQ" type="number" step="any"></div>
+    <div><label>진입가</label><input id="mE" type="number" step="any"></div><div><label>청산가</label><input id="mX" type="number" step="any"></div>
+    <div><label>실현손익 (USDT)</label><input id="mP" type="number" step="any"></div><div><label>레버리지</label><input id="mL" type="number" step="any"></div>
+   </div><button style="margin-top:8px" id="mAdd">추가</button></details>
+ </div>
+ <div id="coachBody" style="margin-top:14px"></div>
+</section>
+
+<!-- 거래일지 -->
+<style>.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal .h{font-size:12px;color:var(--mut);text-align:center;padding:4px}
+.cal .d{background:var(--pn2);border:1px solid var(--ln);border-radius:8px;min-height:74px;padding:6px;font-size:12px;cursor:pointer;text-align:left}
+.cal .d.x{opacity:.35}.cal .d.today{border-color:var(--ac)}.cal .d.sel{outline:2px solid var(--bl)}
+.cal .d .p{font-weight:700;font-size:13px;margin-top:4px}.emo button{padding:4px 10px;min-height:32px;margin:2px;font-size:13px}.emo button.on{border-color:var(--ac);color:var(--ac)}</style>
+<section id="t-jr" hidden>
+ <div class="grid jrg">
+  <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+   <button id="calP">‹</button><h2 id="calT" style="margin:0"></h2><button id="calN">›</button></div>
+   <div class="cal" id="cal"></div><p class="mut" style="font-size:12px;margin:8px 0 0">손익은 청산 시각(한국 시간) 기준입니다. 날짜를 누르면 기록할 수 있습니다.</p></div>
+  <div class="card" id="dayBox"></div>
+ </div>
+</section>
+
+<!-- 브리핑 -->
+<section id="t-br" hidden>
+ <div class="grid g2">
+  <div class="card"><h2>오늘의 관점 기록</h2>
+   <div class="grid g3"><div><label>날짜</label><input id="bD" type="date"></div><div><label>관점</label><select id="bV"><option>롱</option><option>숏</option><option>관망</option></select></div><div><label>확신도 (%)</label><input id="bC" type="number" min="0" max="100" value="60"></div></div>
+   <label style="margin-top:8px">핵심 레벨 (지지 / 저항)</label><input id="bL" placeholder="예: 지지 45,000 (30분봉 60MA) / 저항 50,500">
+   <label style="margin-top:8px">시나리오 A (주 시나리오)</label><textarea id="bA" rows="2"></textarea>
+   <label style="margin-top:8px">시나리오 B (무효화 조건)</label><textarea id="bB" rows="2"></textarea>
+   <div class="grid g3" style="margin-top:8px"><div><label>USDT.D 일봉 스토캐스틱</label><input id="bU"></div><div><label>CME 갭</label><input id="bG"></div><div><label>매크로</label><input id="bM"></div></div>
+   <label style="margin-top:8px">지표 스냅샷</label><textarea id="bS" rows="4" class="num" style="font-size:13px"></textarea>
+   <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button id="bSnap">현재 지표 붙여넣기</button><button class="pri" id="bSave">저장</button></div>
+  </div>
+  <div class="card"><h2>브리핑 기록과 적중률</h2><div id="bStat"></div><div id="bList"></div></div>
+ </div>
+</section>
+
+<!-- 설정 -->
+<section id="t-set" hidden>
+ <div class="grid g2">
+  <div class="card"><h2>기본 설정</h2>
+   <div class="grid g2">
+    <div><label>계좌 잔고 (USDT)</label><input id="sBal" type="number" step="any"></div>
+    <div><label>1회 최대 손실 (%)</label><input id="sRisk" type="number" step="any"></div>
+    <div><label>하루 최대 손실 (%)</label><input id="sDay" type="number" step="any"></div>
+    <div><label>기본 레버리지 (배)</label><input id="sLev" type="number" step="any"></div>
+    <div><label>유지증거금률 (%)</label><input id="sMmr" type="number" step="any"></div>
+    <div><label>테이커 수수료 (%)</label><input id="sFee" type="number" step="any"></div>
+    <div><label>BTC 무효선 (4H 마감 기준)</label><input id="sInv" type="number" step="any"></div>
+   </div><button class="pri" style="margin-top:10px" id="sSave">설정 저장</button></div>
+  <div class="card" style="grid-column:1/-1"><h2>Bybit 읽기 전용 API 연결</h2>
+   <p class="mut" style="margin-top:0">연결하면 거래내역이 15분마다 자동으로 들어오고, 잔고와 보유 포지션이 표시됩니다. 키는 이 컴퓨터의 크롬 안에만 저장되고 Bybit 외에는 어디로도 보내지 않습니다. <b class="ac">반드시 '읽기 전용' 권한으로 만든 키만 넣어주세요.</b> 거래·출금 권한이 있는 키는 넣지 마세요.</p>
+   <div class="grid g3"><div><label>API Key</label><input id="kK" autocomplete="off" spellcheck="false"></div><div><label>API Secret</label><input id="kS" type="password" autocomplete="off" spellcheck="false"></div><div><label>처음 가져올 기간</label><select id="kD"><option value="30">최근 30일</option><option value="90" selected>최근 90일</option><option value="180">최근 180일</option><option value="365">최근 1년</option></select></div></div>
+   <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="pri" id="kSave">저장하고 연결</button><button id="kSync">지금 동기화</button><button id="kDel">연결 해제</button></div>
+   <p id="kMsg" class="mut"></p>
+   <details><summary class="mut" style="cursor:pointer">읽기 전용 키 만드는 법</summary><ol style="font-size:14px;margin:8px 0;padding-left:20px">
+    <li>Bybit 웹 로그인 → 오른쪽 위 프로필 → <b>API</b> → <b>새 키 만들기</b> → <b>시스템 생성 API 키</b></li>
+    <li>용도는 <b>API 거래</b>, 이름은 아무거나(예: 안경태)</li>
+    <li>권한에서 <b>읽기 전용(Read-Only)</b>을 고르고, 계약(선물)의 주문·포지션 항목만 체크</li>
+    <li>IP 제한은 '제한 없음'으로 두면 집·회사 어디서나 됩니다. 읽기 전용이라 거래·출금은 불가능합니다.</li>
+    <li>만들어진 API Key와 Secret을 위 칸에 붙여넣고 <b>저장하고 연결</b></li></ol></details>
+  </div>
+  <div class="card"><h2>백업</h2>
+   <p class="mut" style="margin-top:0">기록은 이 컴퓨터의 크롬 브라우저 안에만 저장됩니다. 브라우저 데이터를 지우면 사라지니 가끔 백업 파일을 받아두세요.</p>
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="bkOut">백업 파일 받기</button><label style="margin:0"><span class="badge" style="padding:9px 14px;cursor:pointer;font-size:14px">백업 파일 불러오기</span><input type="file" id="bkIn" accept=".json" hidden></label></div>
+   <p id="bkMsg" class="mut"></p>
+   <button id="wipe" style="margin-top:8px;border-color:var(--dn);color:var(--dn)">거래내역 전체 삭제</button><span id="wipeQ"></span></div>
+ </div>
+</section>
+</main>
+
+<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem('pdj_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('pdj_'+k,JSON.stringify(v))}catch(e){}}};
+const KST=9*3600e3;
+const kstKey=t=>new Date(t+KST).toISOString().slice(0,10);
+const kstStr=t=>new Date(t+KST).toISOString().slice(5,16).replace('T',' ');
+const fmt=(v,d)=>{if(v==null||!isFinite(v))return '–';const a=Math.abs(v);d=d??(a>=1000?1:a>=10?2:a>=1?3:5);return v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})};
+const pct=(v,d=2)=>v==null||!isFinite(v)?'–':(v>0?'+':'')+v.toFixed(d)+'%';
+const cls=v=>v>0?'up':v<0?'dn':'';
+
+/* ---------- 설정 ---------- */
+const DEF={sym:'BTCUSDT',bal:1000,risk:1,day:3,lev:10,mmr:0.5,fee:0.055,tf:'30',inv:44950};
+let S=Object.assign({},DEF,LS.get('set',{}));
+const MAS=[5,10,20,40,60,80,120,240,480,960];
+const MAC={5:'#ffffff',10:'#3fd6ff',20:'#ff7f7f',40:'#ffe24a',60:'#b8860b',80:'#9acd32',120:'#a066ff',240:'#2fbf5a',480:'#8a8f99',960:'#4b5060'};
+const STS=[['533',5,3,3,'#ff4d5a','캔들'],['1055',10,5,5,'#ffffff','5MA'],['201010',20,10,10,'#3fd6ff','10MA'],['402020',40,20,20,'#ffe24a','20MA'],['804040',80,40,40,'#b8860b','40MA']];
+const TFS=[['30','30분'],['60','1시간'],['240','4시간'],['D','일봉']];
+const TFX=[['5','5분'],['15','15분'],...TFS];
+const API='https://api.bybit.com';
+
+/* ---------- 탭 ---------- */
+function tab(t){$$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));$$('main>section').forEach(s=>s.hidden=s.id!=='t-'+t);LS.set('tab',t);if(t==='coach')renderCoach();if(t==='alt'){renderAlt();renderGate();updWatch()}if(t==='jr')renderCal();if(t==='br')renderBriefs();if(t==='mk')setTimeout(()=>{chart&&chart.timeScale().fitContent()},50)}
+$('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)tab(b.dataset.t)});
+
+/* ---------- 지표 계산 ---------- */
+function maSer(c,p){const o=new Array(c.length).fill(null);let s=0;for(let i=0;i<c.length;i++){s+=c[i];if(i>=p)s-=c[i-p];if(i>=p-1)o[i]=s/p}return o}
+function smaSer(a,p){const o=new Array(a.length).fill(null);for(let i=0;i<a.length;i++){if(i<p-1)continue;let s=0,ok=true;for(let k=i-p+1;k<=i;k++){if(a[k]==null){ok=false;break}s+=a[k]}if(ok)o[i]=s/p}return o}
+function stoch(b,N,m,d){const raw=new Array(b.length).fill(null);for(let i=N-1;i<b.length;i++){let hh=-Infinity,ll=Infinity;for(let k=i-N+1;k<=i;k++){if(b[k].h>hh)hh=b[k].h;if(b[k].l<ll)ll=b[k].l}raw[i]=hh===ll?50:(b[i].c-ll)/(hh-ll)*100}const K=smaSer(raw,m);return{K,D:smaSer(K,d)}}
+function forecast(c,p,n){const a=c.slice(-p),P=c[c.length-1],o=[];for(let k=0;k<n;k++){a.push(P);a.shift();o.push(a.reduce((x,y)=>x+y,0)/p)}return o}
+function pattern(K){const n=K.length,mins=[],maxs=[];for(let i=Math.max(1,n-80);i<n-1;i++){const v=K[i];if(v==null||K[i-1]==null||K[i+1]==null)continue;if(v<K[i-1]&&v<=K[i+1]&&v<25)mins.push([i,v]);if(v>K[i-1]&&v>=K[i+1]&&v>75)maxs.push([i,v])}
+ const r=[];const rise=K[n-1]>K[n-2];
+ if(mins.length>=2&&n-1-mins[mins.length-1][0]<=25){const a=mins[mins.length-2],b=mins[mins.length-1];if(b[0]-a[0]>=3)r.push(rise?(b[1]>a[1]?'쌍바닥(저점 상승)·상승 중':'쌍바닥·상승 중'):'쌍바닥 형성 중')}
+ if(maxs.length>=2&&n-1-maxs[maxs.length-1][0]<=25){const a=maxs[maxs.length-2],b=maxs[maxs.length-1];if(b[0]-a[0]>=3)r.push(!rise?(b[1]<a[1]?'쌍봉(고점 하락)·하락 중':'쌍봉·하락 중'):'쌍봉 형성 중')}
+ return r}
+
+/* ---------- 데이터 ---------- */
+let D={},TK=null,LSR=null,chart=null,stChart=null,ser={},stSer={},curTf=S.tf;
+async function getJ(u){const r=await fetch(API+u);const j=await r.json();if(j.retCode!==0)throw new Error(j.retMsg);return j.result}
+async function kl(sym,iv,lim=1000){const r=await getJ(`/v5/market/kline?category=linear&symbol=${sym}&interval=${iv}&limit=${lim}`);return r.list.slice().reverse().map(a=>({t:+a[0],o:+a[1],h:+a[2],l:+a[3],c:+a[4],v:+a[5]}))}
+function analyze(b){const c=b.map(x=>x.c),o={b,c,ma:{},mp:{},fc:{},st:{}};MAS.forEach(p=>{if(c.length>=p){const s=maSer(c,p);o.ma[p]=s;o.mp[p]=[s[s.length-1],s[s.length-2]];o.fc[p]=forecast(c,p,8)}});STS.forEach(([k,N,m,d])=>o.st[k]=stoch(b,N,m,d));return o}
+async function loadAll(){
+ const sym=S.sym;const need=[...new Set([...TFS.map(x=>x[0]),curTf])];
+ try{
+  const res=await Promise.all(need.map(iv=>kl(sym,iv)));need.forEach((iv,i)=>D[iv]=analyze(res[i]));
+  try{const t=await getJ(`/v5/market/tickers?category=linear&symbol=${sym}`);TK=t.list[0]}catch(e){TK=null}
+  try{const r=await getJ(`/v5/market/account-ratio?category=linear&symbol=${sym}&period=1h&limit=1`);LSR=r.list[0]}catch(e){LSR=null}
+  await Promise.all(WTF.filter(([k])=>!D[k]||!need.includes(k)).map(async([k])=>{if(!need.includes(k))D[k]=analyze(await kl(sym,k,400))}));
+  renderTick();renderChart();renderMA();renderSt();renderSetup();renderWave();await btcGate();renderGate();updWatch();
+  $('#upd').textContent='갱신 '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+ }catch(e){$('#tick').innerHTML='<span class="dn">Bybit 시세를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요. ('+esc(e.message)+')</span>'}
+}
+function renderTick(){const ls=LSR;if(!TK)return;const p=+TK.lastPrice,ch=+TK.price24hPcnt*100,fr=+TK.fundingRate*100,nf=+TK.nextFundingTime;const left=Math.max(0,nf-Date.now()),hh=Math.floor(left/36e5),mm=Math.floor(left%36e5/6e4);
+ $('#tick').innerHTML=(WAL?`<span class="mut">내 자산 <b class="num" style="color:var(--ink)">${fmt(WAL.eq,2)}</b></span>`:'')+`<span><b class="num ${cls(ch)}">${fmt(p)}</b> <span class="num ${cls(ch)}">${pct(ch)}</span></span><span class="mut">펀딩비 <span class="num ${fr>0?'dn':'up'}">${fr.toFixed(4)}%</span> · ${hh}시간 ${mm}분 후</span><span class="mut">미결제약정 <span class="num">${fmt(+TK.openInterest,0)}</span></span>${ls?`<span class="mut">롱/숏 계정비 <span class="num up">${(+ls.buyRatio*100).toFixed(1)}%</span> / <span class="num dn">${(+ls.sellRatio*100).toFixed(1)}%</span></span>`:''}`}
+
+/* ---------- 차트 ---------- */
+function renderChart(){const A=D[curTf];if(!A)return;const LC=window.LightweightCharts;if(!LC){$('#chartWrap').innerHTML='<p class="mut">차트 라이브러리를 불러오지 못했습니다. 아래 표의 값은 정상입니다.</p>';return}
+ const opt=h=>({height:h,layout:{background:{color:'#121826'},textColor:'#8b96ad',fontFamily:'Pretendard'},grid:{vertLines:{color:'#1b2336'},horzLines:{color:'#1b2336'}},timeScale:{timeVisible:true,borderColor:'#263049'},rightPriceScale:{borderColor:'#263049'},crosshair:{mode:0}});
+ if(!chart){chart=LC.createChart($('#chartWrap'),opt($('#chartWrap').clientHeight||430));stChart=LC.createChart($('#stWrap'),opt(170));
+  ser.c=chart.addCandlestickSeries({upColor:'#22c3a6',downColor:'#f0545f',borderVisible:false,wickUpColor:'#22c3a6',wickDownColor:'#f0545f'});
+  MAS.forEach(p=>ser[p]=chart.addLineSeries({color:MAC[p],lineWidth:p===60?2:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false}));
+  STS.forEach(([k,,,,col])=>{stSer[k]=stChart.addLineSeries({color:col,lineWidth:1.5,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false})});
+  stSer.l80=stChart.addLineSeries({color:'#f0545f55',lineWidth:1,lineStyle:2,priceLineVisible:false,lastValueVisible:false});stSer.l20=stChart.addLineSeries({color:'#22c3a655',lineWidth:1,lineStyle:2,priceLineVisible:false,lastValueVisible:false});
+  let lock=false;const sync=(a,b)=>a.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(lock||!r)return;lock=true;b.timeScale().setVisibleLogicalRange(r);lock=false});sync(chart,stChart);sync(stChart,chart);
+  new ResizeObserver(()=>{chart.applyOptions({width:$('#chartWrap').clientWidth});stChart.applyOptions({width:$('#stWrap').clientWidth})}).observe($('#chartWrap'));
+  $('#lgd').innerHTML=MAS.map(p=>`<span><i style="background:${MAC[p]}"></i>${p}MA</span>`).join('')+STS.map(s=>`<span><i style="background:${s[4]}"></i>${s[0]}</span>`).join('');
+ }
+ const T=x=>Math.floor((x.t+KST)/1000),first=chart.timeScale().getVisibleLogicalRange()==null;
+ ser.c.setData(A.b.map(x=>({time:T(x),open:x.o,high:x.h,low:x.l,close:x.c})));
+ MAS.forEach(p=>ser[p].setData(A.ma[p]?A.b.map((x,i)=>A.ma[p][i]==null?null:{time:T(x),value:A.ma[p][i]}).filter(Boolean):[]));
+ STS.forEach(([k])=>stSer[k].setData(A.b.map((x,i)=>A.st[k].K[i]==null?null:{time:T(x),value:A.st[k].K[i]}).filter(Boolean)));
+ stSer.l80.setData(A.b.map(x=>({time:T(x),value:80})));stSer.l20.setData(A.b.map(x=>({time:T(x),value:20})));
+ if(first){const n=A.b.length;chart.timeScale().setVisibleLogicalRange({from:n-180,to:n+5})}
+}
+function renderTfb(){$('#tfb').innerHTML=TFX.map(([k,n])=>`<button data-tf="${k}" class="${k===curTf?'on':''}">${n}</button>`).join('')}
+$('#tfb').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;curTf=b.dataset.tf;S.tf=curTf;LS.set('set',S);renderTfb();if(!D[curTf])D[curTf]=analyze(await kl(S.sym,curTf));chart&&chart.timeScale().resetTimeScale();renderChart();const n=D[curTf].b.length;chart&&chart.timeScale().setVisibleLogicalRange({from:n-180,to:n+5});renderSetup()});
+
+/* ---------- 표 ---------- */
+function renderMA(){const p=D['30']?.c.at(-1);let h='<table><thead><tr><th>MA</th>'+TFS.map(t=>`<th>${t[1]}</th>`).join('')+'</tr></thead><tbody>';
+ MAS.forEach(m=>{h+=`<tr><td><span style="color:${MAC[m]}">●</span> ${m}MA</td>`+TFS.map(([k])=>{const A=D[k];if(!A||!A.mp[m])return '<td class="mut">–</td>';const [v,pv]=A.mp[m],f=A.fc[m][3];return `<td class="num"><span class="${v>pv?'up':'dn'}">${v>pv?'↑':'↓'}</span> ${fmt(v,1)} <span class="mut" style="font-size:12px">(${fmt(f,1)})</span></td>`}).join('')+'</tr>'});
+ $('#maTbl').innerHTML=h+'</tbody></table>'}
+function stState(K,Dd){const n=K.length,k=K[n-1],kp=K[n-2],d=Dd[n-1];const t=[];t.push(k>kp?'<span class="up">상승</span>':'<span class="dn">하락</span>');t.push(k>d?'K&gt;D':'K&lt;D');if(k>=80)t.push('<span class="dn">과열</span>');else if(k<=20)t.push('<span class="up">바닥권</span>');return t.join(' · ')}
+function renderSt(){let h='<table><thead><tr><th>라인</th>'+TFS.map(t=>`<th>${t[1]}</th>`).join('')+'</tr></thead><tbody>';
+ STS.forEach(([k,,,,col,nm])=>{h+=`<tr><td><span style="color:${col}">●</span> ${k} <span class="mut">(${nm})</span></td>`+TFS.map(([tf])=>{const A=D[tf];if(!A)return '<td>–</td>';const {K,D:Dd}=A.st[k];const pt=pattern(K);return `<td class="num" style="white-space:normal">${fmt(K.at(-1),1)} / ${fmt(Dd.at(-1),1)}<br><span style="font-size:12px">${stState(K,Dd)}</span>${pt.map(x=>`<br><span class="badge ${x.includes('바닥')?'b-up':'b-dn'}">${x}</span>`).join('')}</td>`}).join('')+'</tr>'});
+ $('#stTbl').innerHTML=h+'</tbody></table>'}
+
+/* ---------- 60MA 셋업 ---------- */
+let SETUP=null;
+function calcSetup(){const A=D[curTf];if(!A||!A.mp[60])return null;const P=A.c.at(-1),[m60,m60p]=A.mp[60],fc=A.fc[60],long=P>=m60;const ma=p=>A.mp[p]?.[0];
+ const en=fc[3],zl=Math.min(fc[0],fc[7]),zh=Math.max(fc[0],fc[7]);
+ let sl;if(long){const c=[80,120,240].map(ma).filter(v=>v&&v<en*0.996);sl=(c.length?Math.max(...c):en*0.99)*0.997}else{const c=[80,120,240].map(ma).filter(v=>v&&v>en*1.004);sl=(c.length?Math.min(...c):en*1.01)*1.003}
+ const all=[];TFS.forEach(([k,n])=>{const B=D[k];if(!B)return;MAS.forEach(p=>{const v=B.mp[p]?.[0];if(v)all.push({v,p,l:`${n} ${p}MA`})})});
+ const rk=Math.abs(en-sl);const cand=all.filter(x=>x.p>=40&&(long?x.v>en+rk:x.v<en-rk)).sort((a,b)=>long?a.v-b.v:b.v-a.v);
+ const cl=[];cand.forEach(x=>{const g=cl[cl.length-1];if(g&&Math.abs(x.v/g.s-1)<0.006)g.m.push(x);else cl.push({s:x.v,m:[x]})});
+ let pick=cl.filter(g=>g.m.length>=2).slice(0,3);if(pick.length<3)pick=[...pick,...cl.filter(g=>g.m.length<2)].sort((a,b)=>long?a.s-b.s:b.s-a.s).slice(0,3);
+ const tps=pick.map(g=>{const vs=g.m.map(x=>x.v),lo=Math.min(...vs),hi=Math.max(...vs);const tp=long?lo*0.998:hi*1.002;return{tp,lo,hi,lab:g.m.map(x=>x.l).join(' · '),rr:Math.abs(tp-en)/Math.abs(en-sl)}});
+ return{P,m60,rising:m60>m60p,long,en,zl,zh,sl,tps,dist:(P/m60-1)*100,tf:curTf}}
+function renderSetup(){const s=SETUP=calcSetup();const box=$('#setup');if(!s){box.innerHTML='<h2>60MA 셋업</h2><p class="mut">데이터가 부족합니다.</p>';return}
+ const tfn=TFX.find(x=>x[0]===s.tf)[1],A=D[s.tf],k5=A.st['533'].K,k10=A.st['1055'].K;
+ const trig=s.long?(k5.at(-1)<=25&&k5.at(-1)>k5.at(-2)):(k5.at(-1)>=75&&k5.at(-1)<k5.at(-2));
+ const near=Math.abs(s.dist)<0.4;
+ box.innerHTML=`<h2>60MA 셋업 <span class="badge ${s.long?'b-up':'b-dn'}">${tfn} · ${s.long?'롱 눌림목':'숏 되돌림'}</span></h2>
+ <div class="mut" style="font-size:13px">현재 ${tfn} 60MA</div><div class="big num">${fmt(s.m60,1)}</div>
+ <div class="num" style="font-size:13px">가격과 거리 <span class="${cls(-Math.abs(s.dist))}">${pct(s.dist)}</span> · 60MA <span class="${s.rising?'up':'dn'}">${s.rising?'상승 중':'하락 중'}</span></div>
+ <table style="margin-top:10px"><tbody>
+ <tr><td>진입 구간</td><td class="num">${fmt(s.zl,1)} ~ ${fmt(s.zh,1)}</td></tr>
+ <tr><td>기준 진입가 <span class="mut" style="font-size:12px">(4봉 뒤 60MA)</span></td><td class="num ac">${fmt(s.en,1)}</td></tr>
+ <tr><td>손절</td><td class="num dn">${fmt(s.sl,1)} <span style="font-size:12px">(${pct((s.sl/s.en-1)*100)})</span></td></tr>
+ ${s.tps.map((t,i)=>`<tr><td>${i+1}차 익절<div class="mut" style="font-size:11px;white-space:normal;text-align:left">${esc(t.lab)}</div></td><td class="num up">${fmt(t.tp,1)}<div style="font-size:12px" class="mut">손익비 ${t.rr.toFixed(1)} : 1</div></td></tr>`).join('')}
+ </tbody></table>
+ <div class="tip" style="font-size:13px">진입 조건: 60MA 도달 ${near?'<b class="up">✔ 근접</b>':'<span class="mut">대기</span>'} · 533 ${s.long?'바닥권 상승 전환':'과열권 하락 전환'} ${trig?'<b class="up">✔</b>':'<span class="mut">대기</span>'} · 1055 ${fmt(k10.at(-1),1)}</div>
+ <p class="mut" style="font-size:12px;margin:6px 0 0">MA 값으로 자동 계산한 참고 수치입니다. 판단과 책임은 본인에게 있습니다.</p>`}
+
+/* ---------- 파동 판독 ---------- */
+const WTF=[['D','1D'],['720','12H'],['360','6H'],['240','4H'],['120','2H'],['60','1H'],['30','30분']];
+function waveOf(A){const n=A.c.length,K=k=>A.st[k].K,kv=k=>K(k)[n-1],kp=k=>K(k)[n-2];const ks=STS.map(x=>kv(x[0])).filter(v=>v!=null);const w=Math.max(...ks)-Math.min(...ks);
+ const b=kv('201010'),bu=b>kp('201010'),m=pattern(K('1055')),sm=pattern(K('533')),P=A.c[n-1],ma=p=>A.mp[p]?.[0];
+ let reach='';const top=m.find(x=>x.includes('쌍봉')),bot=m.find(x=>x.includes('쌍바닥'));
+ if(top)reach=b>=80?`중파동 쌍봉 · 대파동 과매수 유지 → 20이평 ${fmt(ma(20))}까지`:!bu?`중파동 쌍봉 · 대파동 하락 → 60이평 ${fmt(ma(60))}까지`:`중파동 쌍봉 → 20~60이평`;
+ else if(bot)reach=b<=20?`중파동 쌍바닥 · 대파동 과매도 → 20이평 ${fmt(ma(20))}까지 반등`:bu?`중파동 쌍바닥 · 대파동 상승 → 60이평 ${fmt(ma(60))}까지`:`중파동 쌍바닥 → 20~60이평`;
+ const gap=ma(5)&&ma(60)?Math.abs(ma(5)/ma(60)-1)*100:null;
+ return{b,bu,w,m,sm,reach,gap,P}}
+function renderWave(){const rows=WTF.map(([k,n])=>D[k]?[k,n,waveOf(D[k])]:null).filter(Boolean);if(!rows.length)return;
+ let h='<table><thead><tr><th>시간봉</th><th>대파동 201010</th><th>라인 폭</th><th>큰 힘 / 작은 힘</th><th>패턴</th><th>도달 범위</th><th>5–60 이격</th></tr></thead><tbody>';
+ rows.forEach(([k,n,w],i)=>{const up=rows[i-1]?.[2];let rel='<span class="mut">최상위</span>';if(up){rel=up.bu&&!w.bu?'<span class="ac">눌림</span>':!up.bu&&w.bu?'<span class="ac">반등</span>':up.bu&&w.bu?'<span class="up">동반 상승</span>':'<span class="dn">동반 하락</span>'}
+  const zone=w.b>=80?' <span class="dn">과매수</span>':w.b<=20?' <span class="up">과매도</span>':'';
+  h+=`<tr><td><b>${n}</b></td><td class="num"><span class="${w.bu?'up':'dn'}">${w.bu?'↑':'↓'}</span> ${fmt(w.b,1)}${zone}</td><td class="num ${w.w<15?'ac':''}">${fmt(w.w,1)}${w.w<15?' 수렴':''}</td><td>${rel}</td><td style="text-align:left">${[...w.m.map(x=>'중 '+x),...w.sm.map(x=>'소 '+x)].map(x=>`<span class="badge ${x.includes('바닥')?'b-up':'b-dn'}">${x}</span>`).join('')||'<span class="mut">–</span>'}</td><td style="text-align:left;font-size:13px">${w.reach||'<span class="mut">–</span>'}</td><td class="num">${w.gap!=null?w.gap.toFixed(1)+'%':'–'}</td></tr>`});
+ $('#waveTbl').innerHTML=h+'</tbody></table>'}
+
+/* ---------- 알트 스캐너 ---------- */
+let BTC4=null,ALT=LS.get('alt',null),WL=LS.get('watch',null),TKS={};
+if(!WL){WL=[{sym:'DATAUSDT',z1:[0.0508,0.0515],z2:[0.0490,0.0496],sl:0.0472,tp:[0.0556,0.0580,0.0650,0.0745],src:'기존 셋업'},{sym:'RAREUSDT',z1:[0.0092,0.0099],z2:null,sl:0.0084,tp:[0.0114,0.0134,0.0182],src:'세력패턴 스크리닝 12/8'},{sym:'SHELLUSDT',z1:[0.0205,0.0222],z2:null,sl:0.0193,tp:[0.0258,0.0293,0.0504],src:'세력패턴 스크리닝 12/8'},{sym:'SSVUSDT',z1:[1.84,1.94],z2:null,sl:1.70,tp:[2.26,2.44,2.97],src:'세력패턴 스크리닝 12/8'}];LS.set('watch',WL)}
+async function btcGate(){try{const b=S.sym==='BTCUSDT'&&D['240']?D['240'].b:await kl('BTCUSDT','240',3);BTC4=b[b.length-2].c}catch(e){BTC4=null}}
+function renderGate(){const g=$('#btcGate');if(!g)return;if(BTC4==null){g.innerHTML='';return}const bad=BTC4<S.inv;g.innerHTML=`<div class="card" style="margin-bottom:14px;border-color:${bad?'var(--dn)':'var(--ln)'}"><b class="${bad?'dn':'up'}">${bad?'BTC 무효선 이탈 — 알트 신규 진입 전부 보류':'BTC 무효선 위 — 알트 셋업 유효'}</b> <span class="mut num">BTC 직전 4H 마감 ${fmt(BTC4,1)} / 무효선 ${fmt(S.inv,0)}</span></div>`}
+function swingHighs(b,span=5){const o=[];for(let i=span;i<b.length-span;i++){let ok=true;for(let k=i-span;k<=i+span;k++)if(b[k].h>b[i].h){ok=false;break}if(ok)o.push(b[i].h)}return o}
+function altEval(sym,t,b4,bD){const n=b4.length;if(n<130)return null;const A=analyze(b4),B=bD&&bD.length>60?analyze(bD):null,P=A.c[n-1],ma=p=>A.mp[p]?.[0],R=[];let sc=0;
+ const v=b4.map(x=>x.v);let acc=null;for(let i=Math.max(21,n-60);i<n;i++){let av=0;for(let k=i-20;k<i;k++)av+=v[k];av/=20;const x=b4[i];if(v[i]>=3*av&&x.c>x.o&&(x.c-x.o)/x.o>=0.03&&(!acc||v[i]>acc.v))acc={...x,i,ratio:v[i]/av}}
+ if(acc){sc+=n-acc.i<=30?2:1;R.push(`매집봉 ${kstStr(acc.t)} (거래량 ${acc.ratio.toFixed(1)}배)`);const d=P/acc.o-1;if(d>=-0.03&&d<=0.15){sc+=2;R.push('세력 평단 근처')}if(P>acc.c*1.3){sc-=2;R.push('매집봉 이후 이미 급등')}}
+ const K=k=>A.st[k].K,kb=K('201010'),bv=kb[n-1],bu=bv>kb[n-2];if(bu&&bv<50){sc+=2;R.push(`4H 대파동 바닥권 상승 (${bv.toFixed(0)})`)}else if(bu){sc+=1;R.push('4H 대파동 상승')}
+ const pm=[...pattern(K('1055')),...pattern(K('533'))].filter(x=>x.includes('쌍바닥'));if(pm.length){sc+=1;R.push('4H '+pm[0])}
+ if(B){const d=B.st['201010'].K,m=d.length;if(d[m-1]>d[m-2]){sc+=1;R.push('일봉 대파동 상승')}}
+ const ks=STS.map(x=>K(x[0])[n-1]),w=Math.max(...ks)-Math.min(...ks);if(w<25){sc+=1;R.push(`라인 폭 ${w.toFixed(0)} 수렴`)}
+ const ms=[5,10,20,40,60].map(ma).filter(Boolean),spr=(Math.max(...ms)-Math.min(...ms))/P*100;if(spr<6){sc+=1;R.push(`이평 수렴 ${spr.toFixed(1)}%`)}
+ const ch=+t.price24hPcnt*100;if(ch>25){sc-=2;R.push(`24h +${ch.toFixed(0)}% 추격 주의`)}
+ const sup=[acc&&{v:acc.o,l:'매집봉 시가'},{v:ma(20),l:'4H 20이평'},{v:ma(40),l:'4H 40이평'},{v:ma(60),l:'4H 60이평'},acc&&{v:acc.l,l:'매집봉 저가'},{v:ma(120),l:'4H 120이평'}].filter(x=>x&&x.v&&x.v<P*0.998&&x.v>P*0.78).sort((a,b)=>b.v-a.v);
+ if(!sup.length)return{sym,P,ch,turn:+t.turnover24h,sc,R,none:true};
+ const e1=sup[0],e2=sup.find(x=>x.v<e1.v*0.975)||null;const z1=[e1.v,Math.min(e1.v*1.012,P)],z2=e2?[e2.v*0.993,e2.v*1.005]:null;
+ const base=e2?e2.v:e1.v;let sl=(acc&&acc.l<base&&acc.l>base*0.92?acc.l:base)*0.975;const avg=e2?(z1[0]+z1[1]+z2[0]+z2[1])/4:(z1[0]+z1[1])/2;
+ const lv=[...swingHighs(b4).map(v=>({v,l:'직전 고점'})),...[120,240].map(p=>({v:ma(p),l:`4H ${p}이평`})),...(B?[20,60,120].map(p=>({v:B.mp[p]?.[0],l:`일봉 ${p}이평`})):[])].filter(x=>x.v&&x.v>avg*1.04).sort((a,b)=>a.v-b.v);
+ const tps=[];lv.forEach(x=>{const g=tps[tps.length-1];if(g&&x.v<g.v*1.02){if(!g.l.split(' · ').includes(x.l))g.l+=' · '+x.l}else tps.push({...x})});const tp=tps.slice(0,3).map(x=>({v:x.v*0.995,l:x.l}));
+ const rr=tp.length?(tp[0].v-avg)/(avg-sl):0;if(rr>=2){sc+=1;R.push(`1차 손익비 ${rr.toFixed(1)}`)}
+ let ml=Math.max(1,Math.min(10,Math.floor(0.8/((avg-sl)/avg+0.005))));if(+t.turnover24h<2e7)ml=Math.min(ml,5);
+ return{sym,P,ch,turn:+t.turnover24h,sc,R,z1,z2,e1:e1.l,e2:e2?.l,sl,avg,tp,rr,ml}}
+$('#aRun').onclick=async()=>{const btn=$('#aRun');btn.disabled=true;const msg=t=>$('#aMsg').textContent=t;try{msg('종목 목록 받는 중…');await btcGate();renderGate();const tk=(await getJ('/v5/market/tickers?category=linear')).list;tk.forEach(t=>TKS[t.symbol]=t);
+ const ex=$('#aEx').value.split(',').map(x=>x.trim().toUpperCase()),mt=+$('#aTurn').value||0,N=+$('#aN').value;
+ const pool=tk.filter(t=>t.symbol.endsWith('USDT')&&!ex.includes(t.symbol)&&+t.turnover24h>=mt).sort((a,b)=>+b.turnover24h-+a.turnover24h).slice(0,N);
+ const out=[];let done=0;const work=async t=>{try{const [b4,bD]=await Promise.all([kl(t.symbol,'240',400),kl(t.symbol,'D',200)]);const r=altEval(t.symbol,t,b4,bD);if(r)out.push(r)}catch(e){}done++;msg(`분석 중… ${done}/${pool.length}`)};
+ for(let i=0;i<pool.length;i+=6)await Promise.all(pool.slice(i,i+6).map(work));
+ out.sort((a,b)=>b.sc-a.sc||b.turn-a.turn);ALT={at:Date.now(),list:out.slice(0,20)};LS.set('alt',ALT);msg(`${pool.length}개 종목 분석 완료 · ${new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})}`);renderAlt()}catch(e){msg('스캔 실패: '+e.message)}finally{btn.disabled=false}};
+const px=v=>v==null?'–':fmt(v,v<0.1?5:v<10?4:v<1000?2:1);
+function renderAlt(){if(!ALT){$('#aOut').innerHTML='<p class="mut">스캔 시작을 눌러주세요. 80종목 기준 30초 정도 걸립니다.</p>';return}
+ $('#aOut').innerHTML=`<p class="mut" style="font-size:12px">스캔 시각 ${new Date(ALT.at).toLocaleString('ko-KR')}</p><table class="alt"><thead><tr><th>종목</th><th>점수</th><th>현재가</th><th>1차 진입</th><th>2차 진입</th><th>손절</th><th>익절 1·2·3</th><th>권장 레버</th></tr></thead><tbody>${ALT.list.map((r,i)=>r.none?'':`<tr><td><b>${esc(r.sym.replace('USDT',''))}</b><div class="mut num" style="font-size:12px">${pct(r.ch,1)} · ${fmt(r.turn/1e6,1)}M</div></td><td class="num ${r.sc>=6?'up':r.sc>=4?'ac':''}"><b>${r.sc}</b></td><td class="num">${px(r.P)}</td><td class="num">${px(r.z1[0])}~${px(r.z1[1])}<div class="mut" style="font-size:11px">${esc(r.e1)}</div></td><td class="num">${r.z2?px(r.z2[0])+'~'+px(r.z2[1])+`<div class="mut" style="font-size:11px">${esc(r.e2)}</div>`:'–'}</td><td class="num dn">${px(r.sl)}<div style="font-size:11px">${pct((r.sl/r.avg-1)*100,1)}</div></td><td class="num up">${r.tp.map(x=>px(x.v)).join('<br>')||'–'}</td><td class="num">${r.ml}배<br><button data-w="${i}" style="min-height:28px;padding:2px 8px;font-size:12px;margin-top:4px">관심 추가</button></td></tr><tr><td colspan="8" style="text-align:left;border-bottom:2px solid var(--ln)">${r.R.map(x=>`<span class="badge">${esc(x)}</span>`).join('')} ${r.tp.length?`<span class="mut" style="font-size:12px">익절 근거: ${r.tp.map(x=>esc(x.l)).join(' / ')}</span>`:''} <a href="https://www.tradingview.com/chart/?symbol=BYBIT:${encodeURIComponent(r.sym)}.P" target="_blank" rel="noopener" style="color:var(--bl);font-size:12px">트레이딩뷰 차트</a></td></tr>`).join('')}</tbody></table>`}
+$('#aOut').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;const r=ALT.list[+b.dataset.w];WL=WL.filter(w=>w.sym!==r.sym);WL.unshift({sym:r.sym,z1:r.z1,z2:r.z2,sl:r.sl,tp:r.tp.map(x=>x.v),src:'스캐너 '+kstKey(Date.now())});LS.set('watch',WL);b.textContent='추가됨';updWatch()});
+async function updWatch(){if(!WL.length){$('#wOut').innerHTML='<p class="mut">관심 종목이 없습니다.</p>';return}try{const tk=(await getJ('/v5/market/tickers?category=linear')).list;tk.forEach(t=>TKS[t.symbol]=t)}catch(e){}
+ $('#wOut').innerHTML=`<table><thead><tr><th>종목</th><th>현재가</th><th>상태</th><th>1차 진입</th><th>2차 진입</th><th>손절</th><th>익절</th><th></th></tr></thead><tbody>${WL.map((w,i)=>{const p=+TKS[w.sym]?.lastPrice;let st='<span class="mut">대기</span>';if(p){if(p<=w.sl)st='<b class="dn">손절가 이탈</b>';else if(w.tp[0]&&p>=w.tp[0])st='<b class="up">1차 익절 도달</b>';else if(w.z2&&p<=w.z2[1])st='<b class="ac">2차 진입대</b>';else if(p<=w.z1[1])st='<b class="ac">1차 진입대</b>';else st=`<span class="mut">진입대까지 ${pct((w.z1[1]/p-1)*100,1)}</span>`}
+  return `<tr><td><b>${esc(w.sym.replace('USDT',''))}</b><div class="mut" style="font-size:11px">${esc(w.src||'')}</div></td><td class="num">${p?px(p):'–'}</td><td>${st}</td><td class="num">${px(w.z1[0])}~${px(w.z1[1])}</td><td class="num">${w.z2?px(w.z2[0])+'~'+px(w.z2[1]):'–'}</td><td class="num dn">${px(w.sl)}</td><td class="num up">${w.tp.map(px).join(' → ')}</td><td><button data-wd="${i}" style="min-height:28px;padding:2px 8px;font-size:12px">삭제</button></td></tr>`}).join('')}</tbody></table>`}
+$('#wOut').addEventListener('click',e=>{const b=e.target.closest('[data-wd]');if(!b)return;WL.splice(+b.dataset.wd,1);LS.set('watch',WL);updWatch()});
+
+/* ---------- 이벤트 ---------- */
+let EV=LS.get('ev',null);if(!EV){EV=[{n:'FOMC 금리 결정',t:Date.UTC(2026,11,9,19,0)},{n:'미국 11월 CPI',t:Date.UTC(2026,11,10,13,30)}];LS.set('ev',EV)}
+function renderEv(){const now=Date.now();const l=EV.slice().sort((a,b)=>a.t-b.t).filter(e=>e.t>now-6*36e5);
+ $('#evList').innerHTML=l.length?l.map(e=>{const d=e.t-now;const s=d<0?'<span class="mut">발표됨</span>':d<36e5?`<b class="dn">${Math.floor(d/6e4)}분 남음</b>`:`${Math.floor(d/864e5)}일 ${Math.floor(d%864e5/36e5)}시간`;return `<div class="ev"><span>${esc(e.n)}<br><span class="mut num" style="font-size:12px">${kstStr(e.t)} (한국)</span></span><span class="num" style="text-align:right">${s}<br><button data-del="${e.t}" style="min-height:26px;padding:0 8px;font-size:12px">삭제</button></span></div>`}).join(''):'<p class="mut">예정된 일정이 없습니다.</p>'}
+$('#evList').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;EV=EV.filter(x=>String(x.t)!==b.dataset.del);LS.set('ev',EV);renderEv()});
+$('#evAdd').onclick=()=>{const n=$('#evName').value.trim(),v=$('#evTime').value;if(!n||!v)return;const [d,t]=v.split('T'),[y,mo,da]=d.split('-').map(Number),[h,mi]=t.split(':').map(Number);EV.push({n,t:Date.UTC(y,mo-1,da,h,mi)-KST});LS.set('ev',EV);$('#evName').value='';renderEv()};
+
+/* ---------- 계산기 ---------- */
+const CHK=['상위 타임프레임(4시간·일봉) 방향을 확인했다','손절가를 정하고 주문에 함께 걸었다','이번 거래 손실이 계좌의 정한 %를 넘지 않는다','물타기 계획 없이 한 번에 들어간다','직전 손실을 만회하려는 진입이 아니다','FOMC·CPI 등 큰 발표 직전이 아니다'];
+function renderChk(){const st=LS.get('chk',{});$('#chkList').innerHTML=CHK.map((c,i)=>`<label><input type="checkbox" data-i="${i}" ${st[i]?'checked':''}>${c}</label>`).join('');chkMsg()}
+function chkMsg(){const n=$$('#chkList input:checked').length;$('#chkMsg').innerHTML=n===CHK.length?'<b class="up">모두 확인했습니다. 계획대로 진입하세요.</b>':`<span class="ac">${CHK.length-n}개 항목이 남았습니다.</span>`}
+$('#chkList').addEventListener('change',e=>{const st=LS.get('chk',{});st[e.target.dataset.i]=e.target.checked;LS.set('chk',st);chkMsg()});
+function fillCalc(){$('#cBal').value=S.bal;$('#cRisk').value=S.risk;$('#cLev').value=S.lev;$('#cMmr').value=S.mmr}
+$('#cFromSetup').onclick=()=>{if(!SETUP)return;$('#cEn').value=SETUP.en.toFixed(1);$('#cSl').value=SETUP.sl.toFixed(1);runCalc()};
+function runCalc(){const bal=+$('#cBal').value,risk=+$('#cRisk').value,en=+$('#cEn').value,sl=+$('#cSl').value,lev=+$('#cLev').value,mmr=+$('#cMmr').value/100,fee=S.fee/100;
+ if(!(bal>0&&risk>0&&en>0&&sl>0&&lev>0)||en===sl){$('#cOut').innerHTML='<p class="dn">잔고·손실%·진입가·손절가·레버리지를 모두 입력해 주세요.</p>';return}
+ const long=en>sl,dist=Math.abs(en-sl),riskAmt=bal*risk/100,qty=riskAmt/(dist+en*fee*2),notional=qty*en,margin=notional/lev;
+ const liq=long?en*(1-1/lev+mmr):en*(1+1/lev-mmr),slBeyond=long?sl<=liq:sl>=liq,lossAtSl=qty*dist+notional*fee*2,mLoss=lossAtSl/margin*100;
+ const R=k=>long?en+dist*k:en-dist*k;
+ $('#cOut').innerHTML=`<div><span>방향</span><b class="${long?'up':'dn'}">${long?'롱':'숏'}</b></div>
+ <div><span>주문 수량</span><b class="num">${fmt(qty,4)} ${esc(S.sym.replace('USDT',''))}</b></div>
+ <div><span>포지션 규모</span><span class="num">${fmt(notional,2)} USDT</span></div>
+ <div><span>필요 증거금</span><span class="num">${fmt(margin,2)} USDT ${margin>bal?'<b class="dn">(잔고 초과)</b>':''}</span></div>
+ <div><span>손절 시 손실 (수수료 포함)</span><b class="num dn">-${fmt(lossAtSl,2)} USDT</b></div>
+ <div><span>증거금 대비 손실</span><span class="num ${mLoss>50?'dn':''}">-${mLoss.toFixed(1)}%</span></div>
+ <div><span>예상 청산가 (격리, 근사)</span><span class="num">${fmt(liq,1)}</span></div>
+ ${slBeyond?'<p class="dn"><b>손절가보다 청산가가 먼저 옵니다.</b> 레버리지를 낮추세요.</p>':''}
+ <div><span>1R / 2R / 3R 익절가</span><span class="num up">${fmt(R(1),1)} / ${fmt(R(2),1)} / ${fmt(R(3),1)}</span></div>
+ <p class="mut" style="font-size:12px">레버리지는 손실 크기를 바꾸지 않고 증거금과 청산가만 바꿉니다. 손실은 수량으로 조절됩니다.</p>`}
+$('#cRun').onclick=runCalc;
+
+/* ---------- 거래 ---------- */
+let TR=LS.get('trades',[]);
+function parseCSV(t){const rows=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}else if(ch==='"')q=true;else if(ch===','){r.push(f);f=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;r.push(f);rows.push(r);r=[];f=''}else f+=ch}if(f||r.length){r.push(f);rows.push(r)}return rows.filter(x=>x.some(c=>c.trim()))}
+const FIELDS=[['time','청산 시각',/trade time|close.*time|time|date|시간|일시/i],['sym','종목',/contract|symbol|market|종목|계약/i],['side','방향',/direction|side|방향/i],['qty','수량',/qty|quantity|수량|size/i],['entry','진입가',/entry|avg.*open|진입/i],['exit','청산가',/exit|avg.*clos|close price|청산가/i],['pnl','실현손익',/closed p&?l|realized|pnl|p&l|손익/i],['lev','레버리지',/lever|레버/i]];
+let CSV=null;
+$('#csvIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;const txt=(await f.text()).replace(/^﻿/,'');const rows=parseCSV(txt);let hi=rows.findIndex(r=>r.filter(c=>FIELDS.some(F=>F[2].test(c))).length>=3);if(hi<0)hi=0;
+ const head=rows[hi].map(s=>s.trim()),body=rows.slice(hi+1);const map={};FIELDS.forEach(([k,,re])=>{let idx=-1;if(k==='time'){idx=head.findIndex(h=>/trade time|close/i.test(h)&&/time|date/i.test(h));if(idx<0)idx=head.findIndex(h=>re.test(h))}else idx=head.findIndex(h=>re.test(h)&&!(k==='pnl'&&/fee/i.test(h)));map[k]=idx});
+ CSV={head,body,map,name:f.name};renderMap()};
+function renderMap(){const {head,map,body}=CSV;$('#mapBox').innerHTML=`<p>파일에서 <b>${body.length}</b>줄을 찾았습니다. 열이 맞는지 확인하고 가져오기를 눌러주세요.</p><div class="grid g4">${FIELDS.map(([k,n])=>`<div><label>${n}</label><select data-k="${k}"><option value="-1">(없음)</option>${head.map((h,i)=>`<option value="${i}" ${map[k]===i?'selected':''}>${esc(h)}</option>`).join('')}</select></div>`).join('')}</div><button class="pri" style="margin-top:10px" id="csvGo">가져오기</button> <span id="csvMsg" class="mut"></span>`;
+ $$('#mapBox select').forEach(s=>s.onchange=()=>CSV.map[s.dataset.k]=+s.value);$('#csvGo').onclick=importCSV}
+const nnum=s=>{const v=parseFloat(String(s??'').replace(/[^0-9.\-eE]/g,''));return isFinite(v)?v:null};
+function ptime(s,utc){s=String(s).trim();const m=s.match(/(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})[ T]*(\d{1,2})?:?(\d{2})?:?(\d{2})?/);if(!m)return null;const t=Date.UTC(+m[1],+m[2]-1,+m[3],+(m[4]||0),+(m[5]||0),+(m[6]||0));return utc?t:t-KST}
+function importCSV(){const {head,body,map}=CSV;const utc=map.time>=0&&/utc|\+0/i.test(head[map.time]);const closing=map.side>=0&&/clos/i.test(head[map.side]);let add=0,skip=0;const ids=new Set(TR.map(t=>t.id));
+ body.forEach(r=>{const g=k=>map[k]>=0?r[map[k]]:'';const time=ptime(g('time'),utc),pnl=nnum(g('pnl'));if(time==null||pnl==null){skip++;return}
+  let sd=String(g('side'));let side=/short/i.test(sd)?'Short':/long/i.test(sd)?'Long':/sell/i.test(sd)?(closing?'Long':'Short'):/buy/i.test(sd)?(closing?'Short':'Long'):'?';
+  const t={time,sym:String(g('sym')).trim()||'?',side,qty:nnum(g('qty')),entry:nnum(g('entry')),exit:nnum(g('exit')),pnl,lev:nnum(g('lev'))};t.id=[t.time,t.sym,t.qty,t.pnl].join('|');if(ids.has(t.id)){skip++;return}ids.add(t.id);TR.push(t);add++});
+ TR.sort((a,b)=>a.time-b.time);LS.set('trades',TR);$('#csvMsg').textContent=`${add}건 추가, ${skip}건 건너뜀(중복·빈 줄)`;renderCoach();checkDay()}
+$('#mAdd').onclick=()=>{const v=$('#mT').value,p=nnum($('#mP').value);if(!v||p==null)return;const [d,tm]=v.split('T'),[y,mo,da]=d.split('-').map(Number),[h,mi]=tm.split(':').map(Number);const t={time:Date.UTC(y,mo-1,da,h,mi)-KST,sym:$('#mS').value.trim(),side:$('#mD').value,qty:nnum($('#mQ').value),entry:nnum($('#mE').value),exit:nnum($('#mX').value),pnl:p,lev:nnum($('#mL').value)};t.id=[t.time,t.sym,t.qty,t.pnl,'m'].join('|');TR.push(t);TR.sort((a,b)=>a.time-b.time);LS.set('trades',TR);renderCoach();checkDay()};
+
+/* ---------- Bybit 개인 API ---------- */
+let TOFF=0,WAL=null,POS=null,SYNCING=false;
+async function hmac(sec,msg){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(sec),{name:'HMAC',hash:'SHA-256'},false,['sign']);const g=await crypto.subtle.sign('HMAC',k,new TextEncoder().encode(msg));return [...new Uint8Array(g)].map(b=>b.toString(16).padStart(2,'0')).join('')}
+async function priv(path,params){const K=LS.get('key',null);if(!K)throw new Error('API 키가 없습니다');const qs=new URLSearchParams(params).toString(),ts=String(Date.now()+TOFF),rw='20000';const sign=await hmac(K.s,ts+K.k+rw+qs);
+ const r=await fetch(API+path+'?'+qs,{headers:{'X-BAPI-API-KEY':K.k,'X-BAPI-TIMESTAMP':ts,'X-BAPI-RECV-WINDOW':rw,'X-BAPI-SIGN':sign}});const t=await r.text();let j;try{j=JSON.parse(t)}catch(e){throw new Error(r.status===401?'키 인증 실패 (키·시크릿을 다시 확인해 주세요)':'HTTP '+r.status)}if(j.retCode!==0)throw new Error(j.retMsg+' ('+j.retCode+')');return j.result}
+async function syncClock(){try{const r=await getJ('/v5/market/time');TOFF=Math.round(+r.timeNano/1e6)-Date.now()}catch(e){}}
+function addBybit(x){const id='bb|'+x.orderId;if(TR.some(t=>t.id===id))return 0;const time=+x.updatedTime,pnl=+x.closedPnl,qty=+x.closedSize,en=+x.avgEntryPrice,ex=+x.avgExitPrice;
+ if(TR.some(t=>!String(t.id).startsWith('bb|')&&Math.abs(t.time-time)<5000&&Math.abs(t.pnl-pnl)<0.01))return 0;
+ const gL=(ex-en)*qty,side=Math.abs(pnl-gL)<=Math.abs(pnl+gL)?'Long':'Short';
+ TR.push({id,time,sym:x.symbol,side,qty,entry:en,exit:ex,pnl,lev:+x.leverage||null});return 1}
+async function syncTrades(manual){if(SYNCING||!LS.get('key',null))return;SYNCING=true;const msg=t=>{$('#kMsg').textContent=t;renderSyncInfo(t)};
+ try{await syncClock();const last=LS.get('syncAt',0),days=+(LS.get('key',{}).d||90);let start=last?last-6*36e5:Date.now()-days*864e5;const end=Date.now();let add=0,w=0;const nw=Math.ceil((end-start)/(7*864e5));
+  for(let s0=start;s0<end;s0+=7*864e5){const e0=Math.min(s0+7*864e5-1,end);let cur='';w++;msg(`거래내역 받는 중… (${w}/${nw})`);
+   do{const p={category:'linear',endTime:e0,limit:100,startTime:s0};if(cur)p.cursor=cur;const r=await priv('/v5/position/closed-pnl',p);(r.list||[]).forEach(x=>add+=addBybit(x));cur=r.nextPageCursor}while(cur)}
+  TR.sort((a,b)=>a.time-b.time);LS.set('trades',TR);LS.set('syncAt',end);msg(`동기화 완료: 새 거래 ${add}건 · ${new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})}`);
+  if(!$('#t-coach').hidden)renderCoach();if(!$('#t-jr').hidden)renderCal();checkDay()}
+ catch(e){msg('동기화 실패: '+e.message)}finally{SYNCING=false}}
+async function loadAcct(){if(!LS.get('key',null))return;try{let w;try{w=await priv('/v5/account/wallet-balance',{accountType:'UNIFIED'})}catch(e){w=await priv('/v5/account/wallet-balance',{accountType:'CONTRACT'})}const a=w.list[0];WAL={eq:+a.totalEquity||+(a.coin||[]).find(c=>c.coin==='USDT')?.equity,av:+a.totalAvailableBalance};if(WAL.eq>0&&LS.get('autobal',true)){S.bal=+WAL.eq.toFixed(2);LS.set('set',S);fillSet();fillCalc()}}catch(e){WAL=null}
+ try{const r=await priv('/v5/position/list',{category:'linear',settleCoin:'USDT'});POS=(r.list||[]).filter(p=>+p.size>0)}catch(e){POS=null}renderPos();renderTick()}
+function renderPos(){const b=$('#posBox');if(!LS.get('key',null))return;if(POS==null){b.innerHTML='<h2>내 포지션</h2><p class="dn">포지션을 불러오지 못했습니다. 설정에서 키 권한을 확인해 주세요.</p>';return}
+ const eq=WAL?`<div class="mut" style="font-size:13px">총 자산 <b class="num" style="color:var(--ink)">${fmt(WAL.eq,2)} USDT</b>${isFinite(WAL.av)?` · 사용 가능 <span class="num">${fmt(WAL.av,2)}</span>`:''}</div>`:'';
+ b.innerHTML='<h2>내 포지션</h2>'+eq+(POS.length?POS.map(p=>{const long=p.side==='Buy',mk=+p.markPrice,liq=+p.liqPrice,ld=liq?Math.abs(mk/liq-1)*100:null,up=+p.unrealisedPnl,sl=+p.stopLoss,lev=+p.leverage;const w=[];if(!sl)w.push('<span class="badge b-dn">손절 미설정</span>');if(lev>10)w.push(`<span class="badge b-ac">레버리지 ${lev}배</span>`);if(ld!=null&&ld<5)w.push('<span class="badge b-dn">청산가 5% 이내</span>');
+  return `<div style="border-top:1px solid var(--ln);padding:8px 0;margin-top:8px"><b>${esc(p.symbol)}</b> <span class="${long?'up':'dn'}">${long?'롱':'숏'} ${lev}배</span> <span class="num">${esc(p.size)}</span><table style="margin-top:4px"><tbody><tr><td>평단가</td><td class="num">${fmt(+p.avgPrice)}</td></tr><tr><td>미실현 손익</td><td class="num ${cls(up)}">${fmt(up,2)} USDT</td></tr><tr><td>손절 / 익절</td><td class="num">${sl?fmt(sl):'–'} / ${+p.takeProfit?fmt(+p.takeProfit):'–'}</td></tr><tr><td>청산가</td><td class="num">${liq?fmt(liq)+` <span class="mut">(${ld.toFixed(1)}%)</span>`:'–'}</td></tr></tbody></table>${w.join('')}</div>`}).join(''):'<p class="mut">보유 중인 포지션이 없습니다.</p>')}
+function renderSyncInfo(t){const el=$('#syncInfo');if(!el)return;if(!LS.get('key',null)){el.innerHTML='<span class="mut">설정·백업 탭에서 Bybit 읽기 전용 API를 연결하면 거래내역이 15분마다 자동으로 들어옵니다.</span>';return}const a=LS.get('syncAt',0);el.innerHTML=`<span class="up">● API 자동 동기화 중</span> <span class="mut">${esc(t||(a?'마지막 동기화 '+new Date(a).toLocaleString('ko-KR'):''))}</span> <button id="cSync" style="min-height:32px;padding:4px 10px;margin-left:6px">지금 동기화</button>`;$('#cSync').onclick=()=>syncTrades(true)}
+$('#kSave').onclick=async()=>{const k=$('#kK').value.trim(),s=$('#kS').value.trim();if(!k||!s){$('#kMsg').textContent='API Key와 Secret을 모두 넣어주세요.';return}LS.set('key',{k,s,d:$('#kD').value});LS.set('syncAt',0);$('#kS').value='';$('#kMsg').textContent='연결 확인 중…';
+ try{await syncClock();const r=await priv('/v5/user/query-api',{});const ro=String(r.readOnly)==='1';$('#kMsg').innerHTML=ro?'<span class="up">읽기 전용 키로 연결됐습니다.</span>':'<span class="dn">이 키에는 거래 권한이 있습니다. 안전을 위해 연결을 해제하고 읽기 전용 키로 다시 만들어 주세요.</span>';if(!ro){LS.set('key',null);return}renderKey();await loadAcct();syncTrades(true)}catch(e){$('#kMsg').textContent='연결 실패: '+e.message;LS.set('key',null)}};
+$('#kSync').onclick=()=>{syncTrades(true);loadAcct()};
+$('#kDel').onclick=()=>{LS.set('key',null);WAL=null;POS=null;renderKey();$('#posBox').innerHTML='<h2>내 포지션</h2><p class="mut">API 연결이 해제됐습니다.</p>';$('#kMsg').textContent='연결을 해제했습니다. 가져온 거래내역은 남아 있습니다.';renderTick()};
+function renderKey(){const K=LS.get('key',null);$('#kK').value=K?K.k.slice(0,4)+'••••••'+K.k.slice(-3):'';$('#kK').disabled=!!K;$('#kS').disabled=!!K;$('#kS').placeholder=K?'저장됨':'';renderSyncInfo()}
+
+/* ---------- 코치 리포트 ---------- */
+function stats(a){const w=a.filter(t=>t.pnl>0),l=a.filter(t=>t.pnl<0);const gw=w.reduce((s,t)=>s+t.pnl,0),gl=-l.reduce((s,t)=>s+t.pnl,0);return{n:a.length,net:gw-gl,wr:a.length?w.length/a.length*100:0,pf:gl?gw/gl:(gw?Infinity:0),aw:w.length?gw/w.length:0,al:l.length?gl/l.length:0,ex:a.length?(gw-gl)/a.length:0,gl}}
+function renderCoach(){const box=$('#coachBody');if(!TR.length){box.innerHTML='<div class="card"><h2>코치 리포트</h2><p class="mut">아직 거래 기록이 없습니다. 위에서 Bybit CSV를 올리면 리포트가 만들어집니다.</p></div>';return}
+ const a=TR,s=stats(a);let eq=0,pk=0,dd=0,cl=0,mcl=0;const curve=a.map(t=>{eq+=t.pnl;pk=Math.max(pk,eq);dd=Math.min(dd,eq-pk);cl=t.pnl<0?cl+1:0;mcl=Math.max(mcl,cl);return eq});
+ const afterL=a.filter((t,i)=>i>0&&a[i-1].pnl<0),sa=stats(afterL),quick=a.filter((t,i)=>i>0&&a[i-1].pnl<0&&t.time-a[i-1].time<30*6e4),sq=stats(quick);
+ const losses=a.filter(t=>t.pnl<0).sort((x,y)=>x.pnl-y.pnl),top3=losses.slice(0,3).reduce((x,t)=>x-t.pnl,0);
+ const byK=(f)=>{const m={};a.forEach(t=>{const k=f(t);(m[k]=m[k]||[]).push(t)});return m};
+ const hrs=byK(t=>new Date(t.time+KST).getUTCHours()),sides=byK(t=>t.side),syms=byK(t=>t.sym),levs=byK(t=>t.lev==null?'미기록':t.lev<=5?'5배 이하':t.lev<=10?'6~10배':t.lev<=20?'11~20배':'21배 이상');
+ const tips=[];
+ if(s.al>s.aw*1.5)tips.push(`평균 손실(${fmt(s.al,2)})이 평균 수익(${fmt(s.aw,2)})의 ${(s.al/s.aw).toFixed(1)}배입니다. 손절폭이 너무 넓거나 손절을 미루고 있을 가능성이 큽니다.`);
+ if(s.gl&&top3/s.gl>0.4)tips.push(`가장 큰 손실 3건이 전체 손실의 ${(top3/s.gl*100).toFixed(0)}%를 차지합니다. 몇 번의 큰 손실이 성과를 좌우하고 있으니, 1회 최대 손실 한도를 엄격히 지키는 것이 가장 효과가 큽니다.`);
+ if(afterL.length>=5&&sa.ex<s.ex)tips.push(`손실 직후 거래의 1건당 기대값이 ${fmt(sa.ex,2)}로 전체 평균(${fmt(s.ex,2)})보다 나쁩니다. 손실 후에는 30분 이상 쉬는 규칙을 권합니다.`);
+ if(quick.length>=3)tips.push(`손실 후 30분 안에 다시 들어간 거래가 ${quick.length}건이고 합계 ${fmt(sq.net,2)} USDT입니다.`);
+ const lv=Object.entries(levs).map(([k,v])=>[k,stats(v)]).filter(x=>x[0]!=='미기록'&&x[1].n>=3).sort((x,y)=>x[1].ex-y[1].ex);if(lv.length>=2)tips.push(`레버리지 구간별로는 '${lv[0][0]}' 거래의 기대값이 가장 낮습니다(${fmt(lv[0][1].ex,2)}).`);
+ const sd=Object.entries(sides).map(([k,v])=>[k,stats(v)]).filter(x=>x[1].n>=3);if(sd.length===2){const [x,y]=sd.sort((p,q)=>p[1].net-q[1].net);if(x[1].net<0&&y[1].net>0)tips.push(`${x[0]==='Long'?'롱':'숏'} 거래는 손실(${fmt(x[1].net,2)}), ${y[0]==='Long'?'롱':'숏'} 거래는 수익(${fmt(y[1].net,2)})입니다. 역추세 방향 진입을 줄여보세요.`)}
+ if(!tips.length)tips.push('뚜렷한 약점 패턴이 아직 보이지 않습니다. 지금 규칙을 유지하면서 기록을 쌓아주세요.');
+ const kp=(l,v,c='')=>`<div class="kpi"><div class="l">${l}</div><div class="v num ${c}">${v}</div></div>`;
+ const hmax=Math.max(...Object.values(hrs).map(v=>Math.abs(stats(v).net)),1);
+ const grp=(m,lab)=>`<table><thead><tr><th>${lab}</th><th>건수</th><th>승률</th><th>순손익</th><th>1건 기대값</th></tr></thead><tbody>${Object.entries(m).map(([k,v])=>{const x=stats(v);return `<tr><td>${esc(k==='Long'?'롱':k==='Short'?'숏':k)}</td><td class="num">${x.n}</td><td class="num">${x.wr.toFixed(0)}%</td><td class="num ${cls(x.net)}">${fmt(x.net,2)}</td><td class="num ${cls(x.ex)}">${fmt(x.ex,2)}</td></tr>`}).join('')}</tbody></table>`;
+ box.innerHTML=`<div class="card"><h2>성과 요약 <span class="mut" style="font-size:13px;font-weight:400">${kstKey(a[0].time)} ~ ${kstKey(a.at(-1).time)} · ${s.n}건${s.n<100?' · 100건 미만이라 참고 수준입니다':''}</span></h2>
+ <div class="grid g4">${kp('순손익 (USDT)',fmt(s.net,2),cls(s.net))}${kp('승률',s.wr.toFixed(1)+'%')}${kp('Profit Factor',isFinite(s.pf)?s.pf.toFixed(2):'∞',s.pf>=1?'up':'dn')}${kp('1건 기대값',fmt(s.ex,2),cls(s.ex))}${kp('평균 수익 / 평균 손실',fmt(s.aw,1)+' / '+fmt(s.al,1))}${kp('손익비',s.al?(s.aw/s.al).toFixed(2):'–')}${kp('최대 낙폭 (USDT)',fmt(dd,2),'dn')}${kp('최대 연속 손실',mcl+'회')}</div></div>
+ <div class="card" style="margin-top:14px"><h2>코치 한마디</h2>${tips.map(t=>`<div class="tip">${t}</div>`).join('')}</div>
+ <div class="card" style="margin-top:14px"><h2>누적 손익 곡선</h2><div class="fig"><svg id="eqSvg"></svg></div></div>
+ <div class="grid g2" style="margin-top:14px">
+  <div class="card"><h2>가장 큰 손실 거래</h2><div class="scroll"><table><thead><tr><th>시각</th><th>종목</th><th>방향</th><th>레버</th><th>손익</th></tr></thead><tbody>${losses.slice(0,7).map(t=>`<tr><td class="num">${kstStr(t.time)}</td><td>${esc(t.sym)}</td><td>${t.side==='Long'?'롱':t.side==='Short'?'숏':'?'}</td><td class="num">${t.lev??'–'}</td><td class="num dn">${fmt(t.pnl,2)}</td></tr>`).join('')}</tbody></table></div></div>
+  <div class="card"><h2>손실 직후 기대값 변화</h2><table><tbody><tr><td>전체 거래</td><td class="num">${s.n}건</td><td class="num ${cls(s.ex)}">${fmt(s.ex,2)}</td></tr><tr><td>손실 직후 거래</td><td class="num">${sa.n}건</td><td class="num ${cls(sa.ex)}">${fmt(sa.ex,2)}</td></tr><tr><td>손실 후 30분 안 재진입</td><td class="num">${sq.n}건</td><td class="num ${cls(sq.ex)}">${fmt(sq.ex,2)}</td></tr></tbody></table><p class="mut" style="font-size:12px">오른쪽 값은 1건당 평균 손익(USDT)입니다.</p></div>
+ </div>
+ <div class="grid g2" style="margin-top:14px">
+  <div class="card"><h2>시간대별 손익 (한국 시간)</h2>${Array.from({length:24},(_,h)=>{const v=hrs[h];if(!v)return '';const x=stats(v);return `<div class="hrow"><span class="num">${String(h).padStart(2,'0')}시</span><div class="bar" style="width:${Math.abs(x.net)/hmax*100}%;background:${x.net>=0?'var(--up)':'var(--dn)'}"></div><span class="num ${cls(x.net)}" style="text-align:right">${fmt(x.net,1)} (${x.n})</span></div>`}).join('')}</div>
+  <div class="card"><h2>방향 · 레버리지 · 종목별</h2><div class="scroll">${grp(sides,'방향')}<div style="height:10px"></div>${grp(levs,'레버리지')}<div style="height:10px"></div>${grp(syms,'종목')}</div></div>
+ </div>`;
+ const sv=$('#eqSvg'),draw=()=>{const W=sv.clientWidth,H=sv.clientHeight;if(!W)return;const mn=Math.min(0,...curve),mx=Math.max(0,...curve),y=v=>H-12-(v-mn)/((mx-mn)||1)*(H-24),x=i=>8+i/Math.max(1,curve.length-1)*(W-16);
+  sv.innerHTML=`<line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="#263049"/><polyline fill="none" stroke="${curve.at(-1)>=0?'#22c3a6':'#f0545f'}" stroke-width="2" points="${curve.map((v,i)=>x(i)+','+y(v)).join(' ')}"/><text x="${W-8}" y="16" fill="#8b96ad" font-size="12" text-anchor="end">${fmt(curve.at(-1),2)} USDT</text>`};
+ const ro=new ResizeObserver(draw);ro.observe(sv);draw()}
+
+/* ---------- 거래일지 ---------- */
+let JR=LS.get('journal',{}),calM=null,selD=null;const EMO=['평온','자신감','조급','두려움','보복심','지루함','욕심'];const RULE=['손절을 지켰다','계획한 자리에서 진입했다','물타기를 하지 않았다','하루 손실 한도를 지켰다'];
+function dayPnl(){const m={};TR.forEach(t=>{const k=kstKey(t.time);m[k]=(m[k]||0)+t.pnl});return m}
+function renderCal(){const today=kstKey(Date.now());if(!calM)calM=today.slice(0,7);const [y,mo]=calM.split('-').map(Number);$('#calT').textContent=`${y}년 ${mo}월`;
+ const first=new Date(Date.UTC(y,mo-1,1)),start=Date.UTC(y,mo-1,1-first.getUTCDay()),pm=dayPnl();let h=['일','월','화','수','목','금','토'].map(d=>`<div class="h">${d}</div>`).join('');let tot=0;
+ for(let i=0;i<42;i++){const k=new Date(start+i*864e5).toISOString().slice(0,10),inM=+k.slice(5,7)===mo,p=pm[k],j=JR[k];if(inM&&p)tot+=p;h+=`<button class="d ${inM?'':'x'} ${k===today?'today':''} ${k===selD?'sel':''}" data-k="${k}"><span>${+k.slice(8)}</span>${j?.emo?`<span class="mut" style="float:right;font-size:11px">${esc(j.emo)}</span>`:''}${p!=null?`<div class="p num ${cls(p)}">${fmt(p,1)}</div>`:''}${j?.note?'<div class="mut" style="font-size:11px">📝</div>':''}</button>`}
+ $('#cal').innerHTML=h;$('#calT').innerHTML=`${y}년 ${mo}월 <span class="num ${cls(tot)}" style="font-size:14px">${tot?fmt(tot,2)+' USDT':''}</span>`;renderDay()}
+$('#calP').onclick=()=>{const [y,m]=calM.split('-').map(Number);const d=new Date(Date.UTC(y,m-2,1));calM=d.toISOString().slice(0,7);renderCal()};
+$('#calN').onclick=()=>{const [y,m]=calM.split('-').map(Number);const d=new Date(Date.UTC(y,m,1));calM=d.toISOString().slice(0,7);renderCal()};
+$('#cal').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;selD=b.dataset.k;renderCal()});
+function renderDay(){const k=selD||kstKey(Date.now()),j=JR[k]||{},ts=TR.filter(t=>kstKey(t.time)===k);
+ $('#dayBox').innerHTML=`<h2>${k.replace(/-/g,'. ')}.</h2>${ts.length?`<div class="scroll"><table><thead><tr><th>시각</th><th>종목</th><th>방향</th><th>손익</th></tr></thead><tbody>${ts.map(t=>`<tr><td class="num">${kstStr(t.time).slice(6)}</td><td>${esc(t.sym)}</td><td>${t.side==='Long'?'롱':t.side==='Short'?'숏':'?'}</td><td class="num ${cls(t.pnl)}">${fmt(t.pnl,2)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="mut">이 날 기록된 거래가 없습니다.</p>'}
+ <label style="margin-top:10px">한줄평</label><textarea id="jNote" rows="3">${esc(j.note||'')}</textarea>
+ <label style="margin-top:8px">감정</label><div class="emo" id="jEmo">${EMO.map(e=>`<button data-e="${e}" class="${j.emo===e?'on':''}">${e}</button>`).join('')}</div>
+ <label style="margin-top:8px">규칙 점검</label><div class="chk">${RULE.map((r,i)=>`<label><input type="checkbox" data-r="${i}" ${j.rules?.[i]?'checked':''}>${r}</label>`).join('')}</div>
+ <button class="pri" style="margin-top:8px" id="jSave">기록 저장</button> <span id="jMsg" class="mut"></span>`;
+ $('#jEmo').onclick=e=>{const b=e.target.closest('button');if(!b)return;$$('#jEmo button').forEach(x=>x.classList.toggle('on',x===b&&!b.classList.contains('on')))};
+ $('#jSave').onclick=()=>{JR[k]={note:$('#jNote').value,emo:$('#jEmo .on')?.dataset.e||'',rules:$$('#dayBox [data-r]').map(c=>c.checked)};LS.set('journal',JR);$('#jMsg').textContent='저장했습니다';renderCal()}}
+
+/* ---------- 브리핑 ---------- */
+let BR=LS.get('briefs',[]);
+function snapText(){const L=[];const p=D['30']?.c.at(-1);L.push(`${S.sym} ${fmt(p)}  (${new Date().toLocaleString('ko-KR')})`);TFS.forEach(([k,n])=>{const A=D[k];if(!A)return;L.push(`[${n}] 60MA ${fmt(A.mp[60]?.[0],1)} · 120MA ${fmt(A.mp[120]?.[0],1)} · 240MA ${fmt(A.mp[240]?.[0],1)}`);L.push('   스토캐스틱 K: '+STS.map(([s])=>`${s} ${fmt(A.st[s].K.at(-1),0)}`).join(' / '))});if(SETUP)L.push(`[셋업] 진입 ${fmt(SETUP.en,1)} 손절 ${fmt(SETUP.sl,1)} 익절 ${SETUP.tps.map(t=>fmt(t.tp,0)).join(' / ')}`);return L.join('\n')}
+$('#bSnap').onclick=()=>{$('#bS').value=snapText()};
+$('#bSave').onclick=()=>{const b={id:Date.now(),d:$('#bD').value||kstKey(Date.now()),v:$('#bV').value,c:+$('#bC').value,l:$('#bL').value,a:$('#bA').value,b:$('#bB').value,u:$('#bU').value,g:$('#bG').value,m:$('#bM').value,s:$('#bS').value,p:D['30']?.c.at(-1)||null,res:'',rev:''};BR.unshift(b);LS.set('briefs',BR);['#bL','#bA','#bB','#bU','#bG','#bM','#bS'].forEach(s=>$(s).value='');renderBriefs()};
+function renderBriefs(){$('#bD').value=$('#bD').value||kstKey(Date.now());const done=BR.filter(b=>b.res),hit=done.filter(b=>b.res==='적중').length,part=done.filter(b=>b.res==='부분 적중').length;
+ $('#bStat').innerHTML=done.length?`<div class="grid g3" style="margin-bottom:10px"><div class="kpi"><div class="l">채점한 브리핑</div><div class="v num">${done.length}</div></div><div class="kpi"><div class="l">적중률</div><div class="v num up">${(hit/done.length*100).toFixed(0)}%</div></div><div class="kpi"><div class="l">부분 적중 포함</div><div class="v num">${((hit+part)/done.length*100).toFixed(0)}%</div></div></div>`:'<p class="mut">브리핑을 저장하고 나중에 결과를 채점하면 적중률이 쌓입니다.</p>';
+ $('#bList').innerHTML=BR.map(b=>{const now=D['30']?.c.at(-1),mv=b.p&&now?(now/b.p-1)*100:null;return `<details style="border-top:1px solid var(--ln);padding:8px 0"><summary style="cursor:pointer"><b>${esc(b.d)}</b> · <span class="${b.v==='롱'?'up':b.v==='숏'?'dn':'mut'}">${esc(b.v)}</span> · 확신도 ${b.c}% ${b.res?`<span class="badge ${b.res==='적중'?'b-up':b.res==='빗나감'?'b-dn':'b-ac'}">${esc(b.res)}</span>`:''} ${mv!=null?`<span class="mut num" style="font-size:12px">작성 후 ${pct(mv)}</span>`:''}</summary>
+ <div style="font-size:14px;white-space:pre-wrap;margin-top:6px">${b.l?'<b>레벨</b> '+esc(b.l)+'\n':''}${b.a?'<b>A</b> '+esc(b.a)+'\n':''}${b.b?'<b>B</b> '+esc(b.b)+'\n':''}${b.u?'USDT.D '+esc(b.u)+'  ':''}${b.g?'CME '+esc(b.g)+'  ':''}${b.m?'매크로 '+esc(b.m):''}</div>${b.s?`<pre class="mut" style="font-size:12px;white-space:pre-wrap">${esc(b.s)}</pre>`:''}
+ <div class="grid g2" style="margin-top:6px"><select data-res="${b.id}"><option value="">결과 채점</option>${['적중','부분 적중','빗나감'].map(r=>`<option ${b.res===r?'selected':''}>${r}</option>`).join('')}</select><button data-delb="${b.id}">삭제</button></div>
+ <textarea data-rev="${b.id}" rows="2" placeholder="복기 메모" style="margin-top:6px">${esc(b.rev)}</textarea></details>`}).join('')}
+$('#bList').addEventListener('change',e=>{const id=+(e.target.dataset.res||e.target.dataset.rev);const b=BR.find(x=>x.id===id);if(!b)return;if(e.target.dataset.res)b.res=e.target.value;else b.rev=e.target.value;LS.set('briefs',BR);if(e.target.dataset.res)renderBriefs()});
+$('#bList').addEventListener('click',e=>{const id=+e.target.dataset.delb;if(!id)return;if(e.target.dataset.sure){BR=BR.filter(x=>x.id!==id);LS.set('briefs',BR);renderBriefs()}else{e.target.dataset.sure=1;e.target.textContent='한 번 더 누르면 삭제'}});
+
+/* ---------- 설정·백업 ---------- */
+function fillSet(){$('#sBal').value=S.bal;$('#sRisk').value=S.risk;$('#sDay').value=S.day;$('#sLev').value=S.lev;$('#sMmr').value=S.mmr;$('#sFee').value=S.fee;$('#sInv').value=S.inv}
+$('#sSave').onclick=()=>{S.bal=+$('#sBal').value;S.risk=+$('#sRisk').value;S.day=+$('#sDay').value;S.lev=+$('#sLev').value;S.mmr=+$('#sMmr').value;S.fee=+$('#sFee').value;S.inv=+$('#sInv').value;LS.set('set',S);renderGate();fillCalc();checkDay();$('#bkMsg').textContent='설정을 저장했습니다.'};
+$('#bkOut').onclick=()=>{const data={v:1,at:new Date().toISOString(),set:S,trades:TR,journal:JR,briefs:BR,ev:EV};const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.download='파동쟁이_백업_'+kstKey(Date.now())+'.json';a.click();$('#bkMsg').textContent='백업 파일을 내려받았습니다.'};
+$('#bkIn').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(d.set)S=Object.assign({},DEF,d.set);if(d.trades)TR=d.trades;if(d.journal)JR=d.journal;if(d.briefs)BR=d.briefs;if(d.ev)EV=d.ev;['set','trades','journal','briefs','ev'].forEach(k=>LS.set(k,{set:S,trades:TR,journal:JR,briefs:BR,ev:EV}[k]));fillSet();fillCalc();renderEv();checkDay();$('#bkMsg').textContent='백업을 불러왔습니다.'}catch(err){$('#bkMsg').textContent='파일을 읽지 못했습니다.'}};
+$('#wipe').onclick=()=>{if($('#wipe').dataset.sure){TR=[];LS.set('trades',TR);$('#wipe').dataset.sure='';$('#wipeQ').textContent=' 삭제했습니다.';checkDay()}else{$('#wipe').dataset.sure=1;$('#wipeQ').innerHTML=' <span class="dn">되돌릴 수 없습니다. 한 번 더 누르면 삭제합니다.</span>'}};
+function checkDay(){const t=dayPnl()[kstKey(Date.now())]||0,lim=-S.bal*S.day/100,w=$('#warn');if(t<0&&t<=lim){w.style.display='block';w.innerHTML=`<b>오늘 손실 한도에 도달했습니다.</b> 오늘 손익 ${fmt(t,2)} USDT (한도 ${fmt(lim,2)}). 오늘은 매매를 멈추고 복기만 하세요.`}else w.style.display='none'}
+
+/* ---------- 시작 ---------- */
+const SYMS=['BTCUSDT','ETHUSDT','SOLUSDT','XRPUSDT','ZAMAUSDT','WLDUSDT'];if(!SYMS.includes(S.sym))SYMS.push(S.sym);
+$('#sym').innerHTML=SYMS.map(s=>`<option ${s===S.sym?'selected':''}>${s}</option>`).join('');
+$('#sym').onchange=()=>{S.sym=$('#sym').value;LS.set('set',S);D={};loadAll()};
+renderTfb();fillSet();fillCalc();renderChk();renderEv();checkDay();renderKey();tab(LS.get('tab','mk'));loadAll();
+if(LS.get('key',null)){syncClock().then(()=>{loadAcct();syncTrades()})}
+setInterval(loadAll,60000);setInterval(loadAcct,60000);setInterval(syncTrades,15*60000);setInterval(()=>{renderEv();if(TK)renderTick()},30000);
+}
+</script>
+</body>
+</html>

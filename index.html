@@ -101,7 +101,7 @@ main{max-width:1280px;margin:auto;padding:16px}
     <div class="tfb" id="tfb"></div>
     <div class="mut" style="font-size:12px">시간은 한국 기준 · 1분마다 자동 갱신</div>
    </div>
-   <div class="ovb" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px"><button id="ovBox">평단 박스</button><button id="ovSt">구조선</button><span class="mut" style="font-size:12px;align-self:center">거래량 마커·구조선은 참고용 자동 판정</span></div>
+   <div class="ovb" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px"><button id="ovBox">평단 박스</button><button id="ovSt">구조선</button><button id="ovAbc">ABC(참고)</button><span class="mut" style="font-size:12px;align-self:center">거래량 마커·구조선은 참고용 자동 판정</span></div>
    <div id="chartWrap"><div id="boxOv"><span>예상 세력 평단</span></div></div>
    <div id="volWrap"></div>
    <div id="stWrap"></div>
@@ -428,7 +428,7 @@ function renderTick(){const ls=LSR;if(!TK)return;const p=+TK.lastPrice,ch=+TK.pr
  $('#tick').innerHTML=(WAL?`<span class="mut">내 자산 <b class="num" style="color:var(--ink)">${fmt(WAL.eq,2)}</b></span>`:'')+`<span><b class="num ${cls(ch)}">${fmt(p)}</b> <span class="num ${cls(ch)}">${pct(ch)}</span></span><span class="mut">펀딩비 <span class="num ${fr>0?'dn':'up'}">${fr.toFixed(4)}%</span> · ${hh}시간 ${mm}분 후</span><span class="mut">미결제약정 <span class="num">${fmt(+TK.openInterest,0)}</span></span>${ls?`<span class="mut">롱/숏 계정비 <span class="num up">${(+ls.buyRatio*100).toFixed(1)}%</span> / <span class="num dn">${(+ls.sellRatio*100).toFixed(1)}%</span></span>`:''}`}
 
 /* ---------- 차트 ---------- */
-let volChart=null,volSer={},stLines={},OV=Object.assign({box:true,st:true},LS.get('ov',{})),BOX=null;
+let volChart=null,volSer={},stLines={},OV=Object.assign({box:true,st:true,abc:false},LS.get('ov',{})),BOX=null;
 function updBox(){const el=$('#boxOv');if(!el||!chart||!ser.c)return;if(!OV.box||!BOX){el.style.display='none';return}const y1=ser.c.priceToCoordinate(BOX[1]),y2=ser.c.priceToCoordinate(BOX[0]);if(y1==null||y2==null){el.style.display='none';return}
  const top=Math.max(0,Math.min(y1,y2)),h=Math.max(3,Math.abs(y2-y1));el.style.display='block';el.style.top=top+'px';el.style.height=h+'px';el.style.width=Math.max(0,$('#chartWrap').clientWidth-chart.priceScale('right').width())+'px'}
 function renderChart(){const A=D[curTf];if(!A)return;const LC=window.LightweightCharts;if(!LC){$('#chartWrap').innerHTML='<p class="mut">차트 라이브러리를 불러오지 못했습니다. 아래 표의 값은 정상입니다.</p>';return}
@@ -459,13 +459,13 @@ function renderChart(){const A=D[curTf];if(!A)return;const LC=window.Lightweight
  const ac=ev.filter(e=>e.type==='acc').slice(-4).map(e=>e.o);BOX=ac.length?(ac.length>1?[Math.min(...ac),Math.max(...ac)]:[ac[0]*0.995,ac[0]*1.005]):null;
  const st=E?.st;if(OV.st&&st){const x0=st.x0,xl=b.length-1,pt=(f)=>[{time:T(b[x0]),value:f(x0)},{time:T(b[xl]),value:f(xl)}];stLines.H.setData(pt(st.H.at));stLines.L.setData(pt(st.Lo.at));stLines.H.applyOptions({title:st.name});stLines.L.applyOptions({title:''});stLines.M.setData(st.kind==='ch'?pt(x=>(st.H.at(x)+st.Lo.at(x))/2):[])}
  else{['H','L','M'].forEach(k=>stLines[k].setData([]))}
- $('#ovBox').classList.toggle('on',OV.box);$('#ovSt').classList.toggle('on',OV.st);
+ $('#ovBox').classList.toggle('on',OV.box);$('#ovSt').classList.toggle('on',OV.st);$('#ovAbc').classList.toggle('on',!!OV.abc);
  if(first){const n=b.length;chart.timeScale().setVisibleLogicalRange({from:n-180,to:n+5})}
  requestAnimationFrame(updBox)
 }
-$('#ovBox').onclick=()=>{OV.box=!OV.box;LS.set('ov',OV);renderChart()};$('#ovSt').onclick=()=>{OV.st=!OV.st;LS.set('ov',OV);renderChart()};
+$('#ovBox').onclick=()=>{OV.box=!OV.box;LS.set('ov',OV);renderChart()};$('#ovSt').onclick=()=>{OV.st=!OV.st;LS.set('ov',OV);renderChart()};$('#ovAbc').onclick=()=>{OV.abc=!OV.abc;LS.set('ov',OV);renderChart();try{drawAbc()}catch(e){}};
 function renderTfb(){$('#tfb').innerHTML=TFX.map(([k,n])=>`<button data-tf="${k}" class="${k===curTf?'on':''}">${n}</button>`).join('')}
-$('#tfb').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;curTf=b.dataset.tf;S.tf=curTf;LS.set('set',S);renderTfb();try{for(const k of [curTf,...(CHAIN[curTf]||[])]){if(D[k])continue;if(k==='2D'){if(!D['D'])D['D']=analyze(await kl(S.sym,'D'));D['2D']=analyze(to2D(D['D'].b))}else D[k]=analyze(await kl(S.sym,k,k===curTf?1000:400))}}catch(err){$('#upd').textContent='시세를 불러오지 못했습니다';return}chart&&chart.timeScale().resetTimeScale();renderChart();const n=D[curTf].b.length;chart&&chart.timeScale().setVisibleLogicalRange({from:n-180,to:n+5});renderSetup()});
+$('#tfb').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;curTf=b.dataset.tf;S.tf=curTf;LS.set('set',S);renderTfb();try{for(const k of [curTf,...(CHAIN[curTf]||[])]){if(D[k])continue;if(k==='2D'){if(!D['D'])D['D']=analyze(await kl(S.sym,'D'));D['2D']=analyze(to2D(D['D'].b))}else D[k]=analyze(await kl(S.sym,k,k===curTf?1000:400))}}catch(err){$('#upd').textContent='시세를 불러오지 못했습니다';return}chart&&chart.timeScale().resetTimeScale();renderChart();try{drawAbc()}catch(e){}const n=D[curTf].b.length;chart&&chart.timeScale().setVisibleLogicalRange({from:n-180,to:n+5});renderSetup()});
 
 /* ---------- 표 ---------- */
 function renderMA(){const p=D['30']?.c.at(-1);let h='<table><thead><tr><th>MA</th>'+TFS.map(t=>`<th>${t[1]}</th>`).join('')+'</tr></thead><tbody>';
@@ -535,9 +535,9 @@ function chanTrap(tf){const E=getExt(tf),st=E?.st,A=D[tf];if(!st||st.kind!=='ch'
  if(long?P<=SL:P>=SL)return null;if(long?P>=mid:P<=mid)return null;
  const tps=[{tp:mid,lab:'채널 중단'},{tp:long?hi:lo,lab:`채널 ${long?'상단':'하단'}`}].map(t=>({...t,rr:Math.abs(t.tp-en)/Math.abs(en-SL)}));
  const r={kind:'chan',tf,long,P,label:`${st.name} ${long?'하방':'상방'} 이탈 역매매`,en,zl,zh,sl:SL,tps,splits:[zh,(zl+zh)/2,zl].map(v=>v),rrOk:tps[1].rr>=1.5};if(!long)r.splits=[zl,(zl+zh)/2,zh];if(!r.rrOk)r.blocked=`손익비 부족 (2차 익절 ${(Math.floor(tps[1].rr*100)/100).toFixed(2)} < 1.5)`;return r}
-let abcLines=[];function drawAbc(){if(!ser.c)return;abcLines.forEach(l=>{try{ser.c.removePriceLine(l)}catch(e){}});abcLines=[];const a=abcOf(curTf);if(!a||a.blocked&&!a.lv)return;
+let abcLines=[];function drawAbc(){if(!ser.c)return;abcLines.forEach(l=>{try{ser.c.removePriceLine(l)}catch(e){}});abcLines=[];if(!OV.abc)return;const a=abcOf(curTf);if(!a||!a.lv)return;
  const add=(price,color,title,style=2)=>abcLines.push(ser.c.createPriceLine({price,color,lineWidth:1,lineStyle:style,axisLabelVisible:true,title}));
- a.lv.forEach((v,i)=>add(v,i===4?'#f0545f':i===3?'#ffb03d':'#e6e9f0',`ABC ${ABC_R[i]}`));if(a.tps)a.tps.forEach((t,i)=>add(t.tp,'#22c3a6',`익절${i+1}`,1))}
+ a.lv.forEach((v,i)=>{if(i!==3)add(v,i===4?'#f0545f':'#e6e9f0',String(ABC_R[i]))});if(a.tps&&!a.blocked)a.tps.forEach((t,i)=>add(t.tp,'#22c3a6',`TP${i+1}`,1))}
 function renderSetup(){const s=calcSetup();SETUP=s&&!s.blocked&&!s.loading?s:null;const box=$('#setup');if(!s){box.innerHTML='<h2>60MA 셋업</h2><p class="mut">데이터가 부족합니다.</p>';return}
  const tn=k=>(TFX.find(x=>x[0]===k)||WTF.find(x=>x[0]===k)||[k,k])[1],tfn=tn(s.tf);
  if(s.loading){box.innerHTML=`<h2>60MA 셋업</h2><p class="mut">상위 시간봉(${esc(tn(s.htf))}) 데이터를 불러오는 중입니다.</p>`;return}

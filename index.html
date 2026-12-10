@@ -428,6 +428,7 @@ function analyze(b){const c=b.map(x=>x.c),o={b,c,ma:{},mp:{},fc:{},st:{}};MAS.fo
 const REF_SYMS=['ETHUSDT','SOLUSDT'],REF_TF=['30','60','120','240','720','D'];let REF={},REF_T=0;
 async function loadRef(){if(Date.now()-REF_T<5*60e3)return;REF_T=Date.now();const syms=REF_SYMS.filter(x=>x!==S.sym);
  for(const sy of syms){try{const rs=await Promise.all(REF_TF.map(k=>kl(sy,k,300).catch(()=>null)));const o={};REF_TF.forEach((k,i)=>{if(rs[i]&&rs[i].length>60)o[k]=analyze(rs[i])});REF[sy]=o}catch(e){}}}
+let LAST_OK=0;
 async function loadAll(){
  const sym=S.sym;const need=[...new Set([...TFS.map(x=>x[0]),'15',curTf,...(CHAIN[curTf]||[])])].filter(k=>k!=='2D');
  try{
@@ -436,8 +437,8 @@ async function loadAll(){
   try{const r=await getJ(`/v5/market/account-ratio?category=linear&symbol=${sym}&period=1h&limit=1`);LSR=r.list[0]}catch(e){LSR=null}
   if(D['D'])D['2D']=analyze(to2D(D['D'].b));const wx=WTF.map(x=>x[0]).filter(k=>!need.includes(k)&&k!=='2D'),wr=await Promise.all(wx.map(k=>kl(sym,k,400).catch(()=>null)));if(sym!==S.sym)return;wx.forEach((k,i)=>{if(wr[i])D[k]=analyze(wr[i])});
   renderTick();renderChart();try{drawAbc()}catch(e){}renderMA();renderSt();renderSetup();renderWave();await btcGate();renderGate();renderSum();updWatch();if(Date.now()-REF_T>=5*60e3)loadRef().then(()=>renderSum()).catch(()=>{});
-  $('#upd').textContent='갱신 '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
- }catch(e){$('#tick').innerHTML='<span class="dn">Bybit 시세를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요. ('+esc(e.message)+')</span>'}
+  LAST_OK=Date.now();$('#upd').textContent='갱신 '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+ }catch(e){try{renderSum()}catch(_){}$('#tick').innerHTML='<span class="dn">Bybit 시세를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요. ('+esc(e.message)+')</span>'}
 }
 function renderTick(){const ls=LSR;if(!TK)return;const p=+TK.lastPrice,ch=+TK.price24hPcnt*100,fr=+TK.fundingRate*100,nf=+TK.nextFundingTime;const left=Math.max(0,nf-Date.now()),hh=Math.floor(left/36e5),mm=Math.floor(left%36e5/6e4);
  $('#tick').innerHTML=(WAL?`<span class="mut">내 자산 <b class="num" style="color:var(--ink)">${fmt(WAL.eq,2)}</b></span>`:'')+`<span><b class="num ${cls(ch)}">${fmt(p)}</b> <span class="num ${cls(ch)}">${pct(ch)}</span></span><span class="mut">펀딩비 <span class="num ${fr>0?'dn':'up'}">${fr.toFixed(4)}%</span> · ${hh}시간 ${mm}분 후</span><span class="mut">미결제약정 <span class="num">${fmt(+TK.openInterest,0)}</span></span>${ls?`<span class="mut">롱/숏 계정비 <span class="num up">${(+ls.buyRatio*100).toFixed(1)}%</span> / <span class="num dn">${(+ls.sellRatio*100).toFixed(1)}%</span></span>`:''}`}
@@ -811,7 +812,7 @@ else if(cool&&set&&set.long===TRK.long){verdict=`관망 — 직전 ${TRK.long?'�
   <tr><td>레버리지</td><td class="num">권장 최대 <b>${size.rl}배</b> · 최소 필요 ${size.minL.toFixed(2)}배<div class="mut" style="font-size:11px">${size.rl}배 예상 청산가 ${fmt(size.liq,1)} (격리 근사)</div></td></tr>`:''}
  </tbody></table>`:'<p class="mut">지금은 표시할 셋업이 없습니다. 아래 시간봉 상태가 바뀌면 자동으로 다시 계산됩니다.</p>';
  box.innerHTML=`<div class="verdict"><div class="mut" style="font-size:13px">${esc(S.sym)} · ${new Date().toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})} · 현재가 <b class="num" style="color:var(--ink)">${fmt(P)}</b></div>
-  <div class="vbig ${vcls}">${esc(verdict)}</div><div style="font-size:14px">${esc(why)}</div><div style="font-size:13px;margin-top:8px;padding:6px 10px;border-radius:8px;background:rgba(255,138,61,.1);border:1px solid rgba(255,138,61,.35)">${esc(valid)}</div>
+  ${LAST_OK&&Date.now()-LAST_OK>150e3?`<div class="dn" style="font-size:13px;font-weight:700;margin:6px 0;padding:6px 10px;border:1px solid rgba(240,84,95,.6);border-radius:8px">데이터 갱신이 ${Math.round((Date.now()-LAST_OK)/6e4)}분째 멈춰 있습니다 (마지막 ${new Date(LAST_OK).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})}). 이 판정으로 매매하지 마시고 새로고침해 주세요.</div>`:''}<div class="vbig ${vcls}">${esc(verdict)}</div><div style="font-size:14px">${esc(why)}</div><div style="font-size:13px;margin-top:8px;padding:6px 10px;border-radius:8px;background:rgba(255,138,61,.1);border:1px solid rgba(255,138,61,.35)">${esc(valid)}</div>
   <div style="display:flex;justify-content:space-between;font-size:12px;margin-top:10px" class="mut"><span>신뢰도 (참고용)</span><span class="num">${cf} / 100</span></div><div class="conf"><i style="width:${cf}%"></i></div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="pri" id="sumCopy">셋업 복사</button><button id="sumBrief">브리핑에 기록</button><button id="sumCalc">계산기로 보내기</button><span id="sumMsg" class="mut" style="align-self:center;font-size:13px"></span></div></div>
  <div class="grid g2" style="margin-top:14px">
@@ -1021,7 +1022,7 @@ let WST='',WBUSY=false;async function watchPx(){if(WBUSY||document.hidden||!TK)r
  const s=SUM&&SUM.set,tr=LS.get('trk',null),lv=[s?.sl,s?.zl,s?.zh,s?.tps?.[0]?.tp,tr&&!tr.hit&&!tr.done?tr.sl:null,tr&&!tr.hit&&!tr.done?tr.tp1:null].filter(v=>v!=null),st=lv.map(v=>p>v?1:0).join('');
  if(st!==WST){const first=WST==='';WST=st;if(!first)renderSum()}}catch(e){}finally{WBUSY=false}}
 setInterval(watchPx,5000);
-setInterval(loadAll,60000);setInterval(loadAcct,60000);setInterval(syncTrades,15*60000);setInterval(()=>{renderEv();if(TK)renderTick()},30000);
+setInterval(loadAll,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-LAST_OK>30e3)loadAll()});setInterval(()=>{if(LAST_OK&&Date.now()-LAST_OK>150e3&&!document.hidden)try{renderSum()}catch(e){}},30000);setInterval(loadAcct,60000);setInterval(syncTrades,15*60000);setInterval(()=>{renderEv();if(TK)renderTick()},30000);
 }
 </script>
 </body>

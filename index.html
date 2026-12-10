@@ -519,7 +519,7 @@ function calcSetup(tf=curTf){const A=D[tf];if(!A||!A.mp[60])return null;const P=
   for(let i=ti;i<3&&!vs.length;i++){vs=[Pp.mp[T[i][1]]?.[0],Pp.mp[T[i][2]]?.[0]].filter(v=>v&&(long?v<P:v>P));if(vs.length)tier=T[i]}
   if(!vs.length)return{...base,blocked:`상위 ${tn(pk)} 도달 범위(10~120이평)가 이미 지나간 자리 — 관망`,why:why+' → 관망'};
   base.reach=`상위 ${tn(pk)} ${tier[0]} ${long?'눌림':'반등'} 도달 ${tier[1]}~${tier[2]}이평${ti<T.indexOf(tier)?` (${T[ti][0]} 범위는 이미 지남)`:''}`;
-  zl=Math.min(...vs);zh=Math.max(...vs);if(zh/zl-1<0.002){zl*=0.997;zh*=1.003;if(long)zh=Math.min(zh,P);else zl=Math.max(zl,P)}en=long?zh:zl;sl=long?zl*0.99:zh*1.01;if(long?P<=sl:P>=sl)return{...base,blocked:`손절선 ${fmt(sl,1)} 이탈 — 셋업 무효`,why:why+' → 관망'}}
+  const nearV=long?Math.max(...vs):Math.min(...vs),farV=long?Math.min(...vs):Math.max(...vs);zl=nearV*0.997;zh=nearV*1.003;if(long)zh=Math.min(zh,P);else zl=Math.max(zl,P);en=nearV;base.far=farV!==nearV?farV:null;sl=farV!==nearV?(long?farV*0.99:farV*1.01):(long?nearV*0.985:nearV*1.015);if(long?P<=sl:P>=sl)return{...base,blocked:`손절선 ${fmt(sl,1)} 이탈 — 셋업 무효`,why:why+' → 관망'}}
  const all=[];TFS.forEach(([k,nn])=>{const B=D[k];if(!B)return;MAS.forEach(p=>{const v=B.mp[p]?.[0];if(v)all.push({v,p,l:`${nn} ${p}MA`})})});
  let sup=null;if(st){if(long){if(st.lo<P&&st.lo>sl)sup={v:st.lo,l:`${st.name} 저점선${st.kind==='ch'?'(채널 하단)':''}`};if(st.hi>en)all.push({v:st.hi,p:999,l:`${st.name} 고점선`});if(st.brk&&!st.brk.fake&&st.brk.dir==='up')all.push({v:st.brk.tgt,p:999,l:'구조 측정 목표'})}
   else{if(st.hi>P&&st.hi<sl)sup={v:st.hi,l:`${st.name} 고점선${st.kind==='ch'?'(채널 상단)':''}`};if(st.lo<en)all.push({v:st.lo,p:999,l:`${st.name} 저점선`});if(st.brk&&!st.brk.fake&&st.brk.dir==='dn')all.push({v:st.brk.tgt,p:999,l:'구조 측정 목표'})}}
@@ -527,6 +527,7 @@ function calcSetup(tf=curTf){const A=D[tf];if(!A||!A.mp[60])return null;const P=
  const cl=[];cand.forEach(x=>{const g=cl[cl.length-1];if(g&&Math.abs(x.v/g.s-1)<0.006)g.m.push(x);else cl.push({s:x.v,m:[x]})});
  let pick=cl.filter(g=>g.m.length>=2).slice(0,3);if(pick.length<3)pick=[...pick,...cl.filter(g=>g.m.length<2)].sort((a,b)=>long?a.s-b.s:b.s-a.s).slice(0,3);
  const tps=pick.map(g=>{const v=g.m.map(x=>x.v),lo=Math.min(...v),hi=Math.max(...v);const tp=long?lo*0.998:hi*1.002;return{tp,lo,hi,lab:g.m.map(x=>x.l).join(' · '),rr:Math.abs(tp-en)/Math.abs(en-sl)}});
+ if(!tps.length)[1,2].forEach(r=>tps.push({tp:long?en+rk*r:en-rk*r,lo:0,hi:0,lab:`${r}R (위 조건의 이평 목표 없음)`,rr:r}));
  const lev=S.lev,mmr=S.mmr/100,liq=long?en*(1-1/lev+mmr):en*(1+1/lev-mmr),liqBad=long?sl<=liq:sl>=liq;
  return{...base,why:why+' → '+verdict+(base.reach?` · ${base.reach}`:''),wait,en,zl,zh,sl,sup,tps,liq,liqBad}}
 
@@ -745,7 +746,7 @@ function renderSum(){const box=$('#sumBox');if(!box)return;if(!D['30']||!D['240'
  const RC=[];if(set){const tk=[set.tf,HTF[set.tf]].filter(k=>k&&REF_TF.includes(k));Object.entries(REF).forEach(([sy,o])=>{const r={sy:sy.replace('USDT',''),agree:0,tot:0,txt:[],div:[]};tk.forEach(k=>{const A=o[k];if(!A)return;try{const d=dirOf(A,'201010');r.tot++;if(d.up===set.long)r.agree++;r.txt.push(`${tn(k)} ${d.up?'↑':'↓'}`);divOf(A,'201010').forEach(x=>{if(set.long?x.bear:!x.bear)r.div.push(tn(k))})}catch(e){}});if(r.tot)RC.push(r)})}
  const rcAg=RC.filter(r=>r.agree===r.tot&&!r.div.length).length,rcOpp=RC.filter(r=>r.agree===0||r.div.length).length;
  // 2차 진입
- let e2=null;if(set&&!set.kind){const c=[];[...new Set([set.tf,HALF[set.tf],HTF[set.tf]].filter(Boolean))].forEach(k=>{const B=D[k];[20,40,60,80,120].forEach(p=>{const v=B?.mp[p]?.[0];if(v)c.push({v,l:`${tn(k)} ${p}이평`})})});const st=getExt(set.tf)?.st;if(st)c.push({v:set.long?st.lo:st.hi,l:`${st.name} ${set.long?'저점선':'고점선'}`});
+ let e2=null;if(set&&set.wait&&set.far){e2={zl:set.far*0.997,zh:set.far*1.003,l:`${set.reach||'상위 도달 범위'} 끝`}}else if(set&&!set.kind){const c=[];[...new Set([set.tf,HALF[set.tf],HTF[set.tf]].filter(Boolean))].forEach(k=>{const B=D[k];[20,40,60,80,120].forEach(p=>{const v=B?.mp[p]?.[0];if(v)c.push({v,l:`${tn(k)} ${p}이평`})})});const st=getExt(set.tf)?.st;if(st)c.push({v:set.long?st.lo:st.hi,l:`${st.name} ${set.long?'저점선':'고점선'}`});
   const cand=c.filter(x=>set.long?(x.v<set.zl*0.995&&x.v>set.sl*1.003):(x.v>set.zh*1.005&&x.v<set.sl*0.997)).sort((a,b)=>set.long?b.v-a.v:a.v-b.v);if(cand[0])e2={zl:cand[0].v*0.9985,zh:cand[0].v*1.0015,l:cand[0].l}}
  // 수량
  let size=null;if(set){const avg=e2?(set.en+(e2.zl+e2.zh)/2)/2:set.en,dist=Math.abs(avg-set.sl),fee=S.fee/100,risk=S.bal*S.risk/100,qty=risk/(dist+avg*fee*2),notional=qty*avg,stopPct=dist/avg;let rl=Math.max(1,Math.min(S.sym==='BTCUSDT'?10:5,Math.floor(0.8/(stopPct+S.mmr/100))));const liq=set.long?avg*(1-1/rl+S.mmr/100):avg*(1+1/rl-S.mmr/100);size={avg,qty,notional,risk,rl,minL:notional/S.bal,liq,stopPct}}

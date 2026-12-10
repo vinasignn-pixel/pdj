@@ -336,7 +336,7 @@ const MAS=[5,10,20,40,60,80,120,240,480,960];
 const MAC={5:'#ffffff',10:'#3fd6ff',20:'#ff7f7f',40:'#ffe24a',60:'#b8860b',80:'#9acd32',120:'#a066ff',240:'#2fbf5a',480:'#8a8f99',960:'#4b5060'};
 const STS=[['533',5,3,3,'#ff4d5a','캔들'],['1055',10,5,5,'#ffffff','5MA'],['201010',20,10,10,'#3fd6ff','10MA'],['402020',40,20,20,'#ffe24a','20MA'],['804040',80,40,40,'#b8860b','40MA']];
 const TFS=[['30','30분'],['60','1H'],['120','2H'],['240','4H'],['360','6H'],['720','12H'],['D','1D'],['2D','2D'],['W','1W']];
-const TFX=TFS;
+const TFX=[['15','15분'],...TFS];
 const API='https://api.bybit.com';
 
 /* ---------- 탭 ---------- */
@@ -350,8 +350,8 @@ function stoch(b,N,m,d){const raw=new Array(b.length).fill(null);for(let i=N-1;i
 function forecast(c,p,n){const a=c.slice(-p),P=c[c.length-1],o=[];for(let k=0;k<n;k++){a.push(P);a.shift();o.push(a.reduce((x,y)=>x+y,0)/p)}return o}
 const CL=a=>a.slice(0,-1);
 /* 상위 4~6배(코인 시간봉의 맥 2H–6H–1D–2D–1W) · 반 단계 2~3배 */
-const HTF={'30':'120','60':'360','120':'720','240':'D','360':'D','720':'2D','D':'W','2D':'W','W':null};
-const HALF={'30':'60','60':'120','120':'360','240':'720','360':'720','720':'D','D':'2D','2D':null,'W':null};
+const HTF={'15':'60','30':'120','60':'360','120':'720','240':'D','360':'D','720':'2D','D':'W','2D':'W','W':null};
+const HALF={'15':'30','30':'60','60':'120','120':'360','240':'720','360':'720','720':'D','D':'2D','2D':null,'W':null};
 const SHTF=k=>({'5':'15','15':'60','30':'120','60':'240','240':'720','D':'D'})[k]||HTF[k]||k;
 const pname=x=>x.includes('쓰리')?(x.includes('봉')?'쓰리봉':'쓰리바닥'):(x.includes('봉')?'쌍봉':'쌍바닥');
 const CIRC=['','①','②','③','④','⑤','⑥'];
@@ -414,13 +414,13 @@ async function getJ(u){const r=await fetch(API+u);const j=await r.json();if(j.re
 async function kl(sym,iv,lim=1000){const r=await getJ(`/v5/market/kline?category=linear&symbol=${sym}&interval=${iv}&limit=${lim}`);return r.list.slice().reverse().map(a=>({t:+a[0],o:+a[1],h:+a[2],l:+a[3],c:+a[4],v:+a[5],tv:+a[6]}))}
 function analyze(b){const c=b.map(x=>x.c),o={b,c,ma:{},mp:{},fc:{},st:{}};MAS.forEach(p=>{if(c.length>=p){const s=maSer(c,p);o.ma[p]=s;o.mp[p]=[s[s.length-1],s[s.length-2]];o.fc[p]=forecast(c,p,8)}});STS.forEach(([k,N,m,d])=>o.st[k]=stoch(b,N,m,d));return o}
 async function loadAll(){
- const sym=S.sym;const need=[...new Set([...TFS.map(x=>x[0]),curTf,...(CHAIN[curTf]||[])])].filter(k=>k!=='2D');
+ const sym=S.sym;const need=[...new Set([...TFS.map(x=>x[0]),'15',curTf,...(CHAIN[curTf]||[])])].filter(k=>k!=='2D');
  try{
   const res=await Promise.all(need.map(iv=>kl(sym,iv)));if(sym!==S.sym)return;need.forEach((iv,i)=>D[iv]=analyze(res[i]));
   try{const t=await getJ(`/v5/market/tickers?category=linear&symbol=${sym}`);TK=t.list[0]}catch(e){TK=null}
   try{const r=await getJ(`/v5/market/account-ratio?category=linear&symbol=${sym}&period=1h&limit=1`);LSR=r.list[0]}catch(e){LSR=null}
   if(D['D'])D['2D']=analyze(to2D(D['D'].b));const wx=WTF.map(x=>x[0]).filter(k=>!need.includes(k)&&k!=='2D'),wr=await Promise.all(wx.map(k=>kl(sym,k,400).catch(()=>null)));if(sym!==S.sym)return;wx.forEach((k,i)=>{if(wr[i])D[k]=analyze(wr[i])});
-  renderTick();renderChart();renderMA();renderSt();renderSetup();renderWave();await btcGate();renderGate();renderSum();updWatch();
+  renderTick();renderChart();try{drawAbc()}catch(e){}renderMA();renderSt();renderSetup();renderWave();await btcGate();renderGate();renderSum();updWatch();
   $('#upd').textContent='갱신 '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
  }catch(e){$('#tick').innerHTML='<span class="dn">Bybit 시세를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요. ('+esc(e.message)+')</span>'}
 }
@@ -478,7 +478,7 @@ function renderSt(){let h='<table><thead><tr><th>라인</th>'+TFS.map(t=>`<th>${
 
 /* ---------- 60MA 셋업 ---------- */
 let SETUP=null;
-const CHAIN={'30':['120','720'],'60':['360','D'],'120':['720','2D'],'240':['D','W'],'360':['D','W'],'720':['2D','W'],'D':['W','W'],'2D':['W','W'],'W':['W','W']};
+const CHAIN={'15':['60','360'],'30':['120','720'],'60':['360','D'],'120':['720','2D'],'240':['D','W'],'360':['D','W'],'720':['2D','W'],'D':['W','W'],'2D':['W','W'],'W':['W','W']};
 function calcSetup(tf=curTf){const A=D[tf];if(!A||!A.mp[60])return null;const P=A.c.at(-1),m60=A.mp[60][0],fc=A.fc[60],ma=p=>A.mp[p]?.[0],n=A.c.length;
  const [pk,gk]=CHAIN[tf]||[tf,tf],Pp=D[pk],G=D[gk];if(!Pp||!G)return{loading:true,tf:tf,htf:pk};
  const dir=X=>{const k=CL(X.st['201010'].K);return{v:k.at(-1),up:k.at(-1)>k.at(-2)}},pd=dir(Pp),gd=dir(G);
@@ -506,6 +506,38 @@ function calcSetup(tf=curTf){const A=D[tf];if(!A||!A.mp[60])return null;const P=
  const tps=pick.map(g=>{const v=g.m.map(x=>x.v),lo=Math.min(...v),hi=Math.max(...v);const tp=long?lo*0.998:hi*1.002;return{tp,lo,hi,lab:g.m.map(x=>x.l).join(' · '),rr:Math.abs(tp-en)/Math.abs(en-sl)}});
  const lev=S.lev,mmr=S.mmr/100,liq=long?en*(1-1/lev+mmr):en*(1+1/lev-mmr),liqBad=long?sl<=liq:sl>=liq;
  return{...base,why:why+' → '+verdict,wait,en,zl,zh,sl,sup,tps,liq,liqBad}}
+
+/* 가까운 타점: ABC 확장(추세기반 피보나치 확장 1·1.13·1.272 분할 진입, 1.618 이탈 손절, 익절 A·0.382 → B·0.618)
+   + 채널 이탈 역매매(하락 채널 하방 이탈 → 롱, 상승 채널 상방 이탈 → 숏, 익절 채널 중단 → 반대편) — 참고용 자동 판정 */
+const ABC_R=[1,1.13,1.272,1.414,1.618],NEAR_TF=['15','30','60','120','240'];
+function swings(b,span){const P=pivots(b,span),all=[...P.hi.map(x=>({i:x.i,p:x.p,h:1})),...P.lo.map(x=>({i:x.i,p:x.p,h:0}))].sort((a,c)=>a.i-c.i),out=[];
+ all.forEach(x=>{const g=out[out.length-1];if(g&&g.h===x.h){if(x.h?x.p>g.p:x.p<g.p)out[out.length-1]=x}else out.push(x)});return out}
+function atrOf(b,n=14){const L=b.length-1;let s=0,c=0;for(let i=Math.max(1,L-n);i<L;i++){s+=Math.max(b[i].h-b[i].l,Math.abs(b[i].h-b[i-1].c),Math.abs(b[i].l-b[i-1].c));c++}return c?s/c:0}
+function abcOf(tf){const A=D[tf];if(!A||A.b.length<80)return null;const b=A.b,L=b.length-1,P=A.c.at(-1),sw=swings(b,3);if(sw.length<3)return null;
+ const [O,Aa,B]=sw.slice(-3),long=B.h===1;if(long?!(O.h===1&&Aa.h===0):!(O.h===0&&Aa.h===1))return null;
+ const d=Math.abs(O.p-Aa.p),atr=atrOf(b);if(!(d>0)||d<3*atr)return null;
+ const k=Math.abs(B.p-Aa.p)/d;if(long?!(B.p>Aa.p&&B.p<O.p):!(B.p<Aa.p&&B.p>O.p))return null;if(k<0.236||k>0.886)return null;
+ const lv=ABC_R.map(r=>long?B.p-d*r:B.p+d*r);let ext=long?Infinity:-Infinity;for(let i=B.i+1;i<=L;i++)ext=long?Math.min(ext,b[i].l):Math.max(ext,b[i].h);
+ if(long?P>B.p:P<B.p)return null;
+ const base={kind:'abc',tf,long,O,A:Aa,B,k,lv,P,label:`ABC 확장 · ${long?'하락 ABC의 C에서 롱':'상승 ABC의 C에서 숏'}`};
+ if(long?ext<lv[4]:ext>lv[4])return{...base,blocked:'1.618 이탈 — 임펄스로 보고 무효'};
+ const bars=Math.max(1,L-B.i),spA=d/Math.max(1,Aa.i-O.i),spC=Math.abs(B.p-ext)/bars;const steep=bars>=2&&spC>2.5*spA;
+ const en=(lv[0]+lv[1]+lv[2])/3,sl=long?lv[4]*0.9985:lv[4]*1.0015,c382=en+(O.p-en)*0.382,c618=en+(O.p-en)*0.618;
+ const t1=long?Math.min(Aa.p,c382):Math.max(Aa.p,c382),t2=long?Math.min(B.p,c618):Math.max(B.p,c618);
+ const tps=[{tp:t1,lab:`A ${long?'저점':'고점'} ${fmt(Aa.p,1)} · 0.382 되돌림 ${fmt(c382,1)} 중 가까운 값`},{tp:t2,lab:`B ${long?'고점':'저점'} ${fmt(B.p,1)} · 0.618 되돌림 ${fmt(c618,1)} 중 가까운 값`}].map(t=>({...t,rr:Math.abs(t.tp-en)/Math.abs(en-sl)}));
+ const hit=lv.slice(0,3).filter(v=>long?ext<=v:ext>=v).length,zl=Math.min(lv[0],lv[2]),zh=Math.max(lv[0],lv[2]);
+ if(hit>0&&(long?P>=t1:P<=t1))return{...base,blocked:'이미 C 구간에서 반등해 1차 익절가를 지났습니다'};
+ const r={...base,en,zl,zh,sl,tps,hit,steep,splits:lv.slice(0,3),rrOk:tps[1].rr>=1.5};
+ if(steep)r.blocked='C 다리 각도가 가파름 — 진입 금지';else if(!r.rrOk)r.blocked=`손익비 부족 (2차 익절 ${tps[1].rr.toFixed(1)} < 1.5)`;return r}
+function chanTrap(tf){const E=getExt(tf),st=E?.st,A=D[tf];if(!st||st.kind!=='ch'||!st.brk||!A)return null;const up=st.sH>0,br=st.brk;if(up?br.dir!=='up':br.dir!=='dn')return null;
+ const P=A.c.at(-1),last=st.last,lo=st.Lo.at(last),hi=st.H.at(last),mid=(lo+hi)/2,wid=hi-lo,long=!up;if(!(wid>0))return null;
+ const zl=long?lo-wid*0.25:hi,zh=long?lo:hi+wid*0.25,en=(zl+zh)/2,sl=long?lo-wid*0.5:hi+wid*0.5;const a=abcOf(tf),sl2=a&&!a.blocked&&a.long===long?a.sl:null,SL=sl2!=null?(long?Math.min(sl,sl2):Math.max(sl,sl2)):sl;
+ if(long?P<=SL:P>=SL)return null;if(long?P>=mid:P<=mid)return null;
+ const tps=[{tp:mid,lab:'채널 중단'},{tp:long?hi:lo,lab:`채널 ${long?'상단':'하단'}`}].map(t=>({...t,rr:Math.abs(t.tp-en)/Math.abs(en-SL)}));
+ const r={kind:'chan',tf,long,P,label:`${st.name} ${long?'하방':'상방'} 이탈 역매매`,en,zl,zh,sl:SL,tps,splits:[zh,(zl+zh)/2,zl].map(v=>v),rrOk:tps[1].rr>=1.5};if(!long)r.splits=[zl,(zl+zh)/2,zh];if(!r.rrOk)r.blocked=`손익비 부족 (2차 익절 ${tps[1].rr.toFixed(1)} < 1.5)`;return r}
+let abcLines=[];function drawAbc(){if(!ser.c)return;abcLines.forEach(l=>{try{ser.c.removePriceLine(l)}catch(e){}});abcLines=[];const a=abcOf(curTf);if(!a||a.blocked&&!a.lv)return;
+ const add=(price,color,title,style=2)=>abcLines.push(ser.c.createPriceLine({price,color,lineWidth:1,lineStyle:style,axisLabelVisible:true,title}));
+ a.lv.forEach((v,i)=>add(v,i===4?'#f0545f':i===3?'#ffb03d':'#e6e9f0',`ABC ${ABC_R[i]}`));if(a.tps)a.tps.forEach((t,i)=>add(t.tp,'#22c3a6',`익절${i+1}`,1))}
 function renderSetup(){const s=calcSetup();SETUP=s&&!s.blocked&&!s.loading?s:null;const box=$('#setup');if(!s){box.innerHTML='<h2>60MA 셋업</h2><p class="mut">데이터가 부족합니다.</p>';return}
  const tn=k=>(TFX.find(x=>x[0]===k)||WTF.find(x=>x[0]===k)||[k,k])[1],tfn=tn(s.tf);
  if(s.loading){box.innerHTML=`<h2>60MA 셋업</h2><p class="mut">상위 시간봉(${esc(tn(s.htf))}) 데이터를 불러오는 중입니다.</p>`;return}
@@ -659,13 +691,18 @@ function renderSum(){const box=$('#sumBox');if(!box)return;if(!D['30']||!D['240'
  BW.forEach(([k,w,big])=>{const A=D[k];if(!A)return;const K=CL(A.st['201010'].K),dk=K.at(-1)-K.at(-3),wv=dk>2?1:dk<-2?-1:0,n=A.c.length,m=A.ma[60],sl=m&&m[n-2]&&m[n-3]?(m[n-2]/m[n-3]-1)*100:0,mv=Math.abs(sl)<flatOf(k)?0:sl>0?1:-1,sc=0.6*wv+0.4*mv;if(big){sw+=w;ss+=w*sc}else{sw2+=w;ss2+=w*sc}BR.push({k,w,big,dk,wv,sl,mv,sc,kv:K.at(-1)})});
  const score=sw?ss/sw:0,trBig=Math.round(score*100),bias=score>=0.35?'up':score<=-0.35?'dn':'mix',small=sw2?ss2/sw2:0,trSm=Math.round(small*100),sbias=small>=0.35?'up':small<=-0.35?'dn':'mix';
  const S3={},ORD=['60','120','240','30','360','720','D','2D','W'];ORD.forEach(k=>{if(D[k])try{S3[k]=calcSetup(k)}catch(e){S3[k]=null}});
- const usable=k=>S3[k]&&!S3[k].blocked&&!S3[k].loading,agree=k=>bias==='mix'||(S3[k].long?bias==='up':bias==='dn');const PRI=['60','120','240','30'];let pick=PRI.find(k=>usable(k)&&agree(k))||PRI.find(usable)||null,set=pick?S3[pick]:null;
- const P=D['30'].c.at(-1),now=Date.now(),evs=EV.filter(e=>e.t>now-36e5).sort((a,b)=>a.t-b.t),ev24=evs.filter(e=>e.t-now<24*36e5&&e.t>now-36e5),ev1=evs.filter(e=>Math.abs(e.t-now)<36e5);
+ const usable=k=>S3[k]&&!S3[k].blocked&&!S3[k].loading,agree=k=>bias==='mix'||(S3[k].long?bias==='up':bias==='dn');const PRI=['60','120','240','30'];let pick=PRI.find(k=>usable(k)&&agree(k))||PRI.find(usable)||null,set=pick?S3[pick]:null;const maSet=set;
+ const P=D['30'].c.at(-1),NEAR=[];NEAR_TF.forEach(k=>{if(!D[k])return;try{const a=abcOf(k);if(a)NEAR.push(a);const c=chanTrap(k);if(c)NEAR.push(c)}catch(e){}});
+ NEAR.forEach(x=>{x.dz=x.zl==null?99:x.long?(P>x.zh?(P/x.zh-1)*100:0):(P<x.zl?(1-P/x.zl)*100:0);x.agree=bias==='mix'||(x.long?bias==='up':bias==='dn');x.sagree=sbias==='mix'||(x.long?sbias==='up':sbias==='dn');x.dist=x.dz});
+ const nOk=NEAR.filter(x=>!x.blocked&&(x.agree||x.sagree)).sort((a,b)=>a.dz-b.dz||NEAR_TF.indexOf(a.tf)-NEAR_TF.indexOf(b.tf));const nset=nOk.find(x=>x.dz<=3)||null;
+ if(nset){const base=S3[HTF[nset.tf]]||null;Object.assign(nset,{htf:HTF[nset.tf],gtf:(CHAIN[nset.tf]||[])[1],mode:'near',wait:false,why:`${tn(nset.tf)} ${nset.label}${nset.kind==='abc'?` · A ${fmt(nset.A.p,1)} → B ${fmt(nset.B.p,1)} (되돌림 ${(nset.k*100).toFixed(0)}%)`:''}${nset.agree?'':' · 큰 힘과 반대라 역방향 단타'}`});
+  const lev=S.lev,mmr=S.mmr/100;nset.liq=nset.long?nset.en*(1-1/lev+mmr):nset.en*(1+1/lev-mmr);nset.liqBad=nset.long?nset.sl<=nset.liq:nset.sl>=nset.liq;set=nset}
+ const now=Date.now(),evs=EV.filter(e=>e.t>now-36e5).sort((a,b)=>a.t-b.t),ev24=evs.filter(e=>e.t-now<24*36e5&&e.t>now-36e5),ev1=evs.filter(e=>Math.abs(e.t-now)<36e5);
  const dayP=dayPnl()[kstKey(now)]||0,dayStop=dayP<0&&dayP<=-S.bal*S.day/100,gateBad=S.sym==='BTCUSDT'&&BTC4!=null&&BTC4<S.inv;
  const stop=[];if(dayStop)stop.push('오늘 손실 한도 도달 — 매매 중지');
- let conflict=false;if(set&&bias!=='mix'&&(set.long?bias==='dn':bias==='up'))conflict=true;
+ let conflict=false,counter=false;if(set&&bias!=='mix'&&(set.long?bias==='dn':bias==='up')){if(set.kind)counter=true;else conflict=true}
  // 트리거
- let trig=null,near=false,inZone=false;if(set){const A=D[set.tf],A2=D['30'],A3=['30','60'].includes(set.tf)?D['120']:null,pk=[...pat(A,'533'),...pat(A,'1055'),...pat(A2,'533'),...pat(A2,'1055'),...(A3?[...pat(A3,'533'),...pat(A3,'1055')].map(x=>'2H '+x):[])];trig=pk.find(x=>set.long?x.includes('바닥'):x.includes('봉'))||null;near=!set.wait&&Math.abs(set.dist)<0.4;inZone=P>=set.zl*0.998&&P<=set.zh*1.002}
+ let trig=null,near=false,inZone=false;if(set){const A=D[set.tf],A2=D['30'],A3=['30','60'].includes(set.tf)?D['120']:null,pk=[...pat(A,'533'),...pat(A,'1055'),...pat(A2,'533'),...pat(A2,'1055'),...(A3?[...pat(A3,'533'),...pat(A3,'1055')].map(x=>'2H '+x):[])];trig=pk.find(x=>set.long?x.includes('바닥'):x.includes('봉'))||null;near=!set.wait&&Math.abs(set.dist)<0.4;inZone=set.kind?(set.long?P<=set.zh*1.001&&P>set.sl:P>=set.zl*0.999&&P<set.sl):P>=set.zl*0.998&&P<=set.zh*1.002}
  // 상위 시간봉 참고 (셋업 기준 반 단계 위 → 상위 4~6배 → 그 위 → 2D → 1W)
  const bt=set?set.tf:'60',RL=[],seen=new Set();[[bt,'셋업'],[HALF[bt],'반 단계 위'],[HTF[bt],'상위 4~6배'],[(CHAIN[bt]||[])[1],'그 위'],['2D','큰 그림'],['W','큰 그림']].forEach(([k,r])=>{if(!k||seen.has(k)||!D[k])return;seen.add(k);const w=waveOf(D[k]),E=getExt(k),hk=HTF[k],uw=hk&&D[hk]?waveOf(D[hk]):null,en=energyOf(k,w,E,uw);const rel=!uw?'최상위':uw.bu&&!w.bu?'눌림':!uw.bu&&w.bu?'반등':uw.bu?'동반 상승':'동반 하락';RL.push({k,r,w,E,en,rel})});const TO=['30','60','120','240','360','720','D','2D','W'];RL.sort((a,b)=>TO.indexOf(a.k)-TO.indexOf(b.k));
  const LG=set?set.long:null,upR=RL.filter(x=>x.r!=='셋업'&&x.r!=='반 단계 위'),hot=LG==null?[]:upR.filter(x=>LG?x.w.b>=80:x.w.b<=20),htfR=RL.find(x=>x.r==='상위 4~6배'),gR=RL.find(x=>x.r==='그 위'),wR=RL.find(x=>x.k==='W');
@@ -676,7 +713,7 @@ function renderSum(){const box=$('#sumBox');if(!box)return;if(!D['30']||!D['240'
   if(wR)notes.push(`1W 대파동 ${wR.w.bu?'↑':'↓'} ${fmt(wR.w.b,0)}${wR.w.b>=80?' (과매수)':wR.w.b<=20?' (과매도)':''} · ${wR.w.mt?wR.w.mt.desc:''}`);
   if(set.mode.startsWith('wait')&&htfR)notes.push(`${tn(htfR.k)} 대파동이 ${LG?'눌림':'반등'} 중이라 지정가 대기입니다. ${tn(htfR.k)} 대파동이 다시 ${LG?'상승':'하락'}으로 꺾이면 대기 구간 진입이 유효해집니다.`)}
  // 2차 진입
- let e2=null;if(set){const c=[];[...new Set([set.tf,HALF[set.tf],HTF[set.tf]].filter(Boolean))].forEach(k=>{const B=D[k];[20,40,60,80,120].forEach(p=>{const v=B?.mp[p]?.[0];if(v)c.push({v,l:`${tn(k)} ${p}이평`})})});const st=getExt(set.tf)?.st;if(st)c.push({v:set.long?st.lo:st.hi,l:`${st.name} ${set.long?'저점선':'고점선'}`});
+ let e2=null;if(set&&!set.kind){const c=[];[...new Set([set.tf,HALF[set.tf],HTF[set.tf]].filter(Boolean))].forEach(k=>{const B=D[k];[20,40,60,80,120].forEach(p=>{const v=B?.mp[p]?.[0];if(v)c.push({v,l:`${tn(k)} ${p}이평`})})});const st=getExt(set.tf)?.st;if(st)c.push({v:set.long?st.lo:st.hi,l:`${st.name} ${set.long?'저점선':'고점선'}`});
   const cand=c.filter(x=>set.long?(x.v<set.zl*0.995&&x.v>set.sl*1.003):(x.v>set.zh*1.005&&x.v<set.sl*0.997)).sort((a,b)=>set.long?b.v-a.v:a.v-b.v);if(cand[0])e2={zl:cand[0].v*0.9985,zh:cand[0].v*1.0015,l:cand[0].l}}
  // 수량
  let size=null;if(set){const avg=e2?(set.en+(e2.zl+e2.zh)/2)/2:set.en,dist=Math.abs(avg-set.sl),fee=S.fee/100,risk=S.bal*S.risk/100,qty=risk/(dist+avg*fee*2),notional=qty*avg,stopPct=dist/avg;let rl=Math.max(1,Math.min(S.sym==='BTCUSDT'?10:5,Math.floor(0.8/(stopPct+S.mmr/100))));const liq=set.long?avg*(1-1/rl+S.mmr/100):avg*(1+1/rl-S.mmr/100);size={avg,qty,notional,risk,rl,minL:notional/S.bal,liq,stopPct}}
@@ -687,31 +724,32 @@ function renderSum(){const box=$('#sumBox');if(!box)return;if(!D['30']||!D['240'
  else if(gateBad&&set.long){verdict='관망 — BTC 무효선 아래 (롱 무효)';vcls='ac';why=`BTC 직전 4H 마감 ${fmt(BTC4,1)}이 무효선 ${fmt(S.inv,0)} 아래입니다. 무효선 위로 4H 마감할 때까지 롱은 보류합니다.`}
  else if(conflict){verdict='관망 — 큰 힘과 반대 방향';vcls='ac';why=`큰 힘(1W~4H)은 ${bias==='up'?'상승':'하락'} 우위인데 30분~4H 셋업은 모두 ${set.long?'롱':'숏'}입니다.`}
  else if(ev1.length){verdict=`${set.long?'롱':'숏'} 셋업 있음 — 이벤트 임박, 진입 보류`;vcls='ac';why=`${ev1[0].n} 발표 1시간 전후입니다.`}
+ else if(set.kind){const d=set.long?'롱':'숏';if(inZone){verdict=`${d} 분할 진입 구간${counter||bias==='mix'?' (비중 절반)':''}`}else{verdict=`${d} 지정가 분할 대기${counter||bias==='mix'?' (비중 절반)':''}`}vcls=set.long?'up':'dn';why=set.why+(inZone?'':` · 현재가에서 ${set.dz.toFixed(2)}%`)}
  else if(set.wait){verdict=`${set.long?'롱':'숏'} 지정가 대기`;vcls=set.long?'up':'dn';why=set.why}
  else if((near||inZone)&&trig){verdict=`${set.long?'롱':'숏'} 진입 가능${bias==='mix'?' (혼조 · 비중 절반)':''}`;vcls=set.long?'up':'dn';why=set.why}
  else if(near||inZone){verdict=`${set.long?'롱':'숏'} 진입 구간 도달 — 신호 대기`;vcls=set.long?'up':'dn';why=set.why}
  else {verdict=`${set.long?'롱':'숏'} 셋업 — 진입 구간까지 대기`;vcls=set.long?'up':'dn';why=set.why}
- if(bias==='mix'&&set&&!stop.length)why+=' · 큰 시간봉 혼조: 작은 시간봉 박스권 매매로 비중 축소';
+ if(bias==='mix'&&set&&!stop.length)why+=' · 큰 시간봉 혼조: 작은 시간봉 박스권 매매로 비중 축소';if(set&&set.kind&&set.hit)why+=` · C 구간 ${set.hit}/3 체결 가능 구간 도달`;
  // 신뢰도
- let cf=50;if(set){cf+=Math.round(Math.abs(score)*25)*(conflict?-1:1);if(trig)cf+=10;if(near||inZone)cf+=5;const en=energyOf(set.tf,waveOf(D[set.tf]),getExt(set.tf),null);if(en.n>=3)cf+=5;const vt=(getExt(set.tf)?.vol?.tags||[]).join(' ');if(set.long&&/강세/.test(vt)||!set.long&&/약세/.test(vt))cf+=5;if(set.long&&/약세/.test(vt)||!set.long&&/강세/.test(vt))cf-=5;if(ev24.length)cf-=10;if(set.liqBad)cf-=10;if(hot.length)cf-=5;if(agreeG===false)cf-=5;else if(agreeG&&agreeH&&!set.wait)cf+=5}else cf=30;if(stop.length)cf=0;if(/^관망/.test(verdict))cf=Math.min(cf,40);cf=Math.max(0,Math.min(100,cf));
+ let cf=50;if(set){cf+=Math.round(Math.abs(score)*25)*(conflict?-1:1);if(trig)cf+=10;if(near||inZone)cf+=5;const en=energyOf(set.tf,waveOf(D[set.tf]),getExt(set.tf),null);if(en.n>=3)cf+=5;const vt=(getExt(set.tf)?.vol?.tags||[]).join(' ');if(set.long&&/강세/.test(vt)||!set.long&&/약세/.test(vt))cf+=5;if(set.long&&/약세/.test(vt)||!set.long&&/강세/.test(vt))cf-=5;if(ev24.length)cf-=10;if(set.liqBad)cf-=10;if(hot.length)cf-=5;if(counter)cf-=10;if(set.kind&&set.agree&&set.sagree)cf+=5;if(agreeG===false)cf-=5;else if(agreeG&&agreeH&&!set.wait)cf+=5}else cf=30;if(stop.length)cf=0;if(/^관망/.test(verdict))cf=Math.min(cf,40);cf=Math.max(0,Math.min(100,cf));
  // 체크리스트
  const ck=set?[
   [bias==='mix'?'w':conflict?'x':'o',`큰 힘 방향 일치 (1W~4H 점수 ${trBig>0?'+':''}${trBig})`],
   [sbias==='mix'?'w':(set.long?sbias==='up':sbias==='dn')?'o':'w',`작은 힘 흐름 (2H·1H·30분 점수 ${trSm>0?'+':''}${trSm})`],
   [agreeG==null?'w':agreeG?(agreeH||set.wait?'o':'w'):'x',`상위 ${htfR?tn(htfR.k)+(htfR.w.bu?'↑':'↓'):'–'} · 그 위 ${gR?tn(gR.k)+(gR.w.bu?'↑':'↓'):'–'} 대파동 방향${set.wait?' (상위 4~6배는 눌림·반등 허용)':''}`],
   [hot.length?'w':'o',hot.length?`상위 ${hot.map(x=>tn(x.k)).join('·')} ${LG?'과매수':'과매도'} — 익절 짧게`:`상위 시간봉 ${LG?'과매수':'과매도'} 아님`],
-  [set.wait?(inZone?'o':'w'):(near||inZone?'o':'w'),set.wait?`대기 구간 ${fmt(set.zl,1)}~${fmt(set.zh,1)} 도달`:`${tn(set.tf)} 60MA 도달 (거리 ${pct(set.dist)})`],
+  ...(set.kind?[[inZone?'o':'w',`${set.kind==='abc'?'C 구간(1~1.272)':'이탈 구간'} ${fmt(set.zl,1)}~${fmt(set.zh,1)} 도달${inZone?'':` (거리 ${set.dz.toFixed(2)}%)`}`],[set.tps[1].rr>=1.5?'o':'x',`손익비 1:1.5 이상 (1차 ${set.tps[0].rr.toFixed(1)} · 2차 ${set.tps[1].rr.toFixed(1)})`]]:[[set.wait?(inZone?'o':'w'):(near||inZone?'o':'w'),set.wait?`대기 구간 ${fmt(set.zl,1)}~${fmt(set.zh,1)} 도달`:`${tn(set.tf)} 60MA 도달 (거리 ${pct(set.dist)})`]]),
   [trig?'o':'w',`30분·${tn(set.tf)}${['30','60'].includes(set.tf)?'·2H':''} 533/1055 ${set.long?'쌍바닥':'쌍봉'}${trig?' — '+trig:''}`],
   [set.liqBad?'x':'o',`손절 ${fmt(set.sl,1)}이 ${S.lev}배 청산가 바깥`],
   [ev1.length?'x':ev24.length?'w':'o',ev24.length?`24시간 내 이벤트: ${ev24.map(e=>e.n+' '+kstStr(e.t).slice(6)).join(', ')}`:'24시간 내 큰 이벤트 없음'],
   [dayStop?'x':'o',`오늘 손익 ${fmt(dayP,2)} USDT (한도 -${fmt(S.bal*S.day/100,2)})`]]:[];
- const dont=[];if(set)dont.push(`${set.long?'숏':'롱'} 진입 (셋업과 반대 방향${bias!=='mix'?' · 큰 힘 역행':''})`);if(hot.length)dont.push(`상위 ${LG?'과매수':'과매도'} 구간에서 ${LG?'추격 롱':'추격 숏'}`);dont.push('진입 신호(쌍바닥/쌍봉) 없이 미리 시장가 진입');dont.push('손절 없이 진입, 물타기');if(ev24.length)dont.push('이벤트 발표 1시간 전후 신규 진입');
+ const dont=[];if(set)dont.push(`${set.long?'숏':'롱'} 진입 (셋업과 반대 방향${bias!=='mix'?' · 큰 힘 역행':''})`);if(hot.length)dont.push(`상위 ${LG?'과매수':'과매도'} 구간에서 ${LG?'추격 롱':'추격 숏'}`);if(set&&set.kind){dont.push(`${set.kind==='abc'?'1.618':'손절가'} 이탈 후 버티기·손절 빼기`);dont.push('각도가 가파르게 떨어지는(오르는) 중에 미리 받기')}else dont.push('진입 신호(쌍바닥/쌍봉) 없이 미리 시장가 진입');dont.push('손절 없이 진입, 물타기');if(ev24.length)dont.push('이벤트 발표 1시간 전후 신규 진입');
  const chips=WTF.map(([k,n])=>W[k]?`<div class="chip"><span class="mut">${n}</span><b class="${W[k].bu?'up':'dn'}">${W[k].bu?'↑':'↓'} ${fmt(W[k].b,0)}</b><span style="font-size:11px" class="mut">${W[k].b>=80?'과매수':W[k].b<=20?'과매도':W[k].pos||''}</span></div>`:'').join('');
  SUM={verdict,why,set,e2,size,cf};
  const lv=set?`<table class="lv"><tbody>
-  <tr><td>셋업 시간봉</td><td class="num">${tn(set.tf)} 60MA · ${{long:'롱 눌림목',short:'숏 되돌림',waitLong:'롱 대기(지정가)',waitShort:'숏 대기(지정가)'}[set.mode]}</td></tr>
-  <tr><td>1차 진입</td><td class="num ac"><b>${fmt(set.zl,1)} ~ ${fmt(set.zh,1)}</b></td></tr>
-  <tr><td>2차 진입</td><td class="num">${e2?`${fmt(e2.zl,1)} ~ ${fmt(e2.zh,1)} <div class="mut" style="font-size:11px">${esc(e2.l)}</div>`:'–'}</td></tr>
+  <tr><td>셋업 시간봉</td><td class="num">${set.kind?`${tn(set.tf)} · ${esc(set.label)}`:`${tn(set.tf)} 60MA · ${{long:'롱 눌림목',short:'숏 되돌림',waitLong:'롱 대기(지정가)',waitShort:'숏 대기(지정가)'}[set.mode]}`}</td></tr>
+  ${set.kind?`<tr><td>분할 진입</td><td class="num ac">${set.splits.map((v,i)=>`<b>${fmt(v,1)}</b> <span class="mut" style="font-size:11px">${set.kind==='abc'?['1.0','1.13','1.272'][i]:['1차','2차','3차'][i]}</span>`).join('<br>')}<div class="mut" style="font-size:11px">3등분 지정가 · 평균 ${fmt(set.en,1)}</div></td></tr>`:`<tr><td>1차 진입</td><td class="num ac"><b>${fmt(set.zl,1)} ~ ${fmt(set.zh,1)}</b></td></tr>`}
+  ${set.kind?'':`<tr><td>2차 진입</td><td class="num">${e2?`${fmt(e2.zl,1)} ~ ${fmt(e2.zh,1)} <div class="mut" style="font-size:11px">${esc(e2.l)}</div>`:'–'}</td></tr>`}
   <tr><td>손절</td><td class="num dn"><b>${fmt(set.sl,1)}</b> <span style="font-size:12px">(${pct((set.sl/set.en-1)*100)})</span></td></tr>
   ${set.tps.map((t,i)=>`<tr><td>${i+1}차 익절</td><td class="num up"><b>${fmt(t.tp,1)}</b> <span class="mut" style="font-size:12px">손익비 ${t.rr.toFixed(1)}</span><div class="mut" style="font-size:11px">${esc(t.lab)}</div></td></tr>`).join('')}
   ${size?`<tr><td>수량 (1회 손실 ${S.risk}%)</td><td class="num"><b>${fmt(size.qty,4)} ${esc(S.sym.replace('USDT',''))}</b> · 규모 ${fmt(size.notional,0)} USDT<div class="mut" style="font-size:11px">평균 진입 ${fmt(size.avg,1)} 기준 손절 시 -${fmt(size.risk,2)} USDT</div></td></tr>
@@ -727,6 +765,10 @@ function renderSum(){const box=$('#sumBox');if(!box)return;if(!D['30']||!D['240'
    <div class="card ck"><h2>진입 체크리스트</h2>${ck.map(([s2,t])=>`<div><span class="${s2}">${s2==='o'?'✔':s2==='x'?'✗':'…'}</span><span>${esc(t)}</span></div>`).join('')||'<p class="mut">셋업이 생기면 표시됩니다.</p>'}</div>
    <div class="card"><h2>하지 말 것</h2><ul style="margin:0;padding-left:18px;font-size:14px">${dont.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>
   </div></div>
+ <div class="card" style="margin-top:14px"><h2>가까운 타점 <span class="mut" style="font-size:13px;font-weight:400">ABC 확장 · 채널 이탈 역매매</span></h2>
+  ${NEAR.length?`<div class="wt"><div class="scroll"><table style="font-size:13px"><thead><tr><th>시간봉</th><th>방식</th><th>방향</th><th>분할 진입</th><th>손절</th><th>익절 1 → 2</th><th>거리</th><th>상태</th></tr></thead><tbody>${NEAR.slice().sort((a,b)=>(a.blocked?1:0)-(b.blocked?1:0)||a.dz-b.dz).map(x=>`<tr${x===set?' style="background:rgba(255,138,61,.1)"':''}><td><b>${tn(x.tf)}</b>${x===set?' <span class="badge b-up">채택</span>':''}</td><td style="text-align:left">${x.kind==='abc'?'ABC':'채널'}</td><td class="${x.long?'up':'dn'}">${x.long?'롱':'숏'}</td><td class="num">${x.splits?x.splits.map(v=>fmt(v,1)).join(' / '):'–'}</td><td class="num dn">${x.sl?fmt(x.sl,1):'–'}</td><td class="num up">${x.tps?x.tps.map(t=>fmt(t.tp,1)+` (${t.rr.toFixed(1)})`).join(' → '):'–'}</td><td class="num">${x.zl!=null?(x.dz?x.dz.toFixed(2)+'%':'구간 안'):'–'}</td><td style="text-align:left">${x.blocked?`<span class="mut">${esc(x.blocked)}</span>`:x.agree?'<span class="up">큰 힘과 같은 방향</span>':x.sagree?'<span class="ac">작은 힘만 일치 · 비중 절반</span>':'<span class="mut">큰·작은 힘 모두 반대</span>'}</td></tr>`).join('')}</tbody></table></div></div>
+  <div class="wc">${NEAR.slice().sort((a,b)=>(a.blocked?1:0)-(b.blocked?1:0)||a.dz-b.dz).map(x=>`<div class="acard"${x===set?' style="border-color:rgba(255,138,61,.7)"':''}><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b style="font-size:16px">${tn(x.tf)} <span class="${x.long?'up':'dn'}">${x.kind==='abc'?'ABC':'채널'} ${x.long?'롱':'숏'}</span>${x===set?' <span class="badge b-up">채택</span>':''}</b><span class="num mut" style="font-size:12px">${x.zl!=null?(x.dz?'거리 '+x.dz.toFixed(2)+'%':'구간 안'):''}</span></div>${x.blocked?`<div class="mut" style="font-size:13px;margin-top:4px">${esc(x.blocked)}</div>`:`<div class="kv"><span>분할 진입</span><b class="num ac">${x.splits.map(v=>fmt(v,1)).join(' / ')}</b><span>손절</span><b class="num dn">${fmt(x.sl,1)}</b><span>익절</span><b class="num up">${x.tps.map(t=>fmt(t.tp,1)+' ('+t.rr.toFixed(1)+')').join(' → ')}</b><span>방향</span><b style="font-weight:500">${x.agree?'큰 힘과 같은 방향':x.sagree?'작은 힘만 일치 · 비중 절반':'큰·작은 힘 모두 반대'}</b></div>`}</div>`).join('')}</div>`:'<p class="mut" style="font-size:14px">15분~4H에 조건을 갖춘 ABC·채널 이탈 자리가 아직 없습니다. 가까운 타점이 없을 때는 아래 60MA 셋업을 씁니다.</p>'}
+  <p class="mut" style="font-size:12px;margin:8px 0 0">ABC: 직전 스윙 세 점(시작·A·B)에 추세기반 피보나치 확장을 대입해 1·1.13·1.272에 3등분 지정가, 1.618 이탈 시 손절, 1차 익절은 A 또는 0.382 되돌림, 2차 익절은 B 또는 0.618 되돌림 중 가까운 값입니다. 되돌림 23.6~88.6%, 손익비 1:1.5 이상, C 다리 각도가 A 다리의 2.5배 이하일 때만 씁니다. 채널: 하락 채널을 아래로 이탈하면 롱, 상승 채널을 위로 이탈하면 숏이며 익절은 채널 중단 → 반대편입니다. 현재가에서 3% 안쪽의 가장 가까운 자리를 채택하고, 없으면 60MA 셋업을 씁니다.${maSet&&set!==maSet?` 원거리 대안: ${tn(maSet.tf)} 60MA ${maSet.long?'롱':'숏'} ${fmt(maSet.zl,1)}~${fmt(maSet.zh,1)}.`:''}</p></div>
  <div class="card" style="margin-top:14px"><h2>상위 시간봉 참고 <span class="mut" style="font-size:13px;font-weight:400">${tn(bt)} 셋업 기준</span></h2>
   ${notes.length?`<ul style="margin:0 0 10px;padding-left:18px;font-size:14px">${notes.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
   <div class="wt"><div class="scroll"><table style="font-size:13px"><thead><tr><th>시간봉</th><th>역할</th><th>대파동</th><th>상위 대비</th><th>배열</th><th>도달 범위</th><th>구조 · 응축</th><th>거래량</th></tr></thead><tbody>${RL.map(x=>`<tr><td><b>${tn(x.k)}</b></td><td class="mut">${x.r}</td><td class="num ${x.w.bu?'up':'dn'}">${x.w.bu?'↑':'↓'} ${fmt(x.w.b,0)}${x.w.b>=80?' <span class="dn">과매수</span>':x.w.b<=20?' <span class="up">과매도</span>':''}</td><td>${x.rel}</td><td style="text-align:left">${x.w.mt?esc(x.w.mt.desc):'–'}</td><td style="text-align:left;min-width:180px">${x.w.R[0]?esc(x.w.R[0]):'–'}</td><td style="text-align:left">${x.E?.st?esc(x.E.st.name):'구조 없음'} · 응축 ${x.en.n}/4</td><td style="text-align:left">${(x.E?.vol?.tags||[]).map(esc).join(', ')||'–'}</td></tr>`).join('')}</tbody></table></div></div>
@@ -737,7 +779,7 @@ function renderSum(){const box=$('#sumBox');if(!box)return;if(!D['30']||!D['240'
   <div class="wc">${ORD.map(k=>{const x=S3[k];if(!x)return '';const ok=!x.loading&&!x.blocked;return `<div class="acard"${k===pick?' style="border-color:rgba(255,138,61,.7)"':''}><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b style="font-size:16px">${tn(k)}${k===pick?' <span class="badge b-up">채택</span>':''}</b><span class="mut" style="font-size:12px">상위 ${tn(x.htf)}${x.hup?'↑':'↓'} · ${tn(x.gtf)}${x.gup?'↑':'↓'}</span></div><div style="margin-top:4px;font-size:14px">${x.loading?'<span class="mut">불러오는 중</span>':x.blocked?`<span class="mut">관망 · ${esc(x.blocked.replace(' — 관망',''))}</span>`:`<b class="${x.long?'up':'dn'}">${{long:'롱 눌림목',short:'숏 되돌림',waitLong:'롱 지정가 대기',waitShort:'숏 지정가 대기'}[x.mode]}</b> <span class="mut num" style="font-size:12px">60MA ${pct(x.dist)}</span>`}</div>${ok?`<div class="kv"><span>진입</span><b class="num ac">${fmt(x.zl,1)}~${fmt(x.zh,1)}</b><span>손절</span><b class="num dn">${fmt(x.sl,1)}</b><span>1차 익절</span><b class="num up">${x.tps[0]?fmt(x.tps[0].tp,1)+' ('+x.tps[0].rr.toFixed(1)+')':'–'}</b></div>`:''}</div>`}).join('')}</div>
   <p class="mut" style="font-size:12px;margin:8px 0 0">채택 순서: 큰 힘과 같은 방향인 1H → 2H → 4H → 30분 셋업. 같은 방향이 없으면 같은 순서로 첫 셋업을 쓰고 '큰 힘과 반대'로 관망 처리합니다. 2D·1W 셋업은 큰 그림 확인용입니다.</p></div>
  <p class="mut" style="font-size:12px">참고용 자동 종합 판정입니다. 큰 힘 점수에서 대파동 방향은 직전 마감봉 2개 사이 %K 변화가 ±2를 넘을 때만, 60이평 방향은 평평 기준을 넘을 때만 셉니다. 혼조일 때는 진입 가능이어도 비중 절반을 권합니다. 판정은 직전 마감봉 기준이며 매수·매도 권유가 아닙니다.</p>`;
- const txt=()=>{if(!SUM||!SUM.set)return `${S.sym} ${SUM?.verdict||''}\n${SUM?.why||''}`;const s2=SUM.set;return [`[${S.sym}] ${SUM.verdict} (신뢰도 ${SUM.cf})`,`근거: ${SUM.why}`,`1차 진입 ${fmt(s2.zl,1)}~${fmt(s2.zh,1)}`,SUM.e2?`2차 진입 ${fmt(SUM.e2.zl,1)}~${fmt(SUM.e2.zh,1)} (${SUM.e2.l})`:null,`손절 ${fmt(s2.sl,1)}`,`익절 ${s2.tps.map(t=>fmt(t.tp,0)).join(' → ')}`,SUM.size?`수량 ${fmt(SUM.size.qty,4)} · 권장 최대 ${SUM.size.rl}배`:null].filter(Boolean).join('\n')};
+ const txt=()=>{if(!SUM||!SUM.set)return `${S.sym} ${SUM?.verdict||''}\n${SUM?.why||''}`;const s2=SUM.set;return [`[${S.sym}] ${SUM.verdict} (신뢰도 ${SUM.cf})`,`근거: ${SUM.why}`,s2.splits?`분할 진입 ${s2.splits.map(v=>fmt(v,1)).join(' / ')}`:`1차 진입 ${fmt(s2.zl,1)}~${fmt(s2.zh,1)}`,SUM.e2?`2차 진입 ${fmt(SUM.e2.zl,1)}~${fmt(SUM.e2.zh,1)} (${SUM.e2.l})`:null,`손절 ${fmt(s2.sl,1)}`,`익절 ${s2.tps.map(t=>fmt(t.tp,0)).join(' → ')}`,SUM.size?`수량 ${fmt(SUM.size.qty,4)} · 권장 최대 ${SUM.size.rl}배`:null].filter(Boolean).join('\n')};
  $('#sumCopy').onclick=async()=>{try{await navigator.clipboard.writeText(txt());$('#sumMsg').textContent='복사했습니다'}catch(e){$('#sumMsg').textContent='복사가 막혀 있습니다'}};
  $('#sumBrief').onclick=()=>{if(SUM?.set){$('#bV').value=SUM.set.long?'롱':'숏';$('#bC').value=SUM.cf;$('#bL').value=`진입 ${fmt(SUM.set.zl,0)}~${fmt(SUM.set.zh,0)} / 손절 ${fmt(SUM.set.sl,0)} / 익절 ${SUM.set.tps.map(t=>fmt(t.tp,0)).join('·')}`;$('#bA').value=SUM.verdict+' — '+SUM.why}else{$('#bV').value='관망';$('#bA').value=SUM?.verdict+' — '+SUM?.why}$('#bS').value=snapText();tab('br')};
  $('#sumCalc').onclick=()=>{if(!SUM?.set)return;$('#cEn').value=(SUM.size?SUM.size.avg:SUM.set.en).toFixed(1);$('#cSl').value=SUM.set.sl.toFixed(1);if(SUM.size)$('#cLev').value=SUM.size.rl;tab('calc');runCalc()};

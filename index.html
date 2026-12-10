@@ -424,6 +424,10 @@ let D={},TK=null,LSR=null,chart=null,stChart=null,ser={},stSer={},curTf=S.tf;
 async function getJ(u){const r=await fetch(API+u);const j=await r.json();if(j.retCode!==0)throw new Error(j.retMsg);return j.result}
 async function kl(sym,iv,lim=1000){const r=await getJ(`/v5/market/kline?category=linear&symbol=${sym}&interval=${iv}&limit=${lim}`);return r.list.slice().reverse().map(a=>({t:+a[0],o:+a[1],h:+a[2],l:+a[3],c:+a[4],v:+a[5],tv:+a[6]}))}
 function analyze(b){const c=b.map(x=>x.c),o={b,c,ma:{},mp:{},fc:{},st:{}};MAS.forEach(p=>{if(c.length>=p){const s=maSer(c,p);o.ma[p]=s;o.mp[p]=[s[s.length-1],s[s.length-2]];o.fc[p]=forecast(c,p,8)}});STS.forEach(([k,N,m,d])=>o.st[k]=stoch(b,N,m,d));return o}
+/* 판단 참고용 비교 종목: 차트·표로 띄우지 않고 결론 계산에만 사용 */
+const REF_SYMS=['ETHUSDT','SOLUSDT'],REF_TF=['30','60','120','240','720','D'];let REF={},REF_T=0;
+async function loadRef(){if(Date.now()-REF_T<5*60e3)return;REF_T=Date.now();const syms=REF_SYMS.filter(x=>x!==S.sym);
+ for(const sy of syms){try{const rs=await Promise.all(REF_TF.map(k=>kl(sy,k,300).catch(()=>null)));const o={};REF_TF.forEach((k,i)=>{if(rs[i]&&rs[i].length>60)o[k]=analyze(rs[i])});REF[sy]=o}catch(e){}}}
 async function loadAll(){
  const sym=S.sym;const need=[...new Set([...TFS.map(x=>x[0]),'15',curTf,...(CHAIN[curTf]||[])])].filter(k=>k!=='2D');
  try{
@@ -431,7 +435,7 @@ async function loadAll(){
   try{const t=await getJ(`/v5/market/tickers?category=linear&symbol=${sym}`);TK=t.list[0]}catch(e){TK=null}
   try{const r=await getJ(`/v5/market/account-ratio?category=linear&symbol=${sym}&period=1h&limit=1`);LSR=r.list[0]}catch(e){LSR=null}
   if(D['D'])D['2D']=analyze(to2D(D['D'].b));const wx=WTF.map(x=>x[0]).filter(k=>!need.includes(k)&&k!=='2D'),wr=await Promise.all(wx.map(k=>kl(sym,k,400).catch(()=>null)));if(sym!==S.sym)return;wx.forEach((k,i)=>{if(wr[i])D[k]=analyze(wr[i])});
-  renderTick();renderChart();try{drawAbc()}catch(e){}renderMA();renderSt();renderSetup();renderWave();await btcGate();renderGate();renderSum();updWatch();
+  renderTick();renderChart();try{drawAbc()}catch(e){}renderMA();renderSt();renderSetup();renderWave();await btcGate();renderGate();try{await loadRef()}catch(e){}renderSum();updWatch();
   $('#upd').textContent='갱신 '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
  }catch(e){$('#tick').innerHTML='<span class="dn">Bybit 시세를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요. ('+esc(e.message)+')</span>'}
 }
@@ -729,6 +733,9 @@ function renderSum(){const box=$('#sumBox');if(!box)return;if(!D['30']||!D['240'
  const DV=[];['15','30','60','120','240','360','720','D'].forEach(k=>{if(D[k])try{divOf(D[k],'201010').forEach(x=>DV.push({...x,tf:k}))}catch(e){}});
  const near3=set?[...new Set([set.tf,HALF[set.tf],HTF[set.tf]].filter(Boolean))]:[],dvAgainst=set?DV.filter(x=>near3.includes(x.tf)&&(set.long?x.bear:!x.bear)):[],dvWith=set?DV.filter(x=>near3.includes(x.tf)&&(set.long?!x.bear:x.bear)):[];
  DV.forEach(x=>notes.push(`${tn(x.tf)} 대파동 ${x.label}`));
+ // ETH·SOL 비교 (같은 시간봉·상위 시간봉 대파동 방향, 다이버전스)
+ const RC=[];if(set){const tk=[set.tf,HTF[set.tf]].filter(k=>k&&REF_TF.includes(k));Object.entries(REF).forEach(([sy,o])=>{const r={sy:sy.replace('USDT',''),agree:0,tot:0,txt:[],div:[]};tk.forEach(k=>{const A=o[k];if(!A)return;try{const d=dirOf(A,'201010');r.tot++;if(d.up===set.long)r.agree++;r.txt.push(`${tn(k)} ${d.up?'↑':'↓'}`);divOf(A,'201010').forEach(x=>{if(set.long?x.bear:!x.bear)r.div.push(tn(k))})}catch(e){}});if(r.tot)RC.push(r)})}
+ const rcAg=RC.filter(r=>r.agree===r.tot&&!r.div.length).length,rcOpp=RC.filter(r=>r.agree===0||r.div.length).length;
  // 2차 진입
  let e2=null;if(set&&!set.kind){const c=[];[...new Set([set.tf,HALF[set.tf],HTF[set.tf]].filter(Boolean))].forEach(k=>{const B=D[k];[20,40,60,80,120].forEach(p=>{const v=B?.mp[p]?.[0];if(v)c.push({v,l:`${tn(k)} ${p}이평`})})});const st=getExt(set.tf)?.st;if(st)c.push({v:set.long?st.lo:st.hi,l:`${st.name} ${set.long?'저점선':'고점선'}`});
   const cand=c.filter(x=>set.long?(x.v<set.zl*0.995&&x.v>set.sl*1.003):(x.v>set.zh*1.005&&x.v<set.sl*0.997)).sort((a,b)=>set.long?b.v-a.v:a.v-b.v);if(cand[0])e2={zl:cand[0].v*0.9985,zh:cand[0].v*1.0015,l:cand[0].l}}
@@ -749,7 +756,7 @@ function renderSum(){const box=$('#sumBox');if(!box)return;if(!D['30']||!D['240'
  else {verdict=`${set.long?'롱':'숏'} 셋업 — 진입 구간까지 대기`;vcls=set.long?'up':'dn';why=set.why}
  if(bias==='mix'&&set&&!stop.length)why+=' · 큰 시간봉 혼조: 작은 시간봉 박스권 매매로 비중 축소';if(set&&dvAgainst.length&&!/^관망 — 상위/.test(verdict))why+=` · 주의: ${dvAgainst.map(x=>tn(x.tf)).join('·')} 대파동 ${set.long?'하락':'상승'} 다이버전스`;if(set&&conf)why+=` · 참고: ${tn(conf.x.tf)} ${conf.x.kind==='abc'?'ABC':'채널'} 레벨 ${fmt(conf.v,1)}과 겹침`;
  // 신뢰도
- let cf=50;if(set){cf+=Math.round(Math.abs(score)*25)*(conflict?-1:1);if(trig)cf+=10;if(near||inZone)cf+=5;const en=energyOf(set.tf,waveOf(D[set.tf]),getExt(set.tf),null);if(en.n>=3)cf+=5;const vt=(getExt(set.tf)?.vol?.tags||[]).join(' ');if(set.long&&/강세/.test(vt)||!set.long&&/약세/.test(vt))cf+=5;if(set.long&&/약세/.test(vt)||!set.long&&/강세/.test(vt))cf-=5;if(ev24.length)cf-=10;if(set.liqBad)cf-=10;if(hot.length)cf-=5;if(counter)cf-=10;if(conf)cf+=5;if(dvAgainst.length)cf-=10;if(dvWith.length)cf+=5;if(agreeG===false)cf-=5;else if(agreeG&&agreeH&&!set.wait)cf+=5}else cf=30;if(stop.length)cf=0;if(/^관망/.test(verdict))cf=Math.min(cf,40);cf=Math.max(0,Math.min(100,cf));
+ let cf=50;if(set){cf+=Math.round(Math.abs(score)*25)*(conflict?-1:1);if(trig)cf+=10;if(near||inZone)cf+=5;const en=energyOf(set.tf,waveOf(D[set.tf]),getExt(set.tf),null);if(en.n>=3)cf+=5;const vt=(getExt(set.tf)?.vol?.tags||[]).join(' ');if(set.long&&/강세/.test(vt)||!set.long&&/약세/.test(vt))cf+=5;if(set.long&&/약세/.test(vt)||!set.long&&/강세/.test(vt))cf-=5;if(ev24.length)cf-=10;if(set.liqBad)cf-=10;if(hot.length)cf-=5;if(counter)cf-=10;if(conf)cf+=5;if(dvAgainst.length)cf-=10;if(dvWith.length)cf+=5;if(RC.length){if(rcAg===RC.length)cf+=5;else if(rcOpp===RC.length)cf-=10}if(agreeG===false)cf-=5;else if(agreeG&&agreeH&&!set.wait)cf+=5}else cf=30;if(stop.length)cf=0;if(/^관망/.test(verdict))cf=Math.min(cf,40);cf=Math.max(0,Math.min(100,cf));
  // 체크리스트
  const ck=set?[
   [bias==='mix'?'w':conflict?'x':'o',`큰 힘 방향 일치 (1W~4H 점수 ${trBig>0?'+':''}${trBig})`],
@@ -761,11 +768,16 @@ function renderSum(){const box=$('#sumBox');if(!box)return;if(!D['30']||!D['240'
   [set.liqBad?'x':'o',`손절 ${fmt(set.sl,1)}이 ${S.lev}배 청산가 바깥`],
   [ev1.length?'x':ev24.length?'w':'o',ev24.length?`24시간 내 이벤트: ${ev24.map(e=>e.n+' '+kstStr(e.t).slice(6)).join(', ')}`:'24시간 내 큰 이벤트 없음'],
   [dvAgainst.length?'x':dvWith.length?'o':'w',dvAgainst.length?`반대 신호: ${dvAgainst.map(x=>tn(x.tf)+' 대파동 '+(x.bear?'하락':'상승')+' 다이버전스').join(', ')}`:dvWith.length?`같은 방향 다이버전스: ${dvWith.map(x=>tn(x.tf)).join('·')} 대파동`:'셋업·반 단계 위·상위 시간봉 대파동 다이버전스 없음'],
+  ...(RC.length?[[rcAg===RC.length?'o':rcOpp===RC.length?'x':'w',`ETH·SOL 비교: ${RC.map(r=>`${r.sy} ${r.txt.join(' ')}${r.div.length?` (${r.div.join('·')} 반대 다이버전스)`:''}`).join(' / ')} → ${rcAg===RC.length?'BTC 셋업과 같은 방향':rcOpp===RC.length?'BTC 셋업과 반대 — 비중 축소':'엇갈림'}`]]:[]),
   [conf?'o':'w',conf?`참고 자료 겹침: ${tn(conf.x.tf)} ${conf.x.kind==='abc'?'ABC 확장':'채널'} ${fmt(conf.v,1)}가 진입 구간 안`:'참고 자료(ABC·채널) 레벨 겹침 없음 — 파동에너지 셋업만으로 판단'],
   [dayStop?'x':'o',`오늘 손익 ${fmt(dayP,2)} USDT (한도 -${fmt(S.bal*S.day/100,2)})`]]:[];
  const dont=[];if(set)dont.push(`${set.long?'숏':'롱'} 진입 (셋업과 반대 방향${bias!=='mix'?' · 큰 힘 역행':''})`);if(hot.length)dont.push(`상위 ${LG?'과매수':'과매도'} 구간에서 ${LG?'추격 롱':'추격 숏'}`);if(dvAgainst.length)dont.push(`${dvAgainst.map(x=>tn(x.tf)).join('·')} 대파동 ${set.long?'하락':'상승'} 다이버전스가 풀리기 전 ${set.long?'롱':'숏'} 비중 늘리기`);if(set&&set.kind){dont.push(`${set.kind==='abc'?'1.618':'손절가'} 이탈 후 버티기·손절 빼기`);dont.push('각도가 가파르게 떨어지는(오르는) 중에 미리 받기')}else dont.push('진입 신호(쌍바닥/쌍봉) 없이 미리 시장가 진입');dont.push('손절 없이 진입, 물타기');if(ev24.length)dont.push('이벤트 발표 1시간 전후 신규 진입');
  const chips=WTF.map(([k,n])=>W[k]?`<div class="chip"><span class="mut">${n}</span><b class="${W[k].bu?'up':'dn'}">${W[k].bu?'↑':'↓'} ${fmt(W[k].b,0)}</b><span style="font-size:11px" class="mut">${W[k].b>=80?'과매수':W[k].b<=20?'과매도':W[k].pos||''}</span></div>`:'').join('');
- SUM={verdict,why,set,e2,size,cf};
+ const TFM={'15':15,'30':30,'60':60,'120':120,'240':240,'360':360,'720':720,'D':1440,'2D':2880,'W':10080},kstF=t=>{const d=new Date(t+9*36e5),z=v=>String(v).padStart(2,'0');return `${d.getUTCMonth()+1}/${d.getUTCDate()} ${z(d.getUTCHours())}:${z(d.getUTCMinutes())}`};
+ const nextClose=k=>{const ms=(TFM[k]||60)*6e4;if(k==='W'){const d=new Date(now),day=(d.getUTCDay()+6)%7;return Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()-day+7)}return Math.floor(now/ms)*ms+ms},lastClose=k=>nextClose(k)-(TFM[k]||60)*6e4;
+ const vb=set?set.tf:'60',vh=HTF[vb]||vb;let vFrom=lastClose(vb),vTo=nextClose(vh),vCut='';const evIn=evs.find(e=>e.t-36e5>now&&e.t-36e5<vTo);if(evIn){vTo=evIn.t-36e5;vCut=` · ${evIn.n} 1시간 전까지`}
+ const valid=`유효: ${kstF(vFrom)} ~ ${kstF(vTo)} (한국시간)${vCut} · ${tn(vb)}봉 마감(다음 ${kstF(nextClose(vb))})마다 재확인 · 기준 상위봉 ${tn(vh)} 마감 시 새 판단`;
+ SUM={verdict,why,set,e2,size,cf,valid};
  const lv=set?`<table class="lv"><tbody>
   <tr><td>셋업 시간봉</td><td class="num">${set.kind?`${tn(set.tf)} · ${esc(set.label)}`:`${tn(set.tf)} 60MA · ${{long:'롱 눌림목',short:'숏 되돌림',waitLong:'롱 대기(지정가)',waitShort:'숏 대기(지정가)'}[set.mode]}`}</td></tr>
   ${set.kind?`<tr><td>분할 진입</td><td class="num ac">${set.splits.map((v,i)=>`<b>${fmt(v,1)}</b> <span class="mut" style="font-size:11px">${set.kind==='abc'?['1.0','1.13','1.272'][i]:['1차','2차','3차'][i]}</span>`).join('<br>')}<div class="mut" style="font-size:11px">3등분 지정가 · 평균 ${fmt(set.en,1)}</div></td></tr>`:`<tr><td>1차 진입</td><td class="num ac"><b>${fmt(set.zl,1)} ~ ${fmt(set.zh,1)}</b></td></tr>`}
@@ -776,7 +788,7 @@ function renderSum(){const box=$('#sumBox');if(!box)return;if(!D['30']||!D['240'
   <tr><td>레버리지</td><td class="num">권장 최대 <b>${size.rl}배</b> · 최소 필요 ${size.minL.toFixed(2)}배<div class="mut" style="font-size:11px">${size.rl}배 예상 청산가 ${fmt(size.liq,1)} (격리 근사)</div></td></tr>`:''}
  </tbody></table>`:'<p class="mut">지금은 표시할 셋업이 없습니다. 아래 시간봉 상태가 바뀌면 자동으로 다시 계산됩니다.</p>';
  box.innerHTML=`<div class="verdict"><div class="mut" style="font-size:13px">${esc(S.sym)} · ${new Date().toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})} · 현재가 <b class="num" style="color:var(--ink)">${fmt(P)}</b></div>
-  <div class="vbig ${vcls}">${esc(verdict)}</div><div style="font-size:14px">${esc(why)}</div>
+  <div class="vbig ${vcls}">${esc(verdict)}</div><div style="font-size:14px">${esc(why)}</div><div style="font-size:13px;margin-top:8px;padding:6px 10px;border-radius:8px;background:rgba(255,138,61,.1);border:1px solid rgba(255,138,61,.35)">${esc(valid)}</div>
   <div style="display:flex;justify-content:space-between;font-size:12px;margin-top:10px" class="mut"><span>신뢰도 (참고용)</span><span class="num">${cf} / 100</span></div><div class="conf"><i style="width:${cf}%"></i></div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="pri" id="sumCopy">셋업 복사</button><button id="sumBrief">브리핑에 기록</button><button id="sumCalc">계산기로 보내기</button><span id="sumMsg" class="mut" style="align-self:center;font-size:13px"></span></div></div>
  <div class="grid g2" style="margin-top:14px">
@@ -799,7 +811,7 @@ function renderSum(){const box=$('#sumBox');if(!box)return;if(!D['30']||!D['240'
   <div class="wc">${ORD.map(k=>{const x=S3[k];if(!x)return '';const ok=!x.loading&&!x.blocked;return `<div class="acard"${k===pick?' style="border-color:rgba(255,138,61,.7)"':''}><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b style="font-size:16px">${tn(k)}${k===pick?' <span class="badge b-up">채택</span>':''}</b><span class="mut" style="font-size:12px">상위 ${tn(x.htf)}${x.hup?'↑':'↓'} · ${tn(x.gtf)}${x.gup?'↑':'↓'}</span></div><div style="margin-top:4px;font-size:14px">${x.loading?'<span class="mut">불러오는 중</span>':x.blocked?`<span class="mut">관망 · ${esc(x.blocked.replace(' — 관망',''))}</span>`:`<b class="${x.long?'up':'dn'}">${{long:'롱 눌림목',short:'숏 되돌림',waitLong:'롱 지정가 대기',waitShort:'숏 지정가 대기'}[x.mode]}</b> <span class="mut num" style="font-size:12px">60MA ${pct(x.dist)}</span>`}</div>${ok?`<div class="kv"><span>진입</span><b class="num ac">${fmt(x.zl,1)}~${fmt(x.zh,1)}</b><span>손절</span><b class="num dn">${fmt(x.sl,1)}</b><span>1차 익절</span><b class="num up">${x.tps[0]?fmt(x.tps[0].tp,1)+' ('+x.tps[0].rr.toFixed(1)+')':'–'}</b></div>`:''}</div>`}).join('')}</div>
   <p class="mut" style="font-size:12px;margin:8px 0 0">채택 순서: 큰 힘과 같은 방향인 15분~4H 셋업 중 진입 구간이 현재가에서 3% 안쪽으로 가장 가까운 것. 없으면 1H → 2H → 4H → 30분 → 15분 순서. 같은 방향이 없으면 같은 순서로 첫 셋업을 쓰고 '큰 힘과 반대'로 관망 처리합니다. 2D·1W 셋업은 큰 그림 확인용입니다.</p></div>
  <p class="mut" style="font-size:12px">참고용 자동 종합 판정입니다. 대파동 방향은 1~2봉 변화가 아니라 %K·%D 교차 이후 구간 전체(최대 120봉)로 봅니다. 교차 이후 고점(저점)에서 일정 이상 되돌리면 꺾임으로 셉니다(소 8 · 중 6 · 대 4포인트). 60이평 기울기는 최근 5봉 평균입니다. 혼조일 때는 진입 가능이어도 비중 절반을 권합니다. 판정은 직전 마감봉 기준이며 매수·매도 권유가 아닙니다.</p>`;
- const txt=()=>{if(!SUM||!SUM.set)return `${S.sym} ${SUM?.verdict||''}\n${SUM?.why||''}`;const s2=SUM.set;return [`[${S.sym}] ${SUM.verdict} (신뢰도 ${SUM.cf})`,`근거: ${SUM.why}`,s2.splits?`분할 진입 ${s2.splits.map(v=>fmt(v,1)).join(' / ')}`:`1차 진입 ${fmt(s2.zl,1)}~${fmt(s2.zh,1)}`,SUM.e2?`2차 진입 ${fmt(SUM.e2.zl,1)}~${fmt(SUM.e2.zh,1)} (${SUM.e2.l})`:null,`손절 ${fmt(s2.sl,1)}`,`익절 ${s2.tps.map(t=>fmt(t.tp,0)).join(' → ')}`,SUM.size?`수량 ${fmt(SUM.size.qty,4)} · 권장 최대 ${SUM.size.rl}배`:null].filter(Boolean).join('\n')};
+ const txt=()=>{if(!SUM||!SUM.set)return `${S.sym} ${SUM?.verdict||''}\n${SUM?.why||''}\n${SUM?.valid||''}`;const s2=SUM.set;return [`[${S.sym}] ${SUM.verdict} (신뢰도 ${SUM.cf})`,`근거: ${SUM.why}`,SUM.valid,s2.splits?`분할 진입 ${s2.splits.map(v=>fmt(v,1)).join(' / ')}`:`1차 진입 ${fmt(s2.zl,1)}~${fmt(s2.zh,1)}`,SUM.e2?`2차 진입 ${fmt(SUM.e2.zl,1)}~${fmt(SUM.e2.zh,1)} (${SUM.e2.l})`:null,`손절 ${fmt(s2.sl,1)}`,`익절 ${s2.tps.map(t=>fmt(t.tp,0)).join(' → ')}`,SUM.size?`수량 ${fmt(SUM.size.qty,4)} · 권장 최대 ${SUM.size.rl}배`:null].filter(Boolean).join('\n')};
  $('#sumCopy').onclick=async()=>{try{await navigator.clipboard.writeText(txt());$('#sumMsg').textContent='복사했습니다'}catch(e){$('#sumMsg').textContent='복사가 막혀 있습니다'}};
  $('#sumBrief').onclick=()=>{if(SUM?.set){$('#bV').value=SUM.set.long?'롱':'숏';$('#bC').value=SUM.cf;$('#bL').value=`진입 ${fmt(SUM.set.zl,0)}~${fmt(SUM.set.zh,0)} / 손절 ${fmt(SUM.set.sl,0)} / 익절 ${SUM.set.tps.map(t=>fmt(t.tp,0)).join('·')}`;$('#bA').value=SUM.verdict+' — '+SUM.why}else{$('#bV').value='관망';$('#bA').value=SUM?.verdict+' — '+SUM?.why}$('#bS').value=snapText();tab('br')};
  $('#sumCalc').onclick=()=>{if(!SUM?.set)return;$('#cEn').value=(SUM.size?SUM.size.avg:SUM.set.en).toFixed(1);$('#cSl').value=SUM.set.sl.toFixed(1);if(SUM.size)$('#cLev').value=SUM.size.rl;tab('calc');runCalc()};

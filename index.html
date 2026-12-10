@@ -747,7 +747,7 @@ function renderSum(){const box=$('#sumBox');if(!box)return;if(!D['30']||!D['240'
  else if((near||inZone)&&trig){verdict=`${set.long?'롱':'숏'} 진입 가능${bias==='mix'?' (혼조 · 비중 절반)':''}`;vcls=set.long?'up':'dn';why=set.why}
  else if(near||inZone){verdict=`${set.long?'롱':'숏'} 진입 구간 도달 — 신호 대기`;vcls=set.long?'up':'dn';why=set.why}
  else {verdict=`${set.long?'롱':'숏'} 셋업 — 진입 구간까지 대기`;vcls=set.long?'up':'dn';why=set.why}
- if(bias==='mix'&&set&&!stop.length)why+=' · 큰 시간봉 혼조: 작은 시간봉 박스권 매매로 비중 축소';if(set&&dvAgainst.length)why+=` · 주의: ${dvAgainst.map(x=>tn(x.tf)).join('·')} 대파동 ${set.long?'하락':'상승'} 다이버전스`;if(set&&conf)why+=` · 참고: ${tn(conf.x.tf)} ${conf.x.kind==='abc'?'ABC':'채널'} 레벨 ${fmt(conf.v,1)}과 겹침`;
+ if(bias==='mix'&&set&&!stop.length)why+=' · 큰 시간봉 혼조: 작은 시간봉 박스권 매매로 비중 축소';if(set&&dvAgainst.length&&!/^관망 — 상위/.test(verdict))why+=` · 주의: ${dvAgainst.map(x=>tn(x.tf)).join('·')} 대파동 ${set.long?'하락':'상승'} 다이버전스`;if(set&&conf)why+=` · 참고: ${tn(conf.x.tf)} ${conf.x.kind==='abc'?'ABC':'채널'} 레벨 ${fmt(conf.v,1)}과 겹침`;
  // 신뢰도
  let cf=50;if(set){cf+=Math.round(Math.abs(score)*25)*(conflict?-1:1);if(trig)cf+=10;if(near||inZone)cf+=5;const en=energyOf(set.tf,waveOf(D[set.tf]),getExt(set.tf),null);if(en.n>=3)cf+=5;const vt=(getExt(set.tf)?.vol?.tags||[]).join(' ');if(set.long&&/강세/.test(vt)||!set.long&&/약세/.test(vt))cf+=5;if(set.long&&/약세/.test(vt)||!set.long&&/강세/.test(vt))cf-=5;if(ev24.length)cf-=10;if(set.liqBad)cf-=10;if(hot.length)cf-=5;if(counter)cf-=10;if(conf)cf+=5;if(dvAgainst.length)cf-=10;if(dvWith.length)cf+=5;if(agreeG===false)cf-=5;else if(agreeG&&agreeH&&!set.wait)cf+=5}else cf=30;if(stop.length)cf=0;if(/^관망/.test(verdict))cf=Math.min(cf,40);cf=Math.max(0,Math.min(100,cf));
  // 체크리스트

@@ -513,7 +513,12 @@ function calcSetup(tf=curTf){const A=D[tf];if(!A||!A.mp[60])return null;const P=
   if(long){const c=[80,120,240].map(ma).filter(v=>v&&v<en*0.996);sl=(c.length?Math.max(...c):en*0.99)*0.997}else{const c=[80,120,240].map(ma).filter(v=>v&&v>en*1.004);sl=(c.length?Math.min(...c):en*1.01)*1.003}
   if(long?P<=sl:P>=sl)return{...base,blocked:`손절선 ${fmt(sl,1)} 이탈 — 셋업 무효`,why:why+' → 관망'};
   {const dv=divOf(A,'201010').filter(x=>long?x.bear:!x.bear);if(dv.length)return{...base,blocked:`${tn(tf)} 대파동 ${long?'하락':'상승'} 다이버전스 — 60MA ${long?'지지':'저항'} 기대 낮음(도달 60~120이평)`,why:why+' → 관망'}}
- }else{wait=true;const vs=[Pp.mp[60]?.[0],Pp.mp[120]?.[0]].filter(v=>v&&(long?v<P:v>P));if(!vs.length)return{...base,blocked:`상위 ${tn(pk)} 대파동 도달 범위(60~120이평)가 이미 지나간 자리 — 관망`,why:why+' → 관망'};
+ }else{wait=true;
+  /* 노트 도달 범위: 상위 시간봉의 되돌림을 만든 파동 크기대로 — 소파동 10~20이평, 중파동 20~60이평, 대파동 60~120이평. 패턴이 확인된 가장 큰 파동을 쓰고, 그 범위를 이미 지났으면 다음 단계로 넘어간다 */
+  const cpat=k=>patAll(Pp,k).some(o=>o.valid&&(long?!o.bot:o.bot)),T=[['소파동',10,20],['중파동',20,60],['대파동',60,120]];let ti=cpat('201010')?2:cpat('1055')?1:0,vs=[],tier=null;
+  for(let i=ti;i<3&&!vs.length;i++){vs=[Pp.mp[T[i][1]]?.[0],Pp.mp[T[i][2]]?.[0]].filter(v=>v&&(long?v<P:v>P));if(vs.length)tier=T[i]}
+  if(!vs.length)return{...base,blocked:`상위 ${tn(pk)} 도달 범위(10~120이평)가 이미 지나간 자리 — 관망`,why:why+' → 관망'};
+  base.reach=`상위 ${tn(pk)} ${tier[0]} ${long?'눌림':'반등'} 도달 ${tier[1]}~${tier[2]}이평${ti<T.indexOf(tier)?` (${T[ti][0]} 범위는 이미 지남)`:''}`;
   zl=Math.min(...vs);zh=Math.max(...vs);if(zh/zl-1<0.002){zl*=0.997;zh*=1.003;if(long)zh=Math.min(zh,P);else zl=Math.max(zl,P)}en=long?zh:zl;sl=long?zl*0.99:zh*1.01;if(long?P<=sl:P>=sl)return{...base,blocked:`손절선 ${fmt(sl,1)} 이탈 — 셋업 무효`,why:why+' → 관망'}}
  const all=[];TFS.forEach(([k,nn])=>{const B=D[k];if(!B)return;MAS.forEach(p=>{const v=B.mp[p]?.[0];if(v)all.push({v,p,l:`${nn} ${p}MA`})})});
  let sup=null;if(st){if(long){if(st.lo<P&&st.lo>sl)sup={v:st.lo,l:`${st.name} 저점선${st.kind==='ch'?'(채널 하단)':''}`};if(st.hi>en)all.push({v:st.hi,p:999,l:`${st.name} 고점선`});if(st.brk&&!st.brk.fake&&st.brk.dir==='up')all.push({v:st.brk.tgt,p:999,l:'구조 측정 목표'})}
@@ -523,7 +528,7 @@ function calcSetup(tf=curTf){const A=D[tf];if(!A||!A.mp[60])return null;const P=
  let pick=cl.filter(g=>g.m.length>=2).slice(0,3);if(pick.length<3)pick=[...pick,...cl.filter(g=>g.m.length<2)].sort((a,b)=>long?a.s-b.s:b.s-a.s).slice(0,3);
  const tps=pick.map(g=>{const v=g.m.map(x=>x.v),lo=Math.min(...v),hi=Math.max(...v);const tp=long?lo*0.998:hi*1.002;return{tp,lo,hi,lab:g.m.map(x=>x.l).join(' · '),rr:Math.abs(tp-en)/Math.abs(en-sl)}});
  const lev=S.lev,mmr=S.mmr/100,liq=long?en*(1-1/lev+mmr):en*(1+1/lev-mmr),liqBad=long?sl<=liq:sl>=liq;
- return{...base,why:why+' → '+verdict,wait,en,zl,zh,sl,sup,tps,liq,liqBad}}
+ return{...base,why:why+' → '+verdict+(base.reach?` · ${base.reach}`:''),wait,en,zl,zh,sl,sup,tps,liq,liqBad}}
 
 /* 가까운 타점: ABC 확장(추세기반 피보나치 확장 1·1.13·1.272 분할 진입, 1.618 이탈 손절, 익절 A·0.382 → B·0.618)
    + 채널 이탈 역매매(하락 채널 하방 이탈 → 롱, 상승 채널 상방 이탈 → 숏, 익절 채널 중단 → 반대편) — 참고용 자동 판정 */
@@ -796,7 +801,7 @@ else if(cool&&set&&set.long===TRK.long){verdict=`관망 — 직전 ${TRK.long?'�
  const valid=`유효: ${kstF(vFrom)} ~ ${kstF(vTo)} (한국시간)${vCut} · 손절·진입·익절선은 5초마다 감시 · ${tn(vb)}봉 마감(다음 ${kstF(nextClose(vb))})마다 재확인 · 기준 상위봉 ${tn(vh)} 마감 시 새 판단`;
  SUM={verdict,why,set,e2,size,cf,valid};
  const lv=set?`<table class="lv"><tbody>
-  <tr><td>셋업 시간봉</td><td class="num">${set.kind?`${tn(set.tf)} · ${esc(set.label)}`:`${tn(set.tf)} 60MA · ${{long:'롱 눌림목',short:'숏 되돌림',waitLong:'롱 대기(지정가)',waitShort:'숏 대기(지정가)'}[set.mode]}`}</td></tr>
+  <tr><td>셋업 시간봉</td><td class="num">${set.kind?`${tn(set.tf)} · ${esc(set.label)}`:`${tn(set.tf)} 60MA · ${{long:'롱 눌림목',short:'숏 되돌림',waitLong:'롱 대기(지정가)',waitShort:'숏 대기(지정가)'}[set.mode]}${set.reach?`<div class="mut" style="font-size:11px">${esc(set.reach)}</div>`:''}`}</td></tr>
   ${set.kind?`<tr><td>분할 진입</td><td class="num ac">${set.splits.map((v,i)=>`<b>${fmt(v,1)}</b> <span class="mut" style="font-size:11px">${set.kind==='abc'?['1.0','1.13','1.272'][i]:['1차','2차','3차'][i]}</span>`).join('<br>')}<div class="mut" style="font-size:11px">3등분 지정가 · 평균 ${fmt(set.en,1)}</div></td></tr>`:`<tr><td>1차 진입</td><td class="num ac"><b>${fmt(set.zl,1)} ~ ${fmt(set.zh,1)}</b></td></tr>`}
   ${set.kind?'':`<tr><td>2차 진입</td><td class="num">${e2?`${fmt(e2.zl,1)} ~ ${fmt(e2.zh,1)} <div class="mut" style="font-size:11px">${esc(e2.l)}</div>`:'–'}</td></tr>`}
   <tr><td>손절</td><td class="num dn"><b>${fmt(set.sl,1)}</b> <span style="font-size:12px">(${pct((set.sl/set.en-1)*100)})</span></td></tr>

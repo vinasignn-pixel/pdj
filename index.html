@@ -101,7 +101,7 @@ main{max-width:1280px;margin:auto;padding:16px}
     <div class="tfb" id="tfb"></div>
     <div class="mut" style="font-size:12px">시간은 한국 기준 · 1분마다 자동 갱신</div>
    </div>
-   <div class="ovb" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px"><button id="ovBox">평단 박스</button><button id="ovSt">구조선</button><button id="ovAbc">ABC(참고)</button><span class="mut" style="font-size:12px;align-self:center">거래량 마커·구조선은 참고용 자동 판정</span></div>
+   <div class="ovb" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px"><button id="ovBox">평단 박스</button><button id="ovSt">구조선</button><button id="ovAbc">ABC(참고)</button><button id="ovNow">최근으로</button><span class="mut" style="font-size:12px;align-self:center">거래량 마커·구조선은 참고용 자동 판정</span></div>
    <div id="chartWrap"><div id="boxOv"><span>예상 세력 평단</span></div></div>
    <div id="volWrap"></div>
    <div id="stWrap"></div>
@@ -448,22 +448,22 @@ function renderChart(){const A=D[curTf];if(!A)return;const LC=window.Lightweight
  const T=x=>Math.floor((x.t+KST)/1000),first=chart.timeScale().getVisibleLogicalRange()==null,b=A.b;
  ser.c.setData(b.map(x=>({time:T(x),open:x.o,high:x.h,low:x.l,close:x.c})));
  MAS.forEach(p=>ser[p].setData(A.ma[p]?b.map((x,i)=>A.ma[p][i]==null?null:{time:T(x),value:A.ma[p][i]}).filter(Boolean):[]));
- volSer.h.setData(b.map(x=>({time:T(x),value:x.v,color:x.c>=x.o?'rgba(34,195,166,.45)':'rgba(240,84,95,.45)'})));const vm=maSer(b.map(x=>x.v),20);volSer.m.setData(b.map((x,i)=>vm[i]==null?null:{time:T(x),value:vm[i]}).filter(Boolean));
+ volSer.h.setData(b.map(x=>({time:T(x),value:x.v,color:x.c>=x.o?'rgba(34,195,166,.7)':'rgba(240,84,95,.7)'})));{const vs=b.map(x=>x.v).sort((a,c)=>a-c),cap=(vs[Math.floor(vs.length*0.97)]||0)*1.3;volSer.h.applyOptions({autoscaleInfoProvider:o=>{const r=o();if(r&&cap>0)r.priceRange.maxValue=Math.min(r.priceRange.maxValue,cap);return r}})}const vm=maSer(b.map(x=>x.v),20);volSer.m.setData(b.map((x,i)=>vm[i]==null?null:{time:T(x),value:vm[i]}).filter(Boolean));
  STS.forEach(([k])=>stSer[k].setData(b.map((x,i)=>A.st[k].K[i]==null?null:{time:T(x),value:A.st[k].K[i]}).filter(Boolean)));
  stSer.l80.setData(b.map(x=>({time:T(x),value:80})));stSer.l20.setData(b.map(x=>({time:T(x),value:20})));
- const E=getExt(curTf),ev=E?E.ev:[];let lastTxt=Infinity,cnt=0;const mk=[];
- for(let q=ev.length-1;q>=0;q--){const e=ev[q],show=lastTxt-e.i>=8&&cnt<12;if(show){lastTxt=e.i;cnt++}
-  const txt=e.type==='acc'?`매집 V${e.r.toFixed(1)}x 윗꼬리${Math.round(e.uw*100)}%`:e.type==='cap'?`투매·흡수 V${e.r.toFixed(1)}x`:`V${e.r.toFixed(1)}x`;
+ const E=getExt(curTf),ev=E?E.ev:[];let lastTxt=Infinity,cnt=0;const mk=[],mob=innerWidth<=600;
+ for(let q=ev.length-1;q>=0;q--){const e=ev[q],show=lastTxt-e.i>=(mob?30:8)&&cnt<(mob?3:12);if(show){lastTxt=e.i;cnt++}
+  const txt=mob?(e.type==='acc'?`매집 ${e.r.toFixed(1)}x`:e.type==='cap'?`투매 ${e.r.toFixed(1)}x`:`${e.r.toFixed(1)}x`):e.type==='acc'?`매집 V${e.r.toFixed(1)}x 윗꼬리${Math.round(e.uw*100)}%`:e.type==='cap'?`투매·흡수 V${e.r.toFixed(1)}x`:`V${e.r.toFixed(1)}x`;
   mk.push({time:T(b[e.i]),position:'aboveBar',color:e.type==='acc'?'#ff8a3d':e.type==='cap'?'#22c3a6':'#8b96ad',shape:e.type==='spike'?'circle':'arrowDown',text:show?txt:''})}
  ser.c.setMarkers(mk.reverse());
  const ac=ev.filter(e=>e.type==='acc').slice(-4).map(e=>e.o);BOX=ac.length?(ac.length>1?[Math.min(...ac),Math.max(...ac)]:[ac[0]*0.995,ac[0]*1.005]):null;
  const st=E?.st;if(OV.st&&st){const x0=st.x0,xl=b.length-1,pt=(f)=>[{time:T(b[x0]),value:f(x0)},{time:T(b[xl]),value:f(xl)}];stLines.H.setData(pt(st.H.at));stLines.L.setData(pt(st.Lo.at));stLines.H.applyOptions({title:st.name});stLines.L.applyOptions({title:''});stLines.M.setData(st.kind==='ch'?pt(x=>(st.H.at(x)+st.Lo.at(x))/2):[])}
  else{['H','L','M'].forEach(k=>stLines[k].setData([]))}
  $('#ovBox').classList.toggle('on',OV.box);$('#ovSt').classList.toggle('on',OV.st);$('#ovAbc').classList.toggle('on',!!OV.abc);
- if(first){const n=b.length;chart.timeScale().setVisibleLogicalRange({from:n-180,to:n+5})}
+ if(first){const n=b.length;chart.timeScale().setVisibleLogicalRange({from:n-(innerWidth<=600?90:180),to:n+5})}
  requestAnimationFrame(updBox)
 }
-$('#ovBox').onclick=()=>{OV.box=!OV.box;LS.set('ov',OV);renderChart()};$('#ovSt').onclick=()=>{OV.st=!OV.st;LS.set('ov',OV);renderChart()};$('#ovAbc').onclick=()=>{OV.abc=!OV.abc;LS.set('ov',OV);renderChart();try{drawAbc()}catch(e){}};
+$('#ovBox').onclick=()=>{OV.box=!OV.box;LS.set('ov',OV);renderChart()};$('#ovSt').onclick=()=>{OV.st=!OV.st;LS.set('ov',OV);renderChart()};$('#ovNow').onclick=()=>{const A=D[curTf];if(!chart||!A)return;const n=A.b.length;chart.timeScale().setVisibleLogicalRange({from:n-(innerWidth<=600?90:180),to:n+5})};$('#ovAbc').onclick=()=>{OV.abc=!OV.abc;LS.set('ov',OV);renderChart();try{drawAbc()}catch(e){}};
 function renderTfb(){$('#tfb').innerHTML=TFX.map(([k,n])=>`<button data-tf="${k}" class="${k===curTf?'on':''}">${n}</button>`).join('')}
 $('#tfb').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;curTf=b.dataset.tf;S.tf=curTf;LS.set('set',S);renderTfb();try{for(const k of [curTf,...(CHAIN[curTf]||[])]){if(D[k])continue;if(k==='2D'){if(!D['D'])D['D']=analyze(await kl(S.sym,'D'));D['2D']=analyze(to2D(D['D'].b))}else D[k]=analyze(await kl(S.sym,k,k===curTf?1000:400))}}catch(err){$('#upd').textContent='시세를 불러오지 못했습니다';return}chart&&chart.timeScale().resetTimeScale();renderChart();try{drawAbc()}catch(e){}const n=D[curTf].b.length;chart&&chart.timeScale().setVisibleLogicalRange({from:n-180,to:n+5});renderSetup()});
 

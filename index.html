@@ -711,7 +711,7 @@ function renderSum(){const box=$('#sumBox');if(!box)return;if(!D['30']||!D['240'
  const S3={},ORD=['15','30','60','120','240','360','720','D','2D','W'];ORD.forEach(k=>{if(D[k])try{S3[k]=calcSetup(k)}catch(e){S3[k]=null}});
  const usable=k=>S3[k]&&!S3[k].blocked&&!S3[k].loading,agree=k=>bias==='mix'||(S3[k].long?bias==='up':bias==='dn');const PRI=['60','120','240','30','15'],P0=D['30'].c.at(-1),dzOf=x=>x.long?Math.max(0,(P0/x.zh-1)*100):Math.max(0,(1-P0/x.zl)*100);
  PRI.forEach(k=>{if(usable(k))S3[k].dz=dzOf(S3[k])});const nearAg=PRI.filter(k=>usable(k)&&agree(k)&&S3[k].dz<=3).sort((a,b)=>S3[a].dz-S3[b].dz||PRI.indexOf(a)-PRI.indexOf(b));
- let pick=nearAg[0]||PRI.find(k=>usable(k)&&agree(k))||PRI.find(usable)||null,set=pick?S3[pick]:null;const maSet=set;
+ const far=PRI.filter(k=>usable(k)&&S3[k].dz>5);let pick=nearAg[0]||PRI.find(k=>usable(k)&&agree(k)&&S3[k].dz<=5)||PRI.find(k=>usable(k)&&S3[k].dz<=5)||null,set=pick?S3[pick]:null;const maSet=set;
  const P=+(TK&&TK.lastPrice)||D['30'].c.at(-1),NEAR=[];NEAR_TF.forEach(k=>{if(!D[k])return;try{const a=abcOf(k);if(a)NEAR.push(a);const c=chanTrap(k);if(c)NEAR.push(c)}catch(e){}});
  NEAR.forEach(x=>{x.dz=x.zl==null?99:x.long?(P>x.zh?(P/x.zh-1)*100:0):(P<x.zl?(1-P/x.zl)*100:0);x.agree=bias==='mix'||(x.long?bias==='up':bias==='dn');x.sagree=sbias==='mix'||(x.long?sbias==='up':sbias==='dn');x.dist=x.dz});
  let conf=null;if(set&&set.zl!=null){const lo=Math.min(set.zl,set.zh)*0.997,hi=Math.max(set.zl,set.zh)*1.003;for(const x of NEAR){if(x.long!==set.long||!x.splits||x.blocked&&!/손익비/.test(x.blocked))continue;const lvH=x.splits.filter(v=>v>=lo&&v<=hi);if(lvH.length){conf={x,v:lvH[0]};break}}}const nset=null;
@@ -759,7 +759,7 @@ function renderSum(){const box=$('#sumBox');if(!box)return;if(!D['30']||!D['240'
  // 판정
  let verdict,vcls,why;
  if(stop.length){verdict='오늘은 매매하지 않습니다';vcls='dn';why=stop.join(' · ')}
- else if(!set){verdict='관망';vcls='ac';why='15분·30분·1H·2H·4H 셋업이 모두 관망 상태입니다 ('+PRI.map(k=>S3[k]?.blocked?`${tn(k)}: ${S3[k].blocked}`:'').filter(Boolean)[0]+')'}
+ else if(!set){verdict='관망';vcls='ac';const bl=PRI.map(k=>S3[k]?.blocked?`${tn(k)}: ${S3[k].blocked}`:'').filter(Boolean);why=far.length&&bl.length<PRI.length?`현재가에서 5% 안쪽에 쓸 수 있는 셋업이 없습니다. 원거리 대기: ${far.map(k=>`${tn(k)} ${S3[k].long?'롱':'숏'} ${fmt(S3[k].zl,0)}~${fmt(S3[k].zh,0)}`).join(', ')}`+(bl.length?` · ${bl[0]}`:''):`15분·30분·1H·2H·4H 셋업이 모두 관망 상태입니다 (${bl[0]||'–'})`}
  else if(gateBad&&set.long){verdict='관망 — BTC 무효선 아래 (롱 무효)';vcls='ac';why=`BTC 직전 4H 마감 ${fmt(BTC4,1)}이 무효선 ${fmt(S.inv,0)} 아래입니다. 무효선 위로 4H 마감할 때까지 롱은 보류합니다.`}
  else if(conflict){verdict='관망 — 큰 힘과 반대 방향';vcls='ac';why=`큰 힘(1W~4H)은 ${bias==='up'?'상승':'하락'} 우위인데 15분~4H 셋업은 모두 ${set.long?'롱':'숏'}입니다.`}
  else if(ev1.length){verdict=`${set.long?'롱':'숏'} 셋업 있음 — 이벤트 임박, 진입 보류`;vcls='ac';why=`${ev1[0].n} 발표 1시간 전후입니다.`}

@@ -554,6 +554,23 @@ function abcOf(tf){const A=D[tf];if(!A||A.b.length<80)return null;const b=A.b,L=
  if(hit>0&&(long?P>=t1:P<=t1))return{...base,blocked:'이미 C 구간에서 반등해 1차 익절가를 지났습니다'};
  const r={...base,en,zl,zh,sl,tps,hit,steep,splits:lv.slice(0,3),rrOk:tps[1].rr>=1.5};
  if(steep)r.blocked='C 다리 각도가 가파름 — 진입 금지';else if(!r.rrOk)r.blocked=`손익비 부족 (2차 익절 ${(Math.floor(tps[1].rr*100)/100).toFixed(2)} < 1.5)`;return r}
+
+/* 대파동 반전 셋업 (노트: 대파동 쌍봉·쌍바닥 → 도달 60~120이평)
+   셋업 시간봉 대파동이 다이버전스로 꺾였고(K<D 또는 꺾임) 가격이 아직 60이평에 닿지 않았으면,
+   5~10이평 되돌림에서 분할 진입, 손절은 5·10이평 바깥(2차 봉우리 가격을 넘지 않게), 1차 익절 60이평, 2차 익절은 그다음 지지 */
+const tnG=k=>(TFX.find(x=>x[0]===k)||WTF.find(x=>x[0]===k)||[k,k])[1];
+function revOf(tf){const A=D[tf];if(!A||A.c.length<130)return null;const dvs=divOf(A,'201010');if(!dvs.length)return null;const dv=dvs[dvs.length-1],long=!dv.bear,dr=dirOf(A,'201010');if(dr.up!==long)return null;
+ const n=A.c.length,m=p=>A.ma[p]?.[n-2],P=+(TK&&TK.lastPrice)||A.c.at(-1),m5=m(5),m10=m(10),m60=m(60);if(!m5||!m10||!m60)return null;
+ const base={kind:'rev',tf,long,P,label:`대파동 ${long?'쌍바닥·상승':'쌍봉·하락'} 다이버전스 ${long?'롱':'숏'} (도달 60이평)`,dv};
+ if(long?m60<=P:m60>=P)return{...base,blocked:`60이평(${fmt(m60,1)}) 도달 범위를 이미 채움`};
+ let zl=Math.min(m5,m10),zh=Math.max(m5,m10);if(long){zh=Math.min(zh,Math.max(P,zl));if(zl>P){zl=P*0.998;zh=P}}else{zl=Math.max(zl,Math.min(P,zh));if(zh<P){zl=P;zh=P*1.002}}
+ let sl=long?Math.min(m5,m10)*0.997:Math.max(m5,m10)*1.003;if(long?sl>=zl:sl<=zh)sl=long?zl*0.994:zh*1.006;if(long?sl<dv.p2:sl>dv.p2)sl=long?dv.p2*0.999:dv.p2*1.001;
+ const en=(zl+zh)/2,cand=[];[80,120].forEach(p=>{const v=m(p);if(v&&(long?v>m60:v<m60))cand.push({v,l:`${tnG(tf)} ${p}이평`})});const H=D[HTF[tf]];if(H){const v=H.ma[60]?.[H.c.length-2];if(v&&(long?v>m60:v<m60))cand.push({v,l:`${tnG(HTF[tf])} 60이평`})}
+ const pv=pivots(A.b,spanOf(tf));(long?pv.hi:pv.lo).slice(-6).forEach(x=>{if(long?x.p>m60:x.p<m60)cand.push({v:x.p,l:`${tnG(tf)} 직전 ${long?'고점':'저점'}`})});
+ cand.sort((a,b)=>long?a.v-b.v:b.v-a.v);const rk=Math.abs(en-sl),t2=cand[0]||{v:long?m60+rk:m60-rk,l:'60이평 + 1R'};
+ const tps=[{tp:long?m60*0.998:m60*1.002,lab:`${tnG(tf)} 60이평 (대파동 도달 범위)`},{tp:long?t2.v*0.998:t2.v*1.002,lab:t2.l}].map(t=>({...t,rr:Math.abs(t.tp-en)/rk}));
+ const r={...base,en,zl,zh,sl,tps,splits:long?[zh,(zl+zh)/2,zl]:[zl,(zl+zh)/2,zh],rrOk:tps[0].rr>=1.5,dz:long?Math.max(0,(P/zh-1)*100):Math.max(0,(1-P/zl)*100)};
+ r.dist=r.dz;if(!r.rrOk)r.blocked=`손익비 부족 (1차 익절 ${(Math.floor(tps[0].rr*100)/100).toFixed(2)} < 1.5)`;return r}
 function chanTrap(tf){const E=getExt(tf),st=E?.st,A=D[tf];if(!st||st.kind!=='ch'||!st.brk||!A)return null;const up=st.sH>0,br=st.brk;if(up?br.dir!=='up':br.dir!=='dn')return null;
  const P=A.c.at(-1),last=st.last,lo=st.Lo.at(last),hi=st.H.at(last),mid=(lo+hi)/2,wid=hi-lo,long=!up;if(!(wid>0))return null;
  const zl=long?lo-wid*0.25:hi,zh=long?lo:hi+wid*0.25,en=(zl+zh)/2,sl=long?lo-wid*0.5:hi+wid*0.5;const a=abcOf(tf),sl2=a&&!a.blocked&&a.long===long?a.sl:null,SL=sl2!=null?(long?Math.min(sl,sl2):Math.max(sl,sl2)):sl;
@@ -721,6 +738,8 @@ function renderSum(){const box=$('#sumBox');if(!box)return;if(!D['30']||!D['240'
  const far=PRI.filter(k=>usable(k)&&S3[k].dz>5);let pick=nearAg[0]||PRI.find(k=>usable(k)&&agree(k)&&S3[k].dz<=5)||PRI.find(k=>usable(k)&&S3[k].dz<=5)||null,set=pick?S3[pick]:null;const maSet=set;
  const P=+(TK&&TK.lastPrice)||D['30'].c.at(-1),NEAR=[];NEAR_TF.forEach(k=>{if(!D[k])return;try{const a=abcOf(k);if(a)NEAR.push(a);const c=chanTrap(k);if(c)NEAR.push(c)}catch(e){}});
  NEAR.forEach(x=>{x.dz=x.zl==null?99:x.long?(P>x.zh?(P/x.zh-1)*100:0):(P<x.zl?(1-P/x.zl)*100:0);x.agree=bias==='mix'||(x.long?bias==='up':bias==='dn');x.sagree=sbias==='mix'||(x.long?sbias==='up':sbias==='dn');x.dist=x.dz});
+ const REV=['30','60','120','240'].map(k=>{try{return revOf(k)}catch(e){return null}}).filter(Boolean),revOk=REV.filter(x=>!x.blocked&&x.dz<=3).sort((a,b)=>a.dz-b.dz||['120','240','60','30'].indexOf(a.tf)-['120','240','60','30'].indexOf(b.tf));
+ if(revOk.length&&(!set||set.long!==revOk[0].long)){const x=revOk[0];x.agree=bias==='mix'||(x.long?bias==='up':bias==='dn');x.sagree=sbias==='mix'||(x.long?sbias==='up':sbias==='dn');Object.assign(x,{htf:HTF[x.tf],gtf:(CHAIN[x.tf]||[])[1],mode:'rev',wait:false,why:`${tn(x.tf)} ${x.label} · 가격 ${x.long?'저점':'고점'} ${fmt(x.dv.p1,1)} → ${fmt(x.dv.p2,1)}, %K ${x.dv.f.v.toFixed(0)} → ${x.dv.sd.v.toFixed(0)}${maSet?` · ${tn(maSet.tf)} 60MA ${maSet.long?'롱':'숏'} 셋업보다 우선`:''}`});const lev=S.lev,mmr=S.mmr/100;x.liq=x.long?x.en*(1-1/lev+mmr):x.en*(1+1/lev-mmr);x.liqBad=x.long?x.sl<=x.liq:x.sl>=x.liq;set=x;pick=null}
  let conf=null;if(set&&set.zl!=null){const lo=Math.min(set.zl,set.zh)*0.997,hi=Math.max(set.zl,set.zh)*1.003;for(const x of NEAR){if(x.long!==set.long||!x.splits||x.blocked&&!/손익비/.test(x.blocked))continue;const lvH=x.splits.filter(v=>v>=lo&&v<=hi);if(lvH.length){conf={x,v:lvH[0]};break}}}const nset=null;
  if(nset){const base=S3[HTF[nset.tf]]||null;Object.assign(nset,{htf:HTF[nset.tf],gtf:(CHAIN[nset.tf]||[])[1],mode:'near',wait:false,why:`${tn(nset.tf)} ${nset.label}${nset.kind==='abc'?` · A ${fmt(nset.A.p,1)} → B ${fmt(nset.B.p,1)} (되돌림 ${(nset.k*100).toFixed(0)}%)`:''}${nset.agree?'':' · 큰 힘과 반대라 역방향 단타'}`});
   const lev=S.lev,mmr=S.mmr/100;nset.liq=nset.long?nset.en*(1-1/lev+mmr):nset.en*(1+1/lev-mmr);nset.liqBad=nset.long?nset.sl<=nset.liq:nset.sl>=nset.liq;set=nset}
@@ -787,7 +806,7 @@ else if(cool&&set&&set.long===TRK.long){verdict=`관망 — 직전 ${TRK.long?'�
   [sbias==='mix'?'w':(set.long?sbias==='up':sbias==='dn')?'o':'w',`작은 힘 흐름 (2H·1H·30분 점수 ${trSm>0?'+':''}${trSm})`],
   [agreeG==null?'w':agreeG?(agreeH||set.wait?'o':'w'):'x',`상위 ${htfR?tn(htfR.k)+(htfR.w.bu?'↑':'↓'):'–'} · 그 위 ${gR?tn(gR.k)+(gR.w.bu?'↑':'↓'):'–'} 대파동 방향${set.wait?' (상위 4~6배는 눌림·반등 허용)':''}`],
   [hot.length?'w':'o',hot.length?`상위 ${hot.map(x=>tn(x.k)).join('·')} ${LG?'과매수':'과매도'} — 익절 짧게`:`상위 시간봉 ${LG?'과매수':'과매도'} 아님`],
-  ...(set.kind?[[inZone?'o':'w',`${set.kind==='abc'?'C 구간(1~1.272)':'이탈 구간'} ${fmt(set.zl,1)}~${fmt(set.zh,1)} 도달${inZone?'':` (거리 ${set.dz.toFixed(2)}%)`}`],[set.tps[1].rr>=1.5?'o':'x',`손익비 1:1.5 이상 (1차 ${set.tps[0].rr.toFixed(1)} · 2차 ${set.tps[1].rr.toFixed(1)})`]]:[[set.wait?(inZone?'o':'w'):(near||inZone?'o':'w'),set.wait?`대기 구간 ${fmt(set.zl,1)}~${fmt(set.zh,1)} 도달`:`${tn(set.tf)} 60MA 도달 (거리 ${pct(set.dist)})`]]),
+  ...(set.kind?[[inZone?'o':'w',`${set.kind==='abc'?'C 구간(1~1.272)':set.kind==='rev'?`${set.long?'5~10이평 눌림':'5~10이평 반등'} 구간`:'이탈 구간'} ${fmt(set.zl,1)}~${fmt(set.zh,1)} 도달${inZone?'':` (거리 ${set.dz.toFixed(2)}%)`}`],[set.rrOk?'o':'x',`손익비 1:1.5 이상 (1차 ${set.tps[0].rr.toFixed(1)} · 2차 ${set.tps[1].rr.toFixed(1)})`]]:[[set.wait?(inZone?'o':'w'):(near||inZone?'o':'w'),set.wait?`대기 구간 ${fmt(set.zl,1)}~${fmt(set.zh,1)} 도달`:`${tn(set.tf)} 60MA 도달 (거리 ${pct(set.dist)})`]]),
   [trig?'o':'w',`${[...new Set(['30',set.tf,...(['30','60'].includes(set.tf)?['120']:[])])].map(tn).join('·')} 533/1055 ${set.long?'쌍바닥':'쌍봉'}${trig?' — '+trig:''}`],
   [set.liqBad?'x':'o',`손절선(${fmt(set.sl,1)})이 ${S.lev}배 청산가 바깥`],
   [ev1.length?'x':ev24.length?'w':'o',ev24.length?`24시간 내 이벤트: ${ev24.map(e=>e.n+' '+kstStr(e.t).slice(6)).join(', ')}`:'24시간 내 큰 이벤트 없음'],

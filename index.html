@@ -741,6 +741,7 @@ function renderSum(){const box=$('#sumBox');if(!box)return;if(!D['30']||!D['240'
  else if(gateBad&&set.long){verdict='관망 — BTC 무효선 아래 (롱 무효)';vcls='ac';why=`BTC 직전 4H 마감 ${fmt(BTC4,1)}이 무효선 ${fmt(S.inv,0)} 아래입니다. 무효선 위로 4H 마감할 때까지 롱은 보류합니다.`}
  else if(conflict){verdict='관망 — 큰 힘과 반대 방향';vcls='ac';why=`큰 힘(1W~4H)은 ${bias==='up'?'상승':'하락'} 우위인데 15분~4H 셋업은 모두 ${set.long?'롱':'숏'}입니다.`}
  else if(ev1.length){verdict=`${set.long?'롱':'숏'} 셋업 있음 — 이벤트 임박, 진입 보류`;vcls='ac';why=`${ev1[0].n} 발표 1시간 전후입니다.`}
+ else if(dvAgainst.some(x=>x.tf!==set.tf)){const up=dvAgainst.filter(x=>x.tf!==set.tf);verdict=`관망 — 상위 ${up.map(x=>tn(x.tf)).join('·')} 대파동 ${set.long?'하락':'상승'} 다이버전스`;vcls='ac';why=`${tn(set.tf)} ${set.long?'롱':'숏'} 셋업은 있지만, 상위 ${up.map(x=>tn(x.tf)+' '+x.label).join(' · ')}입니다. 다이버전스가 풀리거나(상위 대파동이 다시 ${set.long?'고점을 높이거나':'저점을 낮추거나'}) 상위 도달 범위까지 ${set.long?'내려온':'올라온'} 뒤에 다시 봅니다.`}
  else if(set.kind){const d=set.long?'롱':'숏';if(inZone){verdict=`${d} 분할 진입 구간${counter||bias==='mix'?' (비중 절반)':''}`}else{verdict=`${d} 지정가 분할 대기${counter||bias==='mix'?' (비중 절반)':''}`}vcls=set.long?'up':'dn';why=set.why+(inZone?'':` · 현재가에서 ${set.dz.toFixed(2)}%`)}
  else if(set.wait){verdict=`${set.long?'롱':'숏'} 지정가 대기`;vcls=set.long?'up':'dn';why=set.why}
  else if((near||inZone)&&trig){verdict=`${set.long?'롱':'숏'} 진입 가능${bias==='mix'?' (혼조 · 비중 절반)':''}`;vcls=set.long?'up':'dn';why=set.why}

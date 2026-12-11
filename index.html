@@ -869,8 +869,8 @@ function renderSum(){const box=$('#sumBox');if(!box)return;if(!D['30']||!D['240'
  let TRK=LS.get('trk',null);if(TRK&&TRK.sym!==S.sym)TRK=null;
  if(TRK&&!TRK.hit&&!TRK.done){if(TRK.long?LP<=TRK.sl:LP>=TRK.sl){TRK.hit={t:now,p:LP};LS.set('trk',TRK)}else if(TRK.long?LP>=TRK.tp1:LP<=TRK.tp1){TRK.done={t:now,p:LP};LS.set('trk',TRK)}}
  if(TRK&&((TRK.hit&&now-TRK.hit.t>24*36e5)||(TRK.done&&now-TRK.done.t>6*36e5)||(!TRK.hit&&!TRK.done&&now-TRK.t>3*864e5))){TRK=null;LS.set('trk',null)}
- const coolMs=TRK&&TRK.hit?(TFMs[TRK.tf]||60)*6e4*4:0,cool=TRK&&TRK.hit&&now-TRK.hit.t<coolMs;
- const actionable=set&&!(KEY&&set.long!==(KEY.dir>0)&&!(KEY.lo&&KEY.lo.st!=='일치'&&KEY.hi&&KEY.hi.st!=='일치'))&&!(screenBad&&isKey(set))&&!(set.confirm&&!set.trig)&&!stop.length&&!conflict&&!dvAgainst.length&&!(gateBad&&set.long)&&!ev1.length;
+ const exT=TRK&&(TRK.hit||TRK.done),coolMs=exT?(TFMs[TRK.tf]||60)*6e4*6:0,cool=!!(exT&&now-exT.t<coolMs);
+ const actionable=set&&!cool&&!(KEY&&set.long!==(KEY.dir>0)&&!(KEY.lo&&KEY.lo.st!=='일치'&&KEY.hi&&KEY.hi.st!=='일치'))&&!(screenBad&&isKey(set))&&!(set.confirm&&!set.trig)&&!stop.length&&!conflict&&!dvAgainst.length&&!(gateBad&&set.long)&&!ev1.length;
  if(actionable&&!cool&&(inZone||near)&&(!TRK||TRK.hit||TRK.done||TRK.tf!==set.tf||TRK.long!==set.long)){TRK={sym:S.sym,t:now,tf:set.tf,long:set.long,zl:set.zl,zh:set.zh,sl:set.sl,tp1:set.tps[0]?.tp??(set.long?set.zh*1.01:set.zl*0.99)};LS.set('trk',TRK)}
  let POST=null;if(TRK&&TRK.hit){const A=D[TRK.tf],L=TRK.long,below=[];[TRK.tf,HTF[TRK.tf],(CHAIN[TRK.tf]||[])[1]].filter((k,i,a)=>k&&a.indexOf(k)===i&&D[k]).forEach(k=>{[20,40,60,80,120,240].forEach(p=>{const v=D[k].mp[p]?.[0];if(v&&(L?v<LP:v>LP))below.push({v,l:`${tn(k)} ${p}이평`})})});
   if(A){const pv=pivots(A.b,spanOf(TRK.tf));(L?pv.lo:pv.hi).slice(-6).forEach(x=>{if(L?x.p<LP:x.p>LP)below.push({v:x.p,l:`${tn(TRK.tf)} 직전 ${L?'저점':'고점'}`})})}
@@ -884,6 +884,8 @@ function renderSum(){const box=$('#sumBox');if(!box)return;if(!D['30']||!D['240'
  else if(gateBad&&set.long){verdict='관망 — BTC 무효선 아래 (롱 무효)';vcls='ac';why=`BTC 직전 4H 마감가(${fmt(BTC4,1)})가 무효선 ${fmt(S.inv,0)} 아래입니다. 무효선 위로 4H 마감할 때까지 롱은 보류합니다.`}
  else if(conflict){verdict='관망 — 큰 힘과 반대 방향';vcls='ac';why=`큰 힘(1W~4H)은 ${bias==='up'?'상승':'하락'} 우위인데 15분~4H 셋업은 모두 ${set.long?'롱':'숏'}입니다.`}
  else if(ev1.length){verdict=`${set.long?'롱':'숏'} 셋업 있음 — 이벤트 임박, 진입 보류`;vcls='ac';why=`${ev1[0].n} 발표 1시간 전후입니다.`}
+else if(cool&&set&&TRK.done){verdict='관망 — 직전 매매 익절 후 한 파동 흘려보내는 중';vcls='ac';why=`${tn(TRK.tf)} ${TRK.long?'롱':'숏'}이 1차 익절(${fmt(TRK.done.p,1)})에 닿았습니다(${kst2(TRK.done.t)}). 연속 진입은 한 번 깨질 때 크게 깨지므로 ${kst2(TRK.done.t+coolMs)}까지 한 파동(약 6봉)은 지켜봅니다.`}
+else if(cool&&set&&TRK.hit&&set.long!==TRK.long){verdict='관망 — 손절 직후 반대 방향 되받기 금지';vcls='ac';why=`${tn(TRK.tf)} ${TRK.long?'롱':'숏'} 손절(${kst2(TRK.hit.t)}) 직후입니다. 억울함에 반대로 되받는 매매는 손익 구조가 나쁩니다. ${kst2(TRK.hit.t+coolMs)}까지 한 파동은 지켜봅니다.`}
 else if(cool&&set&&set.long===TRK.long){verdict=`관망 — 직전 ${TRK.long?'롱':'숏'} 손절 이탈 후 재진입 조건 대기`;vcls='ac';why=`${tn(TRK.tf)} ${TRK.long?'롱':'숏'} 손절선(${fmt(TRK.sl,1)})이 ${kst2(TRK.hit.t)}에 깨졌습니다(이탈가 ${fmt(TRK.hit.p,1)}). 같은 방향 재진입은 ${kst2(POST.until)}까지 보류하고, 아래 손절 브리핑의 조건을 확인합니다.`}
  else if(KEY&&set.long!==(KEY.dir>0)&&!(KEY.lo&&KEY.lo.st!=='일치'&&KEY.hi&&KEY.hi.st!=='일치')){verdict=`관망 — 키 차트(${tn(KEY.k)} ${KEY.dir>0?'상승':'하락'})와 반대 방향`;vcls='ac';why=`${tn(set.tf)} ${set.long?'롱':'숏'} 셋업이 있지만 키 차트 ${tn(KEY.k)}는 ${KEY.why}입니다. 작은 시간봉은 큰 힘에 끌려다니므로 ${KEY.dir>0?'눌림 롱':'반등 숏'} 자리를 기다립니다.`}
  else if(screenBad&&isKey(set)){verdict='관망 — 3중 스크린 애매';vcls='ac';why=`키 차트 ${tn(KEY.k)}는 ${KEY.dir>0?'상승':'하락'}이지만 ${[KEY.hi,KEY.lo].filter(z=>z&&!z.ok).map(z=>`${tn(z.k)} ${z.st}`).join(' · ')}입니다. 세 차트 흐름이 모두 읽힐 때만 진입합니다.`}

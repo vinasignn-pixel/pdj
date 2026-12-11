@@ -592,7 +592,7 @@ function ma20Of(tf){const A=D[tf];if(!A||A.c.length<130)return null;const n=A.c.
  const K=CL(A.st['533'].K),bb=CL(A.b),nk=K.length,tr=[];for(let i=Math.max(1,nk-18);i<nk-1;i++){if(K[i]==null||K[i-1]==null||K[i+1]==null)continue;if(long?(K[i]>=K[i-1]&&K[i]>K[i+1]&&K[i]>65):(K[i]<=K[i-1]&&K[i]<K[i+1]&&K[i]<35))tr.push(i)}
  const px=i=>{let v=long?-Infinity:Infinity;for(let j=Math.max(0,i-1);j<=Math.min(bb.length-1,i+1);j++)v=long?Math.max(v,bb[j].h):Math.min(v,bb[j].l);return v};
  let t1=null,t2=null;for(let a=tr.length-1;a>0&&t2==null;a--)for(let c=a-1;c>=0;c--)if(tr[a]-tr[c]>=3){t1=tr[c];t2=tr[a];break}
- if(t1!=null){const k1=K[t1],k2=K[t2],p1=px(t1),p2=px(t2);r.sdb={k1,k2,p1,p2,div:long?p2>=p1&&k2<k1:p2<=p1&&k2>k1,higher:long?k2<k1:k2>k1};}
+ if(t1!=null){const k1=K[t1],k2=K[t2],p1=px(t1),p2=px(t2);if(long?k2<k1:k2>k1)r.sdb={k1,k2,p1,p2,div:long?p2>=p1:p2<=p1};}
  const bTurn=long?!bd.up:bd.up;
  if(!r.blocked&&bTurn&&(long?bd.v<=70:bd.v>=30))r.blocked=`${tnG(tf)} 대파동이 ${long?'꺾여':'돌아서'} ${bd.v.toFixed(0)}까지 ${long?'내려옴':'올라옴'} — 20이평 ${long?'이탈':'돌파'} 가능, ${long?'롱':'숏'} 보류 (다음 ${long?'지지':'저항'}: 40·60이평)`;
  else if(r.sdb||bTurn){r.confirm=true;r.trig=sm.turn&&(long?sm.ex<=40:sm.ex>=60)}
@@ -857,7 +857,7 @@ else if(cool&&set&&set.long===TRK.long){verdict=`관망 — 직전 ${TRK.long?'�
  SUM={verdict,why,set,e2,size,cf,valid};
  const lv=set?`<table class="lv"><tbody>
   <tr><td>셋업 시간봉</td><td class="num">${set.kind?`${tn(set.tf)} · ${esc(set.label)}`:`${tn(set.tf)} 60MA · ${{long:'롱 눌림목',short:'숏 되돌림',waitLong:'롱 대기(지정가)',waitShort:'숏 대기(지정가)'}[set.mode]}${set.reach?`<div class="mut" style="font-size:11px">${esc(set.reach)}</div>`:''}`}</td></tr>
-  ${set.kind?`<tr><td>분할 진입</td><td class="num ac">${set.splits.map((v,i)=>`<b>${fmt(v,1)}</b> <span class="mut" style="font-size:11px">${set.kind==='abc'?['1.0','1.13','1.272'][i]:['1차','2차','3차'][i]}</span>`).join('<br>')}<div class="mut" style="font-size:11px">3등분 지정가 · 평균 ${fmt(set.en,1)}</div></td></tr>`:`<tr><td>1차 진입</td><td class="num ac"><b>${fmt(set.zl,1)} ~ ${fmt(set.zh,1)}</b></td></tr>`}
+  ${set.kind?`<tr><td>분할 진입</td><td class="num ac">${set.splits.map((v,i)=>`<b>${fmt(v,1)}</b> <span class="mut" style="font-size:11px">${set.kind==='abc'?['1.0','1.13','1.272'][i]:['1차','2차','3차'][i]}</span>`).join('<br>')}<div class="mut" style="font-size:11px">${set.confirm?'확인 후 진입 (미리 지정가 걸지 않음)':'3등분 지정가'} · 평균 ${fmt(set.en,1)}</div></td></tr>`:`<tr><td>1차 진입</td><td class="num ac"><b>${fmt(set.zl,1)} ~ ${fmt(set.zh,1)}</b></td></tr>`}
   ${set.kind?'':`<tr><td>2차 진입</td><td class="num">${e2?`${fmt(e2.zl,1)} ~ ${fmt(e2.zh,1)} <div class="mut" style="font-size:11px">${esc(e2.l)}</div>`:'–'}</td></tr>`}
   <tr><td>손절</td><td class="num dn"><b>${fmt(set.sl,1)}</b> <span style="font-size:12px">(${pct((set.sl/set.en-1)*100)})</span></td></tr>
   ${set.tps.map((t,i)=>`<tr><td>${i+1}차 익절</td><td class="num up"><b>${fmt(t.tp,1)}</b> <span class="mut" style="font-size:12px">손익비 ${t.rr.toFixed(1)}</span><div class="mut" style="font-size:11px">${esc(t.lab)}</div></td></tr>`).join('')}

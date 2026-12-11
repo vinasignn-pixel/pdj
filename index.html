@@ -583,7 +583,7 @@ function ma20Of(tf){const A=D[tf];if(!A||A.c.length<130)return null;const n=A.c.
  const lb=A.b.slice(-61,-1),swing=long?Math.max(...lb.map(x=>x.h)):Math.min(...lb.map(x=>x.l));
  const cs=(long?pv.hi:pv.lo).slice(-8).filter(x=>bey(x.p)).map(x=>({tp:x.p,lab:`${tnG(tf)} 직전 ${long?'고점':'저점'}`}));if(bey(swing))cs.push({tp:swing,lab:`${tnG(tf)} 최근 ${long?'고점':'저점'}(파동 ${long?'꼭대기':'바닥'})`});
  cs.sort((x,y)=>rrv(x.tp)-rrv(y.tp));const c1=cs.find(x=>rrv(x.tp)>=1)||{tp:long?en+rk*1.5:en-rk*1.5,lab:'1.5R'};
- const c2=cs.filter(x=>rrv(x.tp)>rrv(c1.tp)*1.15).pop()||{tp:long?en+rk*Math.max(2.5,rrv(c1.tp)+1):en-rk*Math.max(2.5,rrv(c1.tp)+1),lab:'추가 R'};
+ const c2=cs.filter(x=>rrv(x.tp)>=Math.max(1.5,rrv(c1.tp)*1.15))[0]||{tp:long?en+rk*Math.max(2.5,rrv(c1.tp)+1):en-rk*Math.max(2.5,rrv(c1.tp)+1),lab:'추가 R'};
  const tps=[c1,c2].map(t=>({...t,rr:rrv(t.tp)}));
  const sm=dirOf(A,'533'),trig=long?sm.up:!sm.up,dz=long?Math.max(0,(P/zh-1)*100):Math.max(0,(1-P/zl)*100);
  const r={kind:'ma20',tf,long,P,en,zl,zh,sl,tps,splits:long?[zh,en,zl]:[zl,en,zh],dz,dist:dz,trig,sm,label:`${full?(long?'정배열':'역배열'):`대파동 ${long?'상승':'하락'} 중`} 20이평 ${long?'눌림 롱':'되돌림 숏'}`,rrOk:tps[1].rr>=1.5};

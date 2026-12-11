@@ -578,7 +578,7 @@ function ma20Of(tf){const A=D[tf];if(!A||A.c.length<130)return null;const n=A.c.
  const bd=dirOf(A,'201010'),full=(v[0]<v[1]&&v[1]<v[2]&&v[2]<v[3]&&v[3]<v[4])?-1:(v[0]>v[1]&&v[1]>v[2]&&v[2]>v[3]&&v[3]>v[4])?1:0,shortT=(v[0]<v[1]&&v[1]<v[2]&&!bd.up)?-1:(v[0]>v[1]&&v[1]>v[2]&&bd.up)?1:0,side=full||shortT;if(!side)return null;const long=side>0,sl20=slope5(A.ma[20],n);if(long?sl20<=0:sl20>=0)return null;
  const m20=v[2],m10=v[1],m40=v[3];if(long?P<m20*0.995:P>m20*1.005)return null;
  const zl=long?m20*0.999:Math.max(m10,m20*0.996),zh=long?Math.min(m10,m20*1.004):m20*1.001,en=(zl+zh)/2;
- let sl=long?m20*0.99:m20*1.01;if(long?m40>m20*0.985:m40<m20*1.015)sl=long?m40*0.997:m40*1.003;
+ let sl=long?m20*0.99:m20*1.01;if(long?(m40<m20&&m40>m20*0.985):(m40>m20&&m40<m20*1.015))sl=long?m40*0.997:m40*1.003;if(long?sl>=zl*0.998:sl<=zh*1.002)sl=long?zl*0.99:zh*1.01;
  const pv=pivots(A.b,Math.max(2,spanOf(tf)-1)),ex=(long?pv.hi:pv.lo).slice(-6).filter(x=>long?x.p>en:x.p<en).sort((a,b)=>long?a.p-b.p:b.p-a.p),rk=Math.abs(en-sl);
  const t1=ex[0]?ex[0].p:(long?en+rk*1.5:en-rk*1.5),t2=ex[1]?ex[1].p:(long?en+rk*2.5:en-rk*2.5);
  const tps=[{tp:t1,lab:ex[0]?`${tnG(tf)} 직전 ${long?'고점':'저점'}`:'1.5R'},{tp:Math.abs(t2-en)>Math.abs(t1-en)?t2:(long?en+rk*2.5:en-rk*2.5),lab:ex[1]?`${tnG(tf)} 그 전 ${long?'고점':'저점'}`:'2.5R'}].map(t=>({...t,rr:Math.abs(t.tp-en)/rk}));

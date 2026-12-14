@@ -116,14 +116,15 @@ function detectAt(M,tf,i){const A=M[tf];if(!A||i<260)return[];const out=[];const
   // C1/C2
   const ar=arrangement(A,i);const tr=long?ar.up:ar.dn;
   // C3/C4: 정배열(역배열)인데 캔들이 20~60이평 사이 — 소파동 저점상승 쌍바닥(C3) 또는 중파동 쌍바닥(C4)이면 추세 지속 (책 5장 1-2)
-  if(tr>=3&&(long?px<=ar.m20&&px>ar.m60:px>=ar.m20&&px<ar.m60)){for(const kd of['C3','C4']){const w=kd==='C3'?'small':'mid';const st=A.st[w];if(!crossAt(st,i,long))continue;const ws=waveState(view(A,i),w,i,long);if(ws.n<2)continue;if(kd==='C3'&&!(ws.div||ws.clean6))continue;
+  const lt=long?(ar.m20>ar.m60&&ar.m60>ar.m120):(ar.m20<ar.m60&&ar.m60<ar.m120);
+  if(lt&&(long?px<=ar.m20&&px>ar.m60:px>=ar.m20&&px<ar.m60)){for(const kd of['C3','C4']){const w=kd==='C3'?'small':'mid';const st=A.st[w];if(!crossAt(st,i,long))continue;const ws=waveState(view(A,i),w,i,long);if(ws.n<2)continue;if(kd==='C3'&&!(ws.div||ws.clean6))continue;
     const last=ws.base[ws.n-1];const sl=Math.min(...[last.px]).valueOf()-S*0.35*at;const risk=Math.abs(px-sl);if(risk<0.3*at)continue;let tg=long?-Infinity:Infinity;for(let j=i-60;j<i;j++)tg=long?Math.max(tg,A.b[j].h):Math.min(tg,A.b[j].l);if(long?tg<=px+0.3*at:tg>=px-0.3*at)continue;
-    const sl20=long?A.ma[20][i]>A.ma[20][i-3]:A.ma[20][i]<A.ma[20][i-3];const f={full:tr>=5,tr,sl20,db:true,cleanDB:!!ws.clean6};const tag=cx.hMid?'h':'n';
+    const sl20=long?A.ma[20][i]>A.ma[20][i-3]:A.ma[20][i]<A.ma[20][i-3];const f={full:tr>=5,tr,sl20,db:true,cleanDB:!!ws.clean6};const tag=(sl20?'s':'x')+(tr>=5?'F':'p');
     out.push({kind:kd,tf,long,tag,f,id:`${kd}-${tf}-${long?'L':'S'}-${tag}`,i,T,entry:px,sl,tp:tg,tpLab:'직전 '+(long?'고점':'저점'),H:40,at,risk,rr:Math.abs(tg-px)/risk,pat:ws,ctx:cx,name:`${ar.txt}·20~60이평 사이 ${w==='small'?'소파동 저점상승':'중파동'} ${long?'쌍바닥':'쌍봉'} (추세 지속)`})}}
   if(tr>=3&&(long?px>ar.m20:px<ar.m20)){for(const kd of['C1','C2']){const K=KIND[kd];const st=A.st[K.w];if(!crossAt(st,i,long))continue;const ws=waveState(view(A,i),K.w,i,long);const last=ws.base[ws.n-1];if(!last)continue;
     const sl=last.px-S*0.35*at;const risk=Math.abs(px-sl);if(risk<0.3*at)continue;let tg=long?-Infinity:Infinity;for(let j=i-60;j<i;j++)tg=long?Math.max(tg,A.b[j].h):Math.min(tg,A.b[j].l);if(long?tg<=px+0.3*at:tg>=px-0.3*at)continue;
     const sl20=long?A.ma[20][i]>A.ma[20][i-3]:A.ma[20][i]<A.ma[20][i-3];const f={full:tr>=5,tr,sl20,db:ws.n>=2,cleanDB:!!ws.clean6};
-    const tag=cx.hMid?'h':'n';out.push({kind:kd,tf,long,tag,f,id:`${kd}-${tf}-${long?'L':'S'}-${tag}`,i,T,entry:px,sl,tp:tg,tpLab:'직전 '+(long?'고점':'저점'),H:K.H,at,risk,rr:Math.abs(tg-px)/risk,pat:ws,ctx:cx,name:K.nm.replace('{a}',ar.txt).replace('{z}',long?'위':'아래').replace('{x}',long?'골든크로스':'데드크로스')})}}}
+    const tag=(sl20?'s':'x')+(tr>=5?'F':'p');out.push({kind:kd,tf,long,tag,f,id:`${kd}-${tf}-${long?'L':'S'}-${tag}`,i,T,entry:px,sl,tp:tg,tpLab:'직전 '+(long?'고점':'저점'),H:K.H,at,risk,rr:Math.abs(tg-px)/risk,pat:ws,ctx:cx,name:K.nm.replace('{a}',ar.txt).replace('{z}',long?'위':'아래').replace('{x}',long?'골든크로스':'데드크로스')})}}}
  return out}
 /* 결과 판정(백테스트·사이트 공용): 진입 다음 봉부터 손절/목표/시간 */
 function outcome(A,s){const L=s.long;let j;for(j=s.i+1;j<Math.min(A.n,s.i+s.H);j++){const b=A.b[j];if(L?b.l<=s.sl:b.h>=s.sl)return{out:'sl',j,R:-1};if(L?b.h>=s.tp:b.l<=s.tp)return{out:'tp',j,R:s.rr}}
@@ -187,7 +188,7 @@ function cooldownAfter(P){return P.closeT+(P.out==='sl'?3:1)*MS[P.tf]}
 function resample(b,ms){const out=[];let cur=null;for(const x of b){const t=Math.floor(x.t/ms)*ms;if(!cur||cur.t!==t){cur={t,o:x.o,h:x.h,l:x.l,c:x.c,v:x.v};out.push(cur)}else{if(x.h>cur.h)cur.h=x.h;if(x.l<cur.l)cur.l=x.l;cur.c=x.c;cur.v+=x.v}}return out}
 
 function label(id){const[k,tf,d,tag]=id.split('-');const L=d==='L';const base={R1:`대파동 ${L?'바닥':'천장'} → 중파동 2파 끝`,R2:`중파동 ${L?'바닥':'천장'} → 소파동 2파 끝`,C1:`${L?'정배열 눌림':'역배열 반등'} · 중파동 교차`,C2:`${L?'정배열 눌림':'역배열 반등'} · 소파동 교차`,C3:`${L?'정배열':'역배열'} 20~60이평 사이 · 소파동 ${L?'저점상승 쌍바닥':'고점하락 쌍봉'}`,C4:`${L?'정배열':'역배열'} 20~60이평 사이 · 중파동 ${L?'쌍바닥':'쌍봉'}`}[k];
- const tg={dA:`일봉 ${L?'역배열':'정배열'}일 때`,dN:`일봉 ${L?'역배열':'정배열'} 아닐 때`,h:'12H 중파동 같은 방향',n:'12H 중파동 반대 방향'}[tag]||'';return`${NAME[tf]} ${base} ${L?'롱':'숏'}`+(tg?` (${tg})`:'')}
+ const tg={dA:`일봉 ${L?'역배열':'정배열'}일 때`,dN:`일봉 ${L?'역배열':'정배열'} 아닐 때`}[tag]||(tag&&tag.length===2?`20이평 ${tag[0]==='s'?(L?'상승':'하락')+' 중':'기울기 반대'} · ${tag[1]==='F'?'240까지 전체 '+(L?'정배열':'역배열'):'부분 '+(L?'정배열':'역배열')}`:'');return`${NAME[tf]} ${base} ${L?'롱':'숏'}`+(tg?` (${tg})`:'')}
 function fmt(x){return isFinite(x)?Math.round(x).toLocaleString('en-US'):'-'}
 function view(A,i){const o=Object.create(A);o.n=i+1;return o}
 G.WET={label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};

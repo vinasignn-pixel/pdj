@@ -71,7 +71,8 @@ function waveState(A,w,i,dirLong){const st=A.st[w];const minW=w==='big'?3:w==='m
   // 책의 강도 6단계(1이 가장 강함): 두 번째 바닥 위치·첫 바닥 위치·너비
   const b2=val(last),b1=val(prev);res.grade=b2>=70?1:(b1>=40&&b2>=50)?2:(b1<=20&&b2>=50)?3:(b2>20&&hl)?4:(isOS(prev)&&isOS(last)&&wOK)?5:6;
   res.amb=!res.clean;
-  if(n>=3){const t3=val(last)>val(prev),eag=!t3;res.triple=true;res.eagle=eag;res.t3up=t3}}
+  if(n>=3){const t3=val(last)>val(prev),eag=!t3;res.triple=true;res.eagle=eag;res.t3up=t3}
+  res.os1=isOS(prev);res.clean6=hl&&!isOS(prev)&&!isOS(last)&&(prev.e-prev.s+1)>=0.8*lastW&&lastW>=(w==='big'?4:w==='mid'?3:2)}
  res.lowPx=Math.min(...base.map(s=>want?s.px:-s.px))*(want?1:-1);if(!want)res.lowPx=Math.max(...base.map(s=>s.px));else res.lowPx=Math.min(...base.map(s=>s.px));
  res.lastPx=last.px;res.vol1=base[0].vol;res.firstVolSpike=base[0].vol>=1.5;
  res.txt=(n>=3?(res.eagle?'독수리형 ':'')+(want?'쓰리바닥':'쓰리봉'):n===2?(res.clean?'깔끔한 ':'애매한 ')+(want?'쌍바닥':'쌍봉'):(want?'바닥 1개':'봉우리 1개'))+(res.div?'·다이버전스':'')+(res.open?'(형성 중)':'');
@@ -92,7 +93,7 @@ function lastSwing(A,i,long,look=60){let best=null;for(let j=Math.max(2,i-look);
  R2 중파동 바닥(천장) 패턴 → 소파동 2파 끝 진입, 목표 20이평
  C1 정배열(역배열)·캔들이 20이평 위(아래) → 중파동 교차에서 추세 지속 진입, 목표 직전 고점(저점)
  C2 같은 조건에서 소파동 교차 */
-const KIND={R1:{src:'big',ent:'mid',tgt:60,wait:20,H:80,nm:'대파동 {p} → 중파동 2파 끝 진입'},R2:{src:'mid',ent:'small',tgt:20,wait:10,H:40,nm:'중파동 {p} → 소파동 2파 끝 진입'},C1:{w:'mid',H:40,nm:'{a}·20이평 {z} 중파동 {x} (추세 지속)'},C2:{w:'small',H:40,nm:'{a}·20이평 {z} 소파동 {x} (추세 지속)'}};
+const KIND={R1:{src:'big',ent:'mid',tgt:60,wait:20,H:80,nm:'대파동 {p} → 중파동 2파 끝 진입'},R2:{src:'mid',ent:'small',tgt:20,wait:10,H:40,nm:'중파동 {p} → 소파동 2파 끝 진입'},C1:{w:'mid',H:40,nm:'{a}·20이평 {z} 중파동 {x} (추세 지속)'},C2:{w:'small',H:40,nm:'{a}·20이평 {z} 소파동 {x} (추세 지속)'},C3:{H:40},C4:{H:40}};
 const SET_TFS=['60','120','240','720'];
 const crossAt=(st,i,long)=>{const k=st.k[i],d=st.d[i],k1=st.k[i-1],d1=st.d[i-1];return long?(k>d&&k1<=d1):(k<d&&k1>=d1)};
 function lcIdx(A,T,ms){let lo=0,hi=A.b.length-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if(A.b[m].t+ms<=T){r=m;lo=m+1}else hi=m-1}return r}
@@ -108,11 +109,21 @@ function detectAt(M,tf,i){const A=M[tf];if(!A||i<260)return[];const out=[];const
     let saw=false,first=true,ext=long?Infinity:-Infinity,broke=false;for(let j=i0+1;j<i;j++){const pull=long?s2.k[j]<s2.d[j]:s2.k[j]>s2.d[j];if(pull){saw=true;ext=long?Math.min(ext,A.b[j].l):Math.max(ext,A.b[j].h)}else if(saw){first=false;break}if(long?A.b[j].l<=stopB:A.b[j].h>=stopB){broke=true;break}}
     if(!saw||!first||broke)break;ext=long?Math.min(ext,A.b[i].l):Math.max(ext,A.b[i].h);
     const tgt=A.ma[K.tgt][i];if(long?tgt<=px+0.3*at:tgt>=px-0.3*at)break;const sl=ext-S*0.35*at;const risk=Math.abs(px-sl);if(risk<0.3*at)break;
-    const tag=(cx.dCtr>=2)?'dA':'dN';out.push({kind:kd,tf,long,tag,id:`${kd}-${tf}-${long?'L':'S'}-${tag}`,i,T,entry:px,sl,tp:tgt,tpLab:`${K.tgt}이평`,H:K.H,at,risk,rr:Math.abs(tgt-px)/risk,pat:ws,ctx:cx,i0,name:K.nm.replace('{p}',ws.txt)});break}}
+    const ar0=arrangement(A,i0),ctr=long?ar0.dn:ar0.up;const T5=maTurns(A.ma[5],i0,40).filter(t=>t.dn===long);const ma5DB=T5.length>=2&&(long?T5[T5.length-1].v>T5[T5.length-2].v:T5[T5.length-1].v<T5[T5.length-2].v);
+    const big=kd==='R1';let turnOK;if(ctr>=5)turnOK=ma5DB||(big&&(ws.triple||ws.div));else if(ctr>=4)turnOK=big?(ws.clean6||ws.triple):ws.triple;else if(ctr>=3)turnOK=big?true:(ws.clean6||ws.triple);else turnOK=true;
+    const f={clean6:!!ws.clean6,tri:!!ws.triple,div:!!ws.div,os1:!!ws.os1,ctr,ma5DB,turnOK,vol1:!!ws.firstVolSpike,amb:!ws.clean6&&!ws.triple};
+    const tag=(cx.dCtr>=2)?'dA':'dN';out.push({kind:kd,tf,long,tag,id:`${kd}-${tf}-${long?'L':'S'}-${tag}`,i,T,entry:px,sl,tp:tgt,tpLab:`${K.tgt}이평`,H:K.H,at,risk,rr:Math.abs(tgt-px)/risk,pat:ws,ctx:cx,i0,f,name:K.nm.replace('{p}',ws.txt)});break}}
   // C1/C2
-  const ar=arrangement(A,i);const tr=long?ar.up:ar.dn;if(tr>=3&&(long?px>ar.m20:px<ar.m20)){for(const kd of['C1','C2']){const K=KIND[kd];const st=A.st[K.w];if(!crossAt(st,i,long))continue;const ws=waveState(view(A,i),K.w,i,long);const last=ws.base[ws.n-1];if(!last)continue;
+  const ar=arrangement(A,i);const tr=long?ar.up:ar.dn;
+  // C3/C4: 정배열(역배열)인데 캔들이 20~60이평 사이 — 소파동 저점상승 쌍바닥(C3) 또는 중파동 쌍바닥(C4)이면 추세 지속 (책 5장 1-2)
+  if(tr>=3&&(long?px<=ar.m20&&px>ar.m60:px>=ar.m20&&px<ar.m60)){for(const kd of['C3','C4']){const w=kd==='C3'?'small':'mid';const st=A.st[w];if(!crossAt(st,i,long))continue;const ws=waveState(view(A,i),w,i,long);if(ws.n<2)continue;if(kd==='C3'&&!(ws.div||ws.clean6))continue;
+    const last=ws.base[ws.n-1];const sl=Math.min(...[last.px]).valueOf()-S*0.35*at;const risk=Math.abs(px-sl);if(risk<0.3*at)continue;let tg=long?-Infinity:Infinity;for(let j=i-60;j<i;j++)tg=long?Math.max(tg,A.b[j].h):Math.min(tg,A.b[j].l);if(long?tg<=px+0.3*at:tg>=px-0.3*at)continue;
+    const sl20=long?A.ma[20][i]>A.ma[20][i-3]:A.ma[20][i]<A.ma[20][i-3];const f={full:tr>=5,tr,sl20,db:true,cleanDB:!!ws.clean6};const tag=cx.hMid?'h':'n';
+    out.push({kind:kd,tf,long,tag,f,id:`${kd}-${tf}-${long?'L':'S'}-${tag}`,i,T,entry:px,sl,tp:tg,tpLab:'직전 '+(long?'고점':'저점'),H:40,at,risk,rr:Math.abs(tg-px)/risk,pat:ws,ctx:cx,name:`${ar.txt}·20~60이평 사이 ${w==='small'?'소파동 저점상승':'중파동'} ${long?'쌍바닥':'쌍봉'} (추세 지속)`})}}
+  if(tr>=3&&(long?px>ar.m20:px<ar.m20)){for(const kd of['C1','C2']){const K=KIND[kd];const st=A.st[K.w];if(!crossAt(st,i,long))continue;const ws=waveState(view(A,i),K.w,i,long);const last=ws.base[ws.n-1];if(!last)continue;
     const sl=last.px-S*0.35*at;const risk=Math.abs(px-sl);if(risk<0.3*at)continue;let tg=long?-Infinity:Infinity;for(let j=i-60;j<i;j++)tg=long?Math.max(tg,A.b[j].h):Math.min(tg,A.b[j].l);if(long?tg<=px+0.3*at:tg>=px-0.3*at)continue;
-    const tag=cx.hMid?'h':'n';out.push({kind:kd,tf,long,tag,id:`${kd}-${tf}-${long?'L':'S'}-${tag}`,i,T,entry:px,sl,tp:tg,tpLab:'직전 '+(long?'고점':'저점'),H:K.H,at,risk,rr:Math.abs(tg-px)/risk,pat:ws,ctx:cx,name:K.nm.replace('{a}',ar.txt).replace('{z}',long?'위':'아래').replace('{x}',long?'골든크로스':'데드크로스')})}}}
+    const sl20=long?A.ma[20][i]>A.ma[20][i-3]:A.ma[20][i]<A.ma[20][i-3];const f={full:tr>=5,tr,sl20,db:ws.n>=2,cleanDB:!!ws.clean6};
+    const tag=cx.hMid?'h':'n';out.push({kind:kd,tf,long,tag,f,id:`${kd}-${tf}-${long?'L':'S'}-${tag}`,i,T,entry:px,sl,tp:tg,tpLab:'직전 '+(long?'고점':'저점'),H:K.H,at,risk,rr:Math.abs(tg-px)/risk,pat:ws,ctx:cx,name:K.nm.replace('{a}',ar.txt).replace('{z}',long?'위':'아래').replace('{x}',long?'골든크로스':'데드크로스')})}}}
  return out}
 /* 결과 판정(백테스트·사이트 공용): 진입 다음 봉부터 손절/목표/시간 */
 function outcome(A,s){const L=s.long;let j;for(j=s.i+1;j<Math.min(A.n,s.i+s.H);j++){const b=A.b[j];if(L?b.l<=s.sl:b.h>=s.sl)return{out:'sl',j,R:-1};if(L?b.h>=s.tp:b.l<=s.tp)return{out:'tp',j,R:s.rr}}
@@ -175,7 +186,7 @@ function cooldownAfter(P){return P.closeT+(P.out==='sl'?3:1)*MS[P.tf]}
 /* 바 배열 → 상위 시간봉 묶기 */
 function resample(b,ms){const out=[];let cur=null;for(const x of b){const t=Math.floor(x.t/ms)*ms;if(!cur||cur.t!==t){cur={t,o:x.o,h:x.h,l:x.l,c:x.c,v:x.v};out.push(cur)}else{if(x.h>cur.h)cur.h=x.h;if(x.l<cur.l)cur.l=x.l;cur.c=x.c;cur.v+=x.v}}return out}
 
-function label(id){const[k,tf,d,tag]=id.split('-');const L=d==='L';const base={R1:`대파동 ${L?'바닥':'천장'} → 중파동 2파 끝`,R2:`중파동 ${L?'바닥':'천장'} → 소파동 2파 끝`,C1:`${L?'정배열 눌림':'역배열 반등'} · 중파동 교차`,C2:`${L?'정배열 눌림':'역배열 반등'} · 소파동 교차`}[k];
+function label(id){const[k,tf,d,tag]=id.split('-');const L=d==='L';const base={R1:`대파동 ${L?'바닥':'천장'} → 중파동 2파 끝`,R2:`중파동 ${L?'바닥':'천장'} → 소파동 2파 끝`,C1:`${L?'정배열 눌림':'역배열 반등'} · 중파동 교차`,C2:`${L?'정배열 눌림':'역배열 반등'} · 소파동 교차`,C3:`${L?'정배열':'역배열'} 20~60이평 사이 · 소파동 ${L?'저점상승 쌍바닥':'고점하락 쌍봉'}`,C4:`${L?'정배열':'역배열'} 20~60이평 사이 · 중파동 ${L?'쌍바닥':'쌍봉'}`}[k];
  const tg={dA:`일봉 ${L?'역배열':'정배열'}일 때`,dN:`일봉 ${L?'역배열':'정배열'} 아닐 때`,h:'12H 중파동 같은 방향',n:'12H 중파동 반대 방향'}[tag]||'';return`${NAME[tf]} ${base} ${L?'롱':'숏'}`+(tg?` (${tg})`:'')}
 function fmt(x){return isFinite(x)?Math.round(x).toLocaleString('en-US'):'-'}
 function view(A,i){const o=Object.create(A);o.n=i+1;return o}

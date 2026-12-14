@@ -2,11 +2,11 @@
    입력: 시간봉별 '마감된' 캔들 배열 {t,o,h,l,c,v}. 출력: 기준차트·에너지·작전(진입/손절/익절)·근거·점수. */
 (function(G){
 'use strict';
-const MS={'15':9e5,'30':18e5,'60':36e5,'120':72e5,'240':144e5,'360':216e5,'720':432e5,'D':864e5,'W':6048e5};
-const NAME={'15':'15분','30':'30분','60':'1H','120':'2H','240':'4H','360':'6H','720':'12H','D':'1D','W':'1W'};
-const UP={'15':'60','30':'120','60':'240','120':'720','240':'D','720':'D','D':'W'};   // 한 차트 위(약 4배)
-const HALF={'15':'30','30':'60','60':'120','120':'240','240':'720','720':'D'};       // 반 차트 위(2~3배)
-const DOWN={'30':'15','60':'15','120':'30','240':'60','720':'120','D':'240'};        // 한 차트 아래
+const MS={'5':3e5,'10':6e5,'15':9e5,'30':18e5,'60':36e5,'120':72e5,'240':144e5,'360':216e5,'720':432e5,'D':864e5,'W':6048e5};
+const NAME={'5':'5분','10':'10분','15':'15분','30':'30분','60':'1H','120':'2H','240':'4H','360':'6H','720':'12H','D':'1D','W':'1W'};
+const UP={'5':'30','10':'60','15':'60','30':'120','60':'240','120':'720','240':'D','720':'D','D':'W'};   // 한 차트 위(약 4배)
+const HALF={'5':'10','10':'30','15':'30','30':'60','60':'120','120':'240','240':'720','720':'D'};       // 반 차트 위(2~3배)
+const DOWN={'10':'5','15':'5','30':'10','60':'15','120':'30','240':'60','720':'120','D':'240'};        // 한 차트 아래
 const KEYS=['30','60','120','240'];
 const WAVES={small:[5,3,3],mid:[10,5,5],big:[20,10,10]};
 const TREND_BARS={small:5,mid:10,big:20};
@@ -94,41 +94,48 @@ function lastSwing(A,i,long,look=60){let best=null;for(let j=Math.max(2,i-look);
  C1 정배열(역배열)·캔들이 20이평 위(아래) → 중파동 교차에서 추세 지속 진입, 목표 직전 고점(저점)
  C2 같은 조건에서 소파동 교차 */
 const KIND={R1:{src:'big',ent:'mid',tgt:60,wait:20,H:80,nm:'대파동 {p} → 중파동 2파 끝 진입'},R2:{src:'mid',ent:'small',tgt:20,wait:10,H:40,nm:'중파동 {p} → 소파동 2파 끝 진입'},C1:{w:'mid',H:40,nm:'{a}·20이평 {z} 중파동 {x} (추세 지속)'},C2:{w:'small',H:40,nm:'{a}·20이평 {z} 소파동 {x} (추세 지속)'},C3:{H:40},C4:{H:40}};
-const SET_TFS=['60','120','240','720'];
+const SET_TFS=['5','10','15','30','60','120','240','720'];const SHORT={'5':1,'10':1,'15':1,'30':1};
+const FEE=0.0008; // 왕복 수수료·슬리피지 가정(0.08%)
+const MINRISK={'5':0.0025,'10':0.003,'15':0.0035,'30':0.004}; // 단기봉 최소 손절폭(수수료에 먹히지 않게)
 const crossAt=(st,i,long)=>{const k=st.k[i],d=st.d[i],k1=st.k[i-1],d1=st.d[i-1];return long?(k>d&&k1<=d1):(k<d&&k1>=d1)};
 function lcIdx(A,T,ms){let lo=0,hi=A.b.length-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if(A.b[m].t+ms<=T){r=m;lo=m+1}else hi=m-1}return r}
 /* 문맥: 일봉 배열(반대 방향 역배열 깊이), 12H 중파동 방향 */
 function ctxOf(M,T,long){const o={};const D=M.D;if(D){const j=lcIdx(D,T,MS.D);if(j>=250){const ar=arrangement(D,j);o.dCtr=long?ar.dn:ar.up;o.dTr=long?ar.up:ar.dn;o.dBigWith=long?D.st.big.k[j]>D.st.big.d[j]:D.st.big.k[j]<D.st.big.d[j];o.dTxt=ar.txt}}
  const H=M['720'];if(H){const j=lcIdx(H,T,MS['720']);if(j>=80)o.hMid=long?H.st.mid.k[j]>H.st.mid.d[j]:H.st.mid.k[j]<H.st.mid.d[j]}return o}
+function upCtx(M,tf,T,long){const U=M[UP[tf]];if(!U)return{};const j=lcIdx(U,T,MS[UP[tf]]);if(j<250)return{};const ar=arrangement(U,j);const bw=U.st.big.k[j]>U.st.big.d[j],mw=U.st.mid.k[j]>U.st.mid.d[j];
+ return{bigWith:long?bw:!bw,midWith:long?mw:!mw,tr:long?ar.up:ar.dn,ctr:long?ar.dn:ar.up,above20:long?U.c[j]>ar.m20:U.c[j]<ar.m20,bigK:U.st.big.k[j],txt:ar.txt}}
+function tagOf(kd,tf,f,cx,u){if(!SHORT[tf]){if(kd[0]==='R')return(cx.dCtr>=2)?'dA':'dN';return(f.sl20?'s':'x')+(f.tr>=5?'F':'p')}
+ // 단기봉: 위 차트(약 4~6배) 대파동 방향 일치 여부 + (반전형) 위 차트 배열 / (지속형) 20이평 기울기
+ const b=u.bigWith?'B':'b';if(kd[0]==='R')return b+(u.ctr>=2?'A':'N');return b+(f.sl20?'s':'x')}
 /* 시간봉 tf의 i번째 봉 마감에서 새로 발생한 셋업들 */
 function detectAt(M,tf,i){const A=M[tf];if(!A||i<260)return[];const out=[];const at=A.atr[i],px=A.c[i];if(!isFinite(at))return out;const T=A.b[i].t+MS[tf];
- for(const long of[true,false]){const S=long?1:-1;const cx=ctxOf(M,T,long);
+ for(const long of[true,false]){const S=long?1:-1;const cx=ctxOf(M,T,long);const u=SHORT[tf]?upCtx(M,tf,T,long):{};const mr=(MINRISK[tf]||0)*px;
   // R1/R2
   for(const kd of['R1','R2']){const K=KIND[kd];const st=A.st[K.src],s2=A.st[K.ent];if(!crossAt(s2,i,long))continue;
    for(let i0=i-1;i0>=Math.max(260,i-K.wait);i0--){if(!crossAt(st,i0,long))continue;const ws=waveState(view(A,i0),K.src,i0,long);if(ws.n<2)break;const at0=A.atr[i0];const stopB=ws.lowPx-S*0.35*at0;
     let saw=false,first=true,ext=long?Infinity:-Infinity,broke=false;for(let j=i0+1;j<i;j++){const pull=long?s2.k[j]<s2.d[j]:s2.k[j]>s2.d[j];if(pull){saw=true;ext=long?Math.min(ext,A.b[j].l):Math.max(ext,A.b[j].h)}else if(saw){first=false;break}if(long?A.b[j].l<=stopB:A.b[j].h>=stopB){broke=true;break}}
     if(!saw||!first||broke)break;ext=long?Math.min(ext,A.b[i].l):Math.max(ext,A.b[i].h);
-    const tgt=A.ma[K.tgt][i];if(long?tgt<=px+0.3*at:tgt>=px-0.3*at)break;const sl=ext-S*0.35*at;const risk=Math.abs(px-sl);if(risk<0.3*at)break;
+    const tgt=A.ma[K.tgt][i];if(long?tgt<=px+0.3*at:tgt>=px-0.3*at)break;const sl=ext-S*0.35*at;const risk=Math.abs(px-sl);if(risk<0.3*at||risk<mr)break;
     const ar0=arrangement(A,i0),ctr=long?ar0.dn:ar0.up;const T5=maTurns(A.ma[5],i0,40).filter(t=>t.dn===long);const ma5DB=T5.length>=2&&(long?T5[T5.length-1].v>T5[T5.length-2].v:T5[T5.length-1].v<T5[T5.length-2].v);
     const big=kd==='R1';let turnOK;if(ctr>=5)turnOK=ma5DB||(big&&(ws.triple||ws.div));else if(ctr>=4)turnOK=big?(ws.clean6||ws.triple):ws.triple;else if(ctr>=3)turnOK=big?true:(ws.clean6||ws.triple);else turnOK=true;
     const f={clean6:!!ws.clean6,tri:!!ws.triple,div:!!ws.div,os1:!!ws.os1,ctr,ma5DB,turnOK,vol1:!!ws.firstVolSpike,amb:!ws.clean6&&!ws.triple};
-    const tag=(cx.dCtr>=2)?'dA':'dN';out.push({kind:kd,tf,long,tag,id:`${kd}-${tf}-${long?'L':'S'}-${tag}`,i,T,entry:px,sl,tp:tgt,tpLab:`${K.tgt}이평`,H:K.H,at,risk,rr:Math.abs(tgt-px)/risk,pat:ws,ctx:cx,i0,f,name:K.nm.replace('{p}',ws.txt)});break}}
+    const tag=tagOf(kd,tf,f,cx,u);out.push({u,kind:kd,tf,long,tag,id:`${kd}-${tf}-${long?'L':'S'}-${tag}`,i,T,entry:px,sl,tp:tgt,tpLab:`${K.tgt}이평`,H:K.H,at,risk,rr:Math.abs(tgt-px)/risk,pat:ws,ctx:cx,i0,f,name:K.nm.replace('{p}',ws.txt)});break}}
   // C1/C2
   const ar=arrangement(A,i);const tr=long?ar.up:ar.dn;
   // C3/C4: 정배열(역배열)인데 캔들이 20~60이평 사이 — 소파동 저점상승 쌍바닥(C3) 또는 중파동 쌍바닥(C4)이면 추세 지속 (책 5장 1-2)
   const lt=long?(ar.m20>ar.m60&&ar.m60>ar.m120):(ar.m20<ar.m60&&ar.m60<ar.m120);
   if(lt&&(long?px<=ar.m20&&px>ar.m60:px>=ar.m20&&px<ar.m60)){for(const kd of['C3','C4']){const w=kd==='C3'?'small':'mid';const st=A.st[w];if(!crossAt(st,i,long))continue;const ws=waveState(view(A,i),w,i,long);if(ws.n<2)continue;if(kd==='C3'&&!(ws.div||ws.clean6))continue;
-    const last=ws.base[ws.n-1];const sl=Math.min(...[last.px]).valueOf()-S*0.35*at;const risk=Math.abs(px-sl);if(risk<0.3*at)continue;let tg=long?-Infinity:Infinity;for(let j=i-60;j<i;j++)tg=long?Math.max(tg,A.b[j].h):Math.min(tg,A.b[j].l);if(long?tg<=px+0.3*at:tg>=px-0.3*at)continue;
-    const sl20=long?A.ma[20][i]>A.ma[20][i-3]:A.ma[20][i]<A.ma[20][i-3];const f={full:tr>=5,tr,sl20,db:true,cleanDB:!!ws.clean6};const tag=(sl20?'s':'x')+(tr>=5?'F':'p');
-    out.push({kind:kd,tf,long,tag,f,id:`${kd}-${tf}-${long?'L':'S'}-${tag}`,i,T,entry:px,sl,tp:tg,tpLab:'직전 '+(long?'고점':'저점'),H:40,at,risk,rr:Math.abs(tg-px)/risk,pat:ws,ctx:cx,name:`${ar.txt}·20~60이평 사이 ${w==='small'?'소파동 저점상승':'중파동'} ${long?'쌍바닥':'쌍봉'} (추세 지속)`})}}
+    const last=ws.base[ws.n-1];const sl=last.px-S*0.35*at;const risk=Math.abs(px-sl);if(risk<0.3*at||risk<mr)continue;let tg=long?-Infinity:Infinity;for(let j=i-60;j<i;j++)tg=long?Math.max(tg,A.b[j].h):Math.min(tg,A.b[j].l);if(long?tg<=px+0.3*at:tg>=px-0.3*at)continue;
+    const sl20=long?A.ma[20][i]>A.ma[20][i-3]:A.ma[20][i]<A.ma[20][i-3];const f={full:tr>=5,tr,sl20,db:true,cleanDB:!!ws.clean6};const tag=tagOf(kd,tf,f,cx,u);
+    out.push({u,kind:kd,tf,long,tag,f,id:`${kd}-${tf}-${long?'L':'S'}-${tag}`,i,T,entry:px,sl,tp:tg,tpLab:'직전 '+(long?'고점':'저점'),H:40,at,risk,rr:Math.abs(tg-px)/risk,pat:ws,ctx:cx,name:`${ar.txt}·20~60이평 사이 ${w==='small'?'소파동 저점상승':'중파동'} ${long?'쌍바닥':'쌍봉'} (추세 지속)`})}}
   if(tr>=3&&(long?px>ar.m20:px<ar.m20)){for(const kd of['C1','C2']){const K=KIND[kd];const st=A.st[K.w];if(!crossAt(st,i,long))continue;const ws=waveState(view(A,i),K.w,i,long);const last=ws.base[ws.n-1];if(!last)continue;
-    const sl=last.px-S*0.35*at;const risk=Math.abs(px-sl);if(risk<0.3*at)continue;let tg=long?-Infinity:Infinity;for(let j=i-60;j<i;j++)tg=long?Math.max(tg,A.b[j].h):Math.min(tg,A.b[j].l);if(long?tg<=px+0.3*at:tg>=px-0.3*at)continue;
+    const sl=last.px-S*0.35*at;const risk=Math.abs(px-sl);if(risk<0.3*at||risk<mr)continue;let tg=long?-Infinity:Infinity;for(let j=i-60;j<i;j++)tg=long?Math.max(tg,A.b[j].h):Math.min(tg,A.b[j].l);if(long?tg<=px+0.3*at:tg>=px-0.3*at)continue;
     const sl20=long?A.ma[20][i]>A.ma[20][i-3]:A.ma[20][i]<A.ma[20][i-3];const f={full:tr>=5,tr,sl20,db:ws.n>=2,cleanDB:!!ws.clean6};
-    const tag=(sl20?'s':'x')+(tr>=5?'F':'p');out.push({kind:kd,tf,long,tag,f,id:`${kd}-${tf}-${long?'L':'S'}-${tag}`,i,T,entry:px,sl,tp:tg,tpLab:'직전 '+(long?'고점':'저점'),H:K.H,at,risk,rr:Math.abs(tg-px)/risk,pat:ws,ctx:cx,name:K.nm.replace('{a}',ar.txt).replace('{z}',long?'위':'아래').replace('{x}',long?'골든크로스':'데드크로스')})}}}
+    const tag=tagOf(kd,tf,f,cx,u);out.push({u,kind:kd,tf,long,tag,f,id:`${kd}-${tf}-${long?'L':'S'}-${tag}`,i,T,entry:px,sl,tp:tg,tpLab:'직전 '+(long?'고점':'저점'),H:K.H,at,risk,rr:Math.abs(tg-px)/risk,pat:ws,ctx:cx,name:K.nm.replace('{a}',ar.txt).replace('{z}',long?'위':'아래').replace('{x}',long?'골든크로스':'데드크로스')})}}}
  return out}
 /* 결과 판정(백테스트·사이트 공용): 진입 다음 봉부터 손절/목표/시간 */
-function outcome(A,s){const L=s.long;let j;for(j=s.i+1;j<Math.min(A.n,s.i+s.H);j++){const b=A.b[j];if(L?b.l<=s.sl:b.h>=s.sl)return{out:'sl',j,R:-1};if(L?b.h>=s.tp:b.l<=s.tp)return{out:'tp',j,R:s.rr}}
- if(j>=A.n)return{out:'open',j:A.n-1};const R=(L?A.c[j-1]-s.entry:s.entry-A.c[j-1])/s.risk;return{out:'time',j,R}}
+function outcome(A,s){const L=s.long;const fee=FEE*s.entry/s.risk;let j;for(j=s.i+1;j<Math.min(A.n,s.i+s.H);j++){const b=A.b[j];if(L?b.l<=s.sl:b.h>=s.sl)return{out:'sl',j,R:-1-fee};if(L?b.h>=s.tp:b.l<=s.tp)return{out:'tp',j,R:s.rr-fee}}
+ if(j>=A.n)return{out:'open',j:A.n-1};const R=(L?A.c[j-1]-s.entry:s.entry-A.c[j-1])/s.risk-fee;return{out:'time',j,R}}
 /* 예비 신호(문제5: 확정 전에 미리 알림) — 패턴은 나왔고 작은 파동 눌림 중 / 두 번째 바닥이 형성 중 */
 function pendingAt(M,tf){const A=M[tf];const i=A.n-1;const out=[];if(i<260)return out;
  for(const long of[true,false]){const S=long?1:-1;const cx=ctxOf(M,A.b[i].t+MS[tf],long);const tg=(cx.dCtr>=2)?'dA':'dN';
@@ -190,8 +197,8 @@ function decide(M,opt={}){const now=opt.now||Date.now();const live=[],ref=[];con
 
 /* 계획(문제2·7): 한 번 낸 계획은 손절·목표·시간 만료 전까지 유지, 끝난 뒤 쉬는 시간 */
 function newPlan(s){return{id:s.id+'@'+s.T,setup:s.id,name:s.name,tf:s.tf,long:s.long,T:s.T,entry:s.entry,sl:s.sl,tp:s.tp,tpLab:s.tpLab,rr:s.rr,st:s.g&&s.g.st,expire:s.T+(s.H-2)*MS[s.tf],state:'open'}}
-function stepPlan(P,bar){if(!P||P.state!=='open')return null;const L=P.long;if(L?bar.l<=P.sl:bar.h>=P.sl){P.state='closed';P.out='sl';P.R=-1;P.closeT=bar.t;return'sl'}
- if(L?bar.h>=P.tp:bar.l<=P.tp){P.state='closed';P.out='tp';P.R=P.rr;P.closeT=bar.t;return'tp'}if(bar.t>=P.expire){P.state='closed';P.out='time';P.R=(L?bar.c-P.entry:P.entry-bar.c)/Math.abs(P.entry-P.sl);P.closeT=bar.t;return'time'}return null}
+function stepPlan(P,bar){if(!P||P.state!=='open')return null;const L=P.long;const fee=FEE*P.entry/Math.abs(P.entry-P.sl);if(L?bar.l<=P.sl:bar.h>=P.sl){P.state='closed';P.out='sl';P.R=-1-fee;P.closeT=bar.t;return'sl'}
+ if(L?bar.h>=P.tp:bar.l<=P.tp){P.state='closed';P.out='tp';P.R=P.rr-fee;P.closeT=bar.t;return'tp'}if(bar.t>=P.expire){P.state='closed';P.out='time';P.R=(L?bar.c-P.entry:P.entry-bar.c)/Math.abs(P.entry-P.sl)-fee;P.closeT=bar.t;return'time'}return null}
 function cooldownAfter(P){return P.closeT+(P.out==='sl'?3:1)*MS[P.tf]}
 
 /* 바 배열 → 상위 시간봉 묶기 */
@@ -201,6 +208,6 @@ function label(id){const[k,tf,d,tag]=id.split('-');const L=d==='L';const base={R
  const tg={dA:`일봉 ${L?'역배열':'정배열'}일 때`,dN:`일봉 ${L?'역배열':'정배열'} 아닐 때`}[tag]||(tag&&tag.length===2?`20이평 ${tag[0]==='s'?(L?'상승':'하락')+' 중':'기울기 반대'} · ${tag[1]==='F'?'240까지 전체 '+(L?'정배열':'역배열'):'부분 '+(L?'정배열':'역배열')}`:'');return`${NAME[tf]} ${base} ${L?'롱':'숏'}`+(tg?` (${tg})`:'')}
 function fmt(x){return isFinite(x)?Math.round(x).toLocaleString('en-US'):'-'}
 function view(A,i){const o=Object.create(A);o.n=i+1;return o}
-G.WET={exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
+G.WET={SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
 })(typeof window!=='undefined'?window:globalThis);
 if(typeof module!=='undefined')module.exports=globalThis.WET;

@@ -109,7 +109,7 @@ main{max-width:1280px;margin:auto;padding:16px}
    <div class="legend" id="lgd"></div>
   </div>
   <div class="grid" style="align-content:start">
-   <div class="card" id="setup"><h2>60MA 셋업</h2><p class="mut">계산 중…</p></div>
+   <div class="card" id="setup"><h2>60MA 셋업 (보조)</h2><p class="mut">계산 중…</p></div>
    <div class="card" id="posBox"><h2>내 포지션</h2><p class="mut">설정·백업 탭에서 Bybit 읽기 전용 API를 연결하면 보유 포지션이 여기에 표시됩니다.</p></div>
    <div class="card"><h2>이벤트 일정</h2><div id="evList"></div>
     <div class="grid g2" style="margin-top:8px"><input id="evName" placeholder="이벤트 이름"><input id="evTime" type="datetime-local"></div>
@@ -318,8 +318,8 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px;flex:none;accent-c
 }
 </style>
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js" integrity="sha384-JZigAjwiaZtkUbA44CWkPaT3iBb/mU5pO6QOANp+OqHd4q+1+7MG1kzp2OOP9ZfP" crossorigin="anonymous"></script>
-<script src="wet-engine.js?v=20261215c"></script>
-<script src="wet-stats.js?v=20261215c"></script>
+<script src="wet-engine.js?v=20261215d"></script>
+<script src="wet-stats.js?v=20261215d"></script>
 <script>
 {
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -668,10 +668,10 @@ function renderSetup(){const s=calcSetup();SETUP=s&&!s.blocked&&!s.loading?s:nul
  if(s.loading){box.innerHTML=`<h2>60MA 셋업</h2><p class="mut">상위 시간봉(${esc(tn(s.htf))}) 데이터를 불러오는 중입니다.</p>`;return}
  const head=`<div class="tip" style="font-size:13px;margin-top:0">근거: ${esc(s.why)}</div><div class="mut" style="font-size:13px">현재 ${tfn} 60MA</div><div class="big num">${fmt(s.m60,1)}</div><div class="num" style="font-size:13px">가격과 거리 <span class="${cls(-Math.abs(s.dist))}">${pct(s.dist)}</span> · 60MA 기울기 ${s.flat?'평평':s.rising?'<span class="up">상승</span>':'<span class="dn">하락</span>'} <span class="mut">(${s.slope.toFixed(3)}%/봉)</span></div>
  <div class="num" style="font-size:13px">상위 ${esc(tn(s.htf))} 대파동 <span class="${s.hup?'up':'dn'}">${s.hup?'↑':'↓'} ${fmt(s.hv,1)}</span>${s.gtf!==s.htf?` · 조부모 ${esc(tn(s.gtf))} <span class="${s.gup?'up':'dn'}">${s.gup?'↑':'↓'} ${fmt(s.gv,1)}</span>`:''} <span class="mut">(마감봉 기준)</span></div>`;
- if(s.blocked){box.innerHTML=`<h2>60MA 셋업 <span class="badge b-ac">${tfn} · 관망</span></h2>${head}<div class="tip" style="font-size:14px"><b class="ac">${esc(s.blocked)}</b></div><p class="mut" style="font-size:12px;margin:6px 0 0">참고용 자동 판정입니다.</p>`;return}
+ if(s.blocked){box.innerHTML=`<h2>60MA 셋업 <span class="badge b-ac">${tfn} · 관망</span></h2>${head}<p class="mut" style="font-size:12px;margin:0 0 6px">이 카드는 차트 보조 계산입니다. 매매 판단은 <b>결론 탭 작전 브리핑</b>(백테스트 통과 셋업만)을 따르세요.</p><div class="tip" style="font-size:14px"><b class="ac">${esc(s.blocked)}</b></div><p class="mut" style="font-size:12px;margin:6px 0 0">참고용 자동 판정입니다.</p>`;return}
  const A=D[s.tf],pk=[...pat(A,'533').map(x=>'533 '+x),...pat(A,'1055').map(x=>'1055 '+x)],hit=pk.filter(x=>s.long?x.includes('바닥'):x.includes('봉'));
  const near=Math.abs(s.dist)<0.4,lab={long:'롱 눌림목',short:'숏 되돌림',waitLong:'롱 대기 · 지정가',waitShort:'숏 대기 · 지정가'}[s.mode];
- box.innerHTML=`<h2>60MA 셋업 <span class="badge ${s.long?'b-up':'b-dn'}">${tfn} · ${lab}</span></h2>${head}
+ box.innerHTML=`<h2>60MA 셋업 <span class="badge ${s.long?'b-up':'b-dn'}">${tfn} · ${lab}</span></h2>${head}<p class="mut" style="font-size:12px;margin:0 0 6px">이 카드는 차트 보조 계산입니다. 매매 판단은 <b>결론 탭 작전 브리핑</b>(백테스트 통과 셋업만)을 따르세요.</p>
  ${s.wait?`<p class="ac" style="font-size:13px;margin:6px 0">상위 ${esc(tn(s.htf))} 대파동이 ${s.long?'눌림':'반등'} 중입니다. 진입은 상위 대파동 도달 범위(${esc(tn(s.htf))} 60~120이평)에서 기다립니다. ${s.long?'숏':'롱'}은 띄우지 않습니다.</p>`:''}
  <table style="margin-top:10px"><tbody>
  <tr><td>진입 구간${s.wait?' <span class="mut" style="font-size:12px">(대기 지정가)</span>':''}</td><td class="num">${fmt(s.zl,1)} ~ ${fmt(s.zh,1)}</td></tr>
@@ -991,7 +991,7 @@ else if(cool&&set&&set.long===TRK.long){verdict=`관망 — 직전 ${TRK.long?'�
 let BRM=null,BRM_K='';
 function brModel(){const now=Date.now();const ks=['15','60','120','240','720','D'];const key=ks.map(k=>D[k]&&D[k].b&&D[k].b.length?D[k].b[D[k].b.length-1].t:0).join(',');if(BRM&&BRM_K===key)return BRM;
  const M={};for(const k of ks){const A=D[k];if(!A||!A.b)continue;const ms=WET.MS[k];const b=A.b.filter(x=>x.t+ms<=now).map(x=>({t:x.t,o:x.o,h:x.h,l:x.l,c:x.c,v:x.v}));const r=WET.analyzeTF(b,k);if(r)M[k]=r}BRM=M;BRM_K=key;return M}
-function brPlanNow(P){const A=D['15'];const Q=Object.assign({},P,{state:'open'});if(!A||!A.b)return Q;for(const b of A.b){if(b.t+9e5<=P.T)continue;WET.stepPlan(Q,b);if(Q.state==='closed')break}return Q}
+function brPlanNow(P){/* 백테스트와 같은 기준: 셋업 시간봉 봉으로 진행(손절·목표가 같은 봉이면 손절 우선) */const A=D[P.tf]||D['15'];const Q=Object.assign({},P,{state:'open'});if(!A||!A.b)return Q;if(A.b[0].t>P.T){Q.state='closed';Q.out='time';Q.R=0;Q.closeT=Date.now();return Q}for(const b of A.b){if(b.t<P.T)continue;WET.stepPlan(Q,b);if(Q.state==='closed')break}return Q}
 function brKey(){return 'plan2_'+S.sym}
 function renderBrief(){const box=$('#sumBox');if(!box||!window.WET)return;if(!D['15']||!D['240']||!D['D']){box.innerHTML='<div class="card"><p class="mut">시세를 불러오는 중입니다…</p></div>';return}
  let M;try{M=brModel()}catch(e){box.innerHTML='<div class="card"><p class="dn">판단 계산 오류: '+esc(e.message)+'</p></div>';return}

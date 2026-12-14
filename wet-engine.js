@@ -75,7 +75,7 @@ function waveState(A,w,i,dirLong){const st=A.st[w];const minW=w==='big'?3:w==='m
   res.os1=isOS(prev);res.clean6=hl&&!isOS(prev)&&!isOS(last)&&(prev.e-prev.s+1)>=0.8*lastW&&lastW>=(w==='big'?4:w==='mid'?3:2)}
  res.lowPx=Math.min(...base.map(s=>want?s.px:-s.px))*(want?1:-1);if(!want)res.lowPx=Math.max(...base.map(s=>s.px));else res.lowPx=Math.min(...base.map(s=>s.px));
  res.lastPx=last.px;res.vol1=base[0].vol;res.firstVolSpike=base[0].vol>=1.5;
- res.txt=(n>=3?(res.eagle?'독수리형 ':'')+(want?'쓰리바닥':'쓰리봉'):n===2?(res.clean?'깔끔한 ':'애매한 ')+(want?'쌍바닥':'쌍봉'):(want?'바닥 1개':'봉우리 1개'))+(res.div?'·다이버전스':'')+(res.open?'(형성 중)':'');
+ res.txt=(n>=3?(want?'쓰리바닥':'쓰리봉')+(res.eagle?(want?'(3번째 저점 낮음)':'(3번째 고점 높음)'):''):n===2?(res.clean?'깔끔한 ':'애매한 ')+(want?'쌍바닥':'쌍봉'):(want?'바닥 1개':'봉우리 1개'))+(res.div?'·다이버전스':'')+(res.open?'(형성 중)':'');
  return res}
 
 /* 매물대: 최근 N봉 거래량 분포 상위 구간 */
@@ -143,7 +143,7 @@ let STATS={};
 function statOf(id){return STATS[id]||null}
 const POLICY={minHit:0.7,minN:12,minR:0.05};
 function grade(s){const st=statOf(s.id);if(!st)return{ok:false,why:'과거 표본 없음',st:null};const[n,h,R,nt,ht,Rt]=st;
- if(n<POLICY.minN)return{ok:false,why:`과거 표본 ${n}건 — 판단하기엔 적음`,st};if(h<POLICY.minHit)return{ok:false,why:`과거 목표 도달 ${Math.round(h*100)}% — 70% 미만`,st};if(R<POLICY.minR)return{ok:false,why:`과거 평균 손익 ${R.toFixed(2)}R — 기대값 부족`,st};if(nt>=4&&ht<0.6)return{ok:false,why:`최근 1년 검증 ${Math.round(ht*100)}% — 성적 하락`,st};return{ok:true,st}}
+ if(n<POLICY.minN)return{ok:false,why:`과거 표본 ${n}건 — 판단하기엔 적음`,st};if(h<POLICY.minHit)return{ok:false,why:`과거 목표 도달 ${Math.round(h*100)}% — ${Math.round(POLICY.minHit*100)}% 미만`,st};if(R<POLICY.minR)return{ok:false,why:`과거 평균 손익 ${R.toFixed(2)}R — 기대값 부족`,st};if(nt>=4&&ht<0.6)return{ok:false,why:`최근 1년 검증 ${Math.round(ht*100)}% — 성적 하락`,st};return{ok:true,st}}
 
 /* 전장: 큰 시간봉 흐름 */
 function battlefield(M){const out=[];for(const tf of['D','720','240','120','60']){const A=M[tf];if(!A||A.n<250)continue;const i=A.n-1;const ar=arrangement(A,i);const bk=A.st.big.k[i],bd=A.st.big.d[i],mk=A.st.mid.k[i],md=A.st.mid.d[i];
@@ -166,7 +166,7 @@ function evidence(M,s){const A=M[s.tf];const i=s.i;const L=s.long;const items=[]
  if(s.ctx.dTxt)add(s.kind.startsWith('R')?s.ctx.dCtr>=2:s.ctx.dTr>=2,'다중TF',`일봉 ${s.ctx.dTxt}`);
  // 책 공식 점검(문제9): 패턴 품질·배열별 필요한 힘·20이평 기울기·인접 이평 크로스 충격
  const f=s.f||{};
- if(s.kind.startsWith('R')){const q=f.clean6?'깔끔한 '+(L?'쌍바닥':'쌍봉')+'(두 '+(L?'바닥':'봉우리')+' 모두 '+(L?'과매도':'과매수')+' 밖·너비 충분)':f.tri?(s.pat.eagle?'독수리형 ':'')+(L?'쓰리바닥':'쓰리봉'):'애매한 '+(L?'쌍바닥':'쌍봉')+' — 책은 세 번째를 기다리라고 함';add(f.clean6||f.tri,'책 공식',q);
+ if(s.kind.startsWith('R')){const q=f.clean6?'깔끔한 '+(L?'쌍바닥':'쌍봉')+'(두 '+(L?'바닥':'봉우리')+' 모두 '+(L?'과매도':'과매수')+' 밖·너비 충분)':f.tri?(L?'쓰리바닥':'쓰리봉')+(s.pat.eagle?` — 세 번째가 ${L?'낮아짐':'높아짐'}: 위 파동이 ${L?'쌍바닥':'쌍봉'}을 만드는 중이면 독수리형`:''):'애매한 '+(L?'쌍바닥':'쌍봉')+' — 책은 세 번째를 기다리라고 함';add(f.clean6||f.tri,'책 공식',q);
   const dep=f.ctr>=5?'240까지 전체':f.ctr>=4?'120까지':f.ctr>=3?'60까지':null;add(!!f.turnOK,'책 공식',dep?`${dep} ${L?'역':'정'}배열 — 필요한 힘 ${f.turnOK?'충족 → 추세 전환 가능':'부족 → '+(L?'반등':'눌림')+'까지만'}`:`${L?'역':'정'}배열 아님 — 배열 조건 부담 없음`)}
  else{add(!!f.sl20,'책 공식',`20이평 ${f.sl20?(L?'상승':'하락')+' 중 — 지속 공식 신뢰도↑':'기울기 반대 — 지속 공식 신뢰도↓'}`);add(!!f.full,'책 공식',f.full?`240까지 전체 ${L?'정':'역'}배열`:'전체 배열 아님')}
  const pairs=[[5,20],[20,60],[60,120],[120,240]];for(const[a,b]of pairs){for(let j=i;j>=i-2;j--){const x1=A.ma[a][j]-A.ma[b][j],x0=A.ma[a][j-1]-A.ma[b][j-1];if(x1*x0<0){const gc=x1>0;add(gc!==L,'책 공식',`${a}-${b}이평 ${gc?'골든':'데드'}크로스 직후 — 주가충격(일시 ${gc?'눌림':'반등'}) 주의`);j=-1e9}}}
@@ -189,7 +189,7 @@ function decide(M,opt={}){const now=opt.now||Date.now();const live=[],ref=[];con
  return{mode,best,live,ref,pend,bf:battlefield(M)}}
 
 /* 계획(문제2·7): 한 번 낸 계획은 손절·목표·시간 만료 전까지 유지, 끝난 뒤 쉬는 시간 */
-function newPlan(s){return{id:s.id+'@'+s.T,setup:s.id,name:s.name,tf:s.tf,long:s.long,T:s.T,entry:s.entry,sl:s.sl,tp:s.tp,tpLab:s.tpLab,rr:s.rr,st:s.g&&s.g.st,expire:s.T+s.H*MS[s.tf],state:'open'}}
+function newPlan(s){return{id:s.id+'@'+s.T,setup:s.id,name:s.name,tf:s.tf,long:s.long,T:s.T,entry:s.entry,sl:s.sl,tp:s.tp,tpLab:s.tpLab,rr:s.rr,st:s.g&&s.g.st,expire:s.T+(s.H-2)*MS[s.tf],state:'open'}}
 function stepPlan(P,bar){if(!P||P.state!=='open')return null;const L=P.long;if(L?bar.l<=P.sl:bar.h>=P.sl){P.state='closed';P.out='sl';P.R=-1;P.closeT=bar.t;return'sl'}
  if(L?bar.h>=P.tp:bar.l<=P.tp){P.state='closed';P.out='tp';P.R=P.rr;P.closeT=bar.t;return'tp'}if(bar.t>=P.expire){P.state='closed';P.out='time';P.R=(L?bar.c-P.entry:P.entry-bar.c)/Math.abs(P.entry-P.sl);P.closeT=bar.t;return'time'}return null}
 function cooldownAfter(P){return P.closeT+(P.out==='sl'?3:1)*MS[P.tf]}

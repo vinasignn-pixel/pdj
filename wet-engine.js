@@ -87,124 +87,96 @@ function volNodes(A,i,N=200){const s=Math.max(0,i-N+1),b=A.b;let lo=Infinity,hi=
 function lastSwing(A,i,long,look=60){let best=null;for(let j=Math.max(2,i-look);j<i-1;j++){const b=A.b;const isH=b[j].h>=b[j-1].h&&b[j].h>=b[j-2].h&&b[j].h>=b[j+1].h&&b[j].h>=(b[j+2]?b[j+2].h:0);const isL=b[j].l<=b[j-1].l&&b[j].l<=b[j-2].l&&b[j].l<=b[j+1].l&&b[j].l<=(b[j+2]?b[j+2].l:Infinity);
   if(long&&isH&&b[j].h>A.c[i]&&(!best||b[j].h<best))best=b[j].h;if(!long&&isL&&b[j].l<A.c[i]&&(!best||b[j].l>best))best=b[j].l}return best}
 
-/* 한 시간봉을 기준차트로 놓고 한 방향 셋업을 평가 */
-function evalKey(M,tf,long,opt){const A=M[tf];if(!A)return null;const i=A.n-1;const px=A.c[i],at=A.atr[i];if(!isFinite(at))return null;
- const ar=arrangement(A,i);const big=waveState(A,'big',i,long),mid=waveState(A,'mid',i,long),sml=waveState(A,'small',i,long);
- const opp={big:waveState(A,'big',i,!long),mid:waveState(A,'mid',i,!long)};
- const why=[],warn=[];const sc={wave:0,ma:0,mtf:0,vol:0,sr:0,energy:0};let src=null,reachLo,reachHi,lvl='',pat=null;
- const S=long?1:-1;const m=p=>A.ma[p][i];const trend=long?ar.up:ar.dn,counter=long?ar.dn:ar.up;
- // ① 힘의 근원: 어떤 파동에서 어떤 바닥/천장이 나왔는가
- const pick=(ws,name)=>{if(ws.n>=3||(ws.n===2&&ws.clean))return true;return false};
- if(pick(big,'big')){src='big';pat=big}else if(pick(mid,'mid')){src='mid';pat=mid}else if(pick(sml,'small')){src='small';pat=sml}
- const dirTxt=long?'바닥':'천장';
- if(!src){return{tf,long,ok:false,reason:`${NAME[tf]} 깔끔한 ${dirTxt} 패턴 없음 (대파동 ${big.txt||'-'}, 중파동 ${mid.txt||'-'})`,ar,big,mid,sml,px,at}}
- const wn={big:'대파동',mid:'중파동',small:'소파동'}[src];
- // 형성 중(예측) 패턴: 아직 교차 전이지만 바닥(천장)이 높아지며(낮아지며) 꺾이는 중
- const forming=pat.open;if(forming&&!pat.turning)return{tf,long,ok:false,reason:`${NAME[tf]} ${wn} ${pat.txt} — 아직 꺾이지 않음`,ar,big,mid,sml,px,at};
- // ② 배열 상태별 추세 전환 조건(책 5장): 역배열 깊이에 따라 필요한 힘이 다르다
- let need,have=0;const pw={small:1,mid:2,big:3}[src]+(pat.triple?1:0)+(pat.div&&src==='big'?1:0);
- if(counter>=5)need=4;else if(counter>=4)need=3;else if(counter>=3)need=2;else need=1;
- const maDB=(()=>{const T5=maTurns(A.ma[5],i,40).filter(t=>t.dn===long);if(T5.length<2)return false;const a=T5[T5.length-2],b=T5[T5.length-1];return long?b.v>a.v:b.v<a.v})();
- if(maDB){have=Math.max(pw,4);why.push(`5이평 ${long?'쌍바닥':'쌍봉'}`)}else have=pw;
- const isTurn=have>=need;
- // ③ 도달 범위
- if(src==='small'){const gap=Math.abs(px-ar.m10)/at;const steep=Math.abs(A.ma[20][i]-A.ma[20][i-5])/at>1.2;reachLo=10;reachHi=(gap>1.5||steep||!pat.firstVolSpike)?10:20;if(pat.triple)reachHi=20}
- else if(src==='mid'){reachLo=20;const bigOS=long?big.k<20:big.k>80;reachHi=(pat.triple||(!bigOS&&(long?big.k>big.d:big.k<big.d)))?60:20}
- else{reachLo=60;const wide=(pat.base[0].e-pat.base[0].s+1)>=8;reachHi=(pat.triple||(pat.clean&&wide))?120:60}
- // 이미 추세 방향으로 정배열(롱)/역배열(숏)이면 '눌림/되돌림 후 추세 지속'
- const cont=trend>=3&&(long?px>ar.m60:px<ar.m60);
- const tgtMA=p=>A.ma[p][i];let tp1=tgtMA(reachLo),tp2=tgtMA(reachHi);
- if(cont||(long?tp1<=px:tp1>=px)){const sw=lastSwing(A,i,long,80);if(sw){tp1=sw}const sw2=lastSwing(A,i,long,200);tp2=sw2&&(long?sw2>tp1:sw2<tp1)?sw2:tp1+S*1.5*at}
- if(long?tp2<tp1:tp2>tp1)tp2=tp1;
- // ④ 에너지 잔량(문제1): 이미 목표 도달 / 하나 작은 파동의 반대 패턴 완성 / 패턴이 너무 오래됨
- const smaller={big:'mid',mid:'small',small:null}[src];let spent=null;
- if(smaller){const os=waveState(A,smaller,i,!long);if(pat.age>0&&os.n>=2&&os.clean&&os.base[0].s>pat.base[pat.base.length-1].e)spent=`하나 작은 ${smaller==='mid'?'중파동':'소파동'}에서 반대 ${long?'쌍봉':'쌍바닥'} 완성 → ${wn} 힘 소진`}
- if(!spent&&(long?px>=tp2-0.2*at:px<=tp2+0.2*at))spent=`이미 도달 목표(${fmt(tp2)}) 근처`;
- if(!spent&&pat.age>TREND_BARS[src]*1.5)spent=`${wn} 패턴 후 ${pat.age}봉 경과(${TREND_BARS[src]}봉 기준) → 늦음`;
- // 반대 방향 에너지가 아직 살아있으면(대파동이 반대로 강하게 진행 중) 감점
- const oppBig=opp.big;const oppAlive=oppBig.n>=2&&oppBig.clean&&oppBig.age>0&&oppBig.age<TREND_BARS.big&&!big.cross;
- // ⑤ 진입: 하나 작은 파동의 2파 눌림 = 기준차트 5~10이평(이격 작으면 20이평) 구간, 현재가 근처만
- const gapS=Math.abs(ar.m5-ar.m20)/at;let zHi,zLo;
- if(long){zHi=Math.min(px,Math.max(ar.m5,ar.m10));zLo=gapS<1?Math.min(ar.m10,ar.m20):Math.min(ar.m5,ar.m10)}else{zLo=Math.max(px,Math.min(ar.m5,ar.m10));zHi=gapS<1?Math.max(ar.m10,ar.m20):Math.max(ar.m5,ar.m10)}
- if(long&&zLo>zHi){zLo=zHi-0.3*at}if(!long&&zHi<zLo){zHi=zLo+0.3*at}
- let entry=long?Math.max(zLo,Math.min(zHi,px-0.25*at)):Math.min(zHi,Math.max(zLo,px+0.25*at));
- const dist=Math.abs(entry-px)/at;
- // 독수리형/거래량 지지가 있으면 그 지지대를 진입가로
- const nodes=volNodes(A,i);const nearN=nodes.filter(nd=>long?nd.px<px&&nd.px>px-1.2*at:nd.px>px&&nd.px<px+1.2*at).sort((a,b)=>Math.abs(a.px-px)-Math.abs(b.px-px))[0];
- if(nearN&&(long?nearN.px<entry:nearN.px>entry)&&Math.abs(nearN.px-px)/at<=1.0){entry=nearN.px+S*0.05*at;sc.sr+=6;why.push(`진입가 ${fmt(entry)} = 매물대(${fmt(nearN.px)})`)}
- // ⑥ 손절: 패턴 저점(고점) 너머 + 피날레 파동 여유(0.35 ATR), 최소 0.7 ATR
- let sl=pat.lowPx-S*0.35*at;if(Math.abs(entry-sl)<0.7*at)sl=entry-S*0.7*at;const risk=Math.abs(entry-sl);
- // 익절1은 하나 아래 시간봉 저항(매물대)이 더 가까우면 그것부터
- const dn=DOWN[tf];if(dn&&M[dn]){const B=M[dn],j=B.n-1;const nd2=volNodes(B,j).filter(nd=>long?nd.px>entry+0.6*risk&&nd.px<tp1:nd.px<entry-0.6*risk&&nd.px>tp1).sort((a,b)=>Math.abs(a.px-entry)-Math.abs(b.px-entry))[0];if(nd2){tp1=nd2.px-S*0.05*at;why.push(`1차 익절은 ${NAME[dn]} 매물대(${fmt(nd2.px)}) 먼저`)}}
- const rr1=Math.abs(tp1-entry)/risk,rr2=Math.abs(tp2-entry)/risk;
- // ── 점수(근거별) ──
- sc.wave=Math.min(30,(src==='big'?18:src==='mid'?13:8)+(pat.triple?6:0)+(pat.clean?4:0)+(pat.div?5:0)+(pat.grade&&pat.grade<=4?3:0)-(forming?4:0));
- why.unshift(`${NAME[tf]} ${wn} ${pat.txt}`+(pat.grade?` (강도 ${pat.grade}/6)`:''));
- // 이평: 추세 방향 배열·기울기·이평 바닥
- if(cont){sc.ma+=12;why.push(`${ar.txt} — ${long?'눌림 매수':'반등 매도'} 구간`)}else if(isTurn){sc.ma+=10;why.push(`${ar.txt}에서 필요한 힘 충족(추세 전환)`)}else{sc.ma+=2;warn.push(`${ar.txt} — 이 힘으론 추세 전환이 아니라 ${long?'반등':'눌림'}(목표 ${reachHi}이평까지만)`)}
- const rs=long?ar.rising:5-ar.rising;if(rs>=3){sc.ma+=5;why.push(`주요 이평 5개 중 ${rs}개가 ${long?'상승':'하락'}`)}
- if(maDB)sc.ma+=4;
- // 다중 시간봉: 한 차트 위 대·중파동, 반 차트 위 중파동(책: 도달 범위 확인)
- const U=M[UP[tf]],Hh=M[HALF[tf]];
- if(U){const j=U.n-1,ub=U.st.big,um=U.st.mid;const ubUp=ub.k[j]>ub.d[j],umUp=um.k[j]>um.d[j];const uar=arrangement(U,j);
-  const agree=(long?ubUp:!ubUp);if(agree){sc.mtf+=9;why.push(`위 차트(${NAME[UP[tf]]}) 대파동도 ${long?'상승':'하락'} 중`)}else{warn.push(`위 차트(${NAME[UP[tf]]}) 대파동은 ${long?'하락':'상승'} 중 — 역방향`)}
-  if(long?umUp:!umUp)sc.mtf+=4;
-  const uopp=waveState(U,'big',j,!long);if(uopp.n>=2&&uopp.clean&&uopp.age>=0&&uopp.age<10&&!agree){sc.mtf-=8;warn.push(`위 차트 대파동 깔끔한 ${long?'쌍봉':'쌍바닥'} 진행 중 — 큰 힘과 반대`)}
-  if((long?uar.dn:uar.up)>=4&&!isTurn){sc.mtf-=4}}
- if(Hh){const j=Hh.n-1,hm=Hh.st.mid;if(long?hm.k[j]>hm.d[j]:hm.k[j]<hm.d[j]){sc.mtf+=4;why.push(`반 차트 위(${NAME[HALF[tf]]}) 중파동이 같은 방향 → 목표까지 밀어줄 힘`)}}
- const Dn=M[dn];if(Dn){const j=Dn.n-1;const lb=waveState(Dn,'big',j,long);if(lb.n>=2&&(lb.clean||lb.triple)){sc.mtf+=4;why.push(`아래 차트(${NAME[dn]}) 대파동도 ${lb.txt}`)}}
- // 거래량
- if(pat.firstVolSpike){sc.vol+=6;why.push(`첫 ${dirTxt}에서 거래량 ${pat.vol1.toFixed(1)}배`)}
- const rv=A.rv[i];if(rv>=2&&(long?A.b[i].c>A.b[i].o:A.b[i].c<A.b[i].o)){sc.vol+=3}
- const lastVol=pat.base[pat.base.length-1].vol;if(pat.n>=2&&lastVol<pat.vol1)sc.vol+=2;
- // 지지·저항: 손절 뒤에 매물대가 있으면 가산
- const behind=nodes.filter(nd=>long?nd.px<entry&&nd.px>sl:nd.px>entry&&nd.px<sl);if(behind.length)sc.sr+=4;
- const block=nodes.filter(nd=>long?nd.px>entry+0.3*risk&&nd.px<tp1-0.3*risk:nd.px<entry-0.3*risk&&nd.px>tp1+0.3*risk).sort((a,b)=>b.w-a.w)[0];if(block&&block.w>2.5){sc.sr-=4;warn.push(`익절 전에 두꺼운 매물대(${fmt(block.px)})`)}
- // 에너지/위치
- if(!spent)sc.energy+=8;if(rr1>=1.2)sc.energy+=4;if(rr2>=2)sc.energy+=3;
- const gapE=(long?ar.m5-ar.m20:ar.m20-ar.m5)/at;if(!cont&&gapE<-3){sc.energy+=2}
- if(oppAlive){sc.energy-=6;warn.push(`반대 방향 대파동 힘이 아직 살아 있음`)}
- let total=Object.values(sc).reduce((a,b)=>a+b,0);total=Math.max(0,Math.min(100,Math.round(total)));
- const blocked=spent?spent:dist>1.2?`진입가가 현재가에서 ${dist.toFixed(1)} ATR 떨어짐 — 그 자리까지 기다림`:rr1<0.8?`손익비 부족(1차 ${rr1.toFixed(2)})`:risk>3*at?'손절폭이 너무 넓음':null;
- return{tf,long,ok:true,src,wn,pat,ar,big,mid,sml,cont,isTurn,need,have,reachLo,reachHi,entry,sl,tp1,tp2,risk,rr1,rr2,dist,sc,score:total,why,warn,blocked,forming,px,at,spent,ztop:zHi,zbot:zLo}}
-function fmt(x){return isFinite(x)?Math.round(x).toLocaleString('en-US'):'-'}
+/* ───── 셋업 카탈로그(책 공식 → 백테스트로 걸러낸 것) ─────
+ R1 대파동 바닥(천장) 패턴 → 하나 작은 중파동의 2파 눌림이 끝나는 교차에서 진입, 목표 60이평
+ R2 중파동 바닥(천장) 패턴 → 소파동 2파 끝 진입, 목표 20이평
+ C1 정배열(역배열)·캔들이 20이평 위(아래) → 중파동 교차에서 추세 지속 진입, 목표 직전 고점(저점)
+ C2 같은 조건에서 소파동 교차 */
+const KIND={R1:{src:'big',ent:'mid',tgt:60,wait:20,H:80,nm:'대파동 {p} → 중파동 2파 끝 진입'},R2:{src:'mid',ent:'small',tgt:20,wait:10,H:40,nm:'중파동 {p} → 소파동 2파 끝 진입'},C1:{w:'mid',H:40,nm:'{a}·20이평 {z} 중파동 {x} (추세 지속)'},C2:{w:'small',H:40,nm:'{a}·20이평 {z} 소파동 {x} (추세 지속)'}};
+const SET_TFS=['60','120','240','720'];
+const crossAt=(st,i,long)=>{const k=st.k[i],d=st.d[i],k1=st.k[i-1],d1=st.d[i-1];return long?(k>d&&k1<=d1):(k<d&&k1>=d1)};
+function lcIdx(A,T,ms){let lo=0,hi=A.b.length-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if(A.b[m].t+ms<=T){r=m;lo=m+1}else hi=m-1}return r}
+/* 문맥: 일봉 배열(반대 방향 역배열 깊이), 12H 중파동 방향 */
+function ctxOf(M,T,long){const o={};const D=M.D;if(D){const j=lcIdx(D,T,MS.D);if(j>=250){const ar=arrangement(D,j);o.dCtr=long?ar.dn:ar.up;o.dTr=long?ar.up:ar.dn;o.dBigWith=long?D.st.big.k[j]>D.st.big.d[j]:D.st.big.k[j]<D.st.big.d[j];o.dTxt=ar.txt}}
+ const H=M['720'];if(H){const j=lcIdx(H,T,MS['720']);if(j>=80)o.hMid=long?H.st.mid.k[j]>H.st.mid.d[j]:H.st.mid.k[j]<H.st.mid.d[j]}return o}
+/* 시간봉 tf의 i번째 봉 마감에서 새로 발생한 셋업들 */
+function detectAt(M,tf,i){const A=M[tf];if(!A||i<260)return[];const out=[];const at=A.atr[i],px=A.c[i];if(!isFinite(at))return out;const T=A.b[i].t+MS[tf];
+ for(const long of[true,false]){const S=long?1:-1;const cx=ctxOf(M,T,long);
+  // R1/R2
+  for(const kd of['R1','R2']){const K=KIND[kd];const st=A.st[K.src],s2=A.st[K.ent];if(!crossAt(s2,i,long))continue;
+   for(let i0=i-1;i0>=Math.max(260,i-K.wait);i0--){if(!crossAt(st,i0,long))continue;const ws=waveState(view(A,i0),K.src,i0,long);if(ws.n<2)break;const at0=A.atr[i0];const stopB=ws.lowPx-S*0.35*at0;
+    let saw=false,first=true,ext=long?Infinity:-Infinity,broke=false;for(let j=i0+1;j<i;j++){const pull=long?s2.k[j]<s2.d[j]:s2.k[j]>s2.d[j];if(pull){saw=true;ext=long?Math.min(ext,A.b[j].l):Math.max(ext,A.b[j].h)}else if(saw){first=false;break}if(long?A.b[j].l<=stopB:A.b[j].h>=stopB){broke=true;break}}
+    if(!saw||!first||broke)break;ext=long?Math.min(ext,A.b[i].l):Math.max(ext,A.b[i].h);
+    const tgt=A.ma[K.tgt][i];if(long?tgt<=px+0.3*at:tgt>=px-0.3*at)break;const sl=ext-S*0.35*at;const risk=Math.abs(px-sl);if(risk<0.3*at)break;
+    const tag=(cx.dCtr>=2)?'dA':'dN';out.push({kind:kd,tf,long,tag,id:`${kd}-${tf}-${long?'L':'S'}-${tag}`,i,T,entry:px,sl,tp:tgt,tpLab:`${K.tgt}이평`,H:K.H,at,risk,rr:Math.abs(tgt-px)/risk,pat:ws,ctx:cx,i0,name:K.nm.replace('{p}',ws.txt)});break}}
+  // C1/C2
+  const ar=arrangement(A,i);const tr=long?ar.up:ar.dn;if(tr>=3&&(long?px>ar.m20:px<ar.m20)){for(const kd of['C1','C2']){const K=KIND[kd];const st=A.st[K.w];if(!crossAt(st,i,long))continue;const ws=waveState(view(A,i),K.w,i,long);const last=ws.base[ws.n-1];if(!last)continue;
+    const sl=last.px-S*0.35*at;const risk=Math.abs(px-sl);if(risk<0.3*at)continue;let tg=long?-Infinity:Infinity;for(let j=i-60;j<i;j++)tg=long?Math.max(tg,A.b[j].h):Math.min(tg,A.b[j].l);if(long?tg<=px+0.3*at:tg>=px-0.3*at)continue;
+    const tag=cx.hMid?'h':'n';out.push({kind:kd,tf,long,tag,id:`${kd}-${tf}-${long?'L':'S'}-${tag}`,i,T,entry:px,sl,tp:tg,tpLab:'직전 '+(long?'고점':'저점'),H:K.H,at,risk,rr:Math.abs(tg-px)/risk,pat:ws,ctx:cx,name:K.nm.replace('{a}',ar.txt).replace('{z}',long?'위':'아래').replace('{x}',long?'골든크로스':'데드크로스')})}}}
+ return out}
+/* 결과 판정(백테스트·사이트 공용): 진입 다음 봉부터 손절/목표/시간 */
+function outcome(A,s){const L=s.long;let j;for(j=s.i+1;j<Math.min(A.n,s.i+s.H);j++){const b=A.b[j];if(L?b.l<=s.sl:b.h>=s.sl)return{out:'sl',j,R:-1};if(L?b.h>=s.tp:b.l<=s.tp)return{out:'tp',j,R:s.rr}}
+ if(j>=A.n)return{out:'open',j:A.n-1};const R=(L?A.c[j-1]-s.entry:s.entry-A.c[j-1])/s.risk;return{out:'time',j,R}}
+/* 예비 신호(문제5: 확정 전에 미리 알림) — 패턴은 나왔고 작은 파동 눌림 중 / 두 번째 바닥이 형성 중 */
+function pendingAt(M,tf){const A=M[tf];const i=A.n-1;const out=[];if(i<260)return out;
+ for(const long of[true,false]){const S=long?1:-1;
+  for(const kd of['R1','R2']){const K=KIND[kd];const st=A.st[K.src],s2=A.st[K.ent];
+   for(let i0=i;i0>=Math.max(260,i-K.wait);i0--){if(!crossAt(st,i0,long))continue;const ws=waveState(view(A,i0),K.src,i0,long);if(ws.n<2)break;const pull=long?s2.k[i]<s2.d[i]:s2.k[i]>s2.d[i];
+    if(pull)out.push({kind:kd,tf,long,stage:'2파 눌림 중',txt:`${NAME[tf]} ${K.src==='big'?'대파동':'중파동'} ${ws.txt} 완성 → ${K.ent==='mid'?'중파동':'소파동'} 눌림이 끝나는(${long?'골든':'데드'}크로스) 봉 마감에 진입`,low:ws.lowPx});break}
+   const ws=waveState(A,K.src,i,long);if(ws.open&&ws.n>=2&&ws.turning&&ws.base[ws.n-1].ext!==undefined){const hl=long?ws.base[ws.n-1].ext>ws.base[ws.n-2].ext+2:ws.base[ws.n-1].ext<ws.base[ws.n-2].ext-2;if(hl)out.push({kind:kd,tf,long,stage:'패턴 형성 중',txt:`${NAME[tf]} ${K.src==='big'?'대파동':'중파동'} ${long?'두 번째 바닥이 높게':'두 번째 봉우리가 낮게'} 형성 중(예측) — 아직 교차 전`,low:ws.lowPx})}}}
+ return out}
 
-/* 확률 보정표: 백테스트 점수 구간별 '1차 익절이 손절보다 먼저' 비율. calibrate()로 갱신 */
-let CAL=[[0,0.30],[40,0.40],[50,0.50],[60,0.58],[70,0.66],[80,0.72],[90,0.78]];
-function prob(score){let p=CAL[0][1];for(const[s,q]of CAL)if(score>=s)p=q;return p}
+/* 백테스트 통계표(셋업별 과거 성적). bt.html에서 계산해 갱신한다. [n, 목표도달률, 평균R, 검증n, 검증도달률, 검증평균R] */
+let STATS={};
+function statOf(id){return STATS[id]||null}
+const POLICY={minHit:0.7,minN:12,minR:0.05};
+function grade(s){const st=statOf(s.id);if(!st)return{ok:false,why:'과거 표본 없음',st:null};const[n,h,R,nt,ht,Rt]=st;
+ if(n<POLICY.minN)return{ok:false,why:`과거 표본 ${n}건 — 판단하기엔 적음`,st};if(h<POLICY.minHit)return{ok:false,why:`과거 목표 도달 ${Math.round(h*100)}% — 70% 미만`,st};if(R<POLICY.minR)return{ok:false,why:`과거 평균 손익 ${R.toFixed(2)}R — 기대값 부족`,st};if(nt>=4&&ht<0.6)return{ok:false,why:`최근 1년 검증 ${Math.round(ht*100)}% — 성적 하락`,st};return{ok:true,st}}
 
-/* 전장 파악: 큰 시간봉 흐름 */
-function battlefield(M){const out=[];for(const tf of['D','720','240','60']){const A=M[tf];if(!A)continue;const i=A.n-1;const ar=arrangement(A,i);const bk=A.st.big.k[i],bd=A.st.big.d[i];out.push({tf,ar,bigUp:bk>bd,bigK:bk})}return out}
+/* 전장: 큰 시간봉 흐름 */
+function battlefield(M){const out=[];for(const tf of['D','720','240','120','60']){const A=M[tf];if(!A||A.n<250)continue;const i=A.n-1;const ar=arrangement(A,i);const bk=A.st.big.k[i],bd=A.st.big.d[i],mk=A.st.mid.k[i],md=A.st.mid.d[i];
+  const bl=waveState(A,'big',i,true),bs=waveState(A,'big',i,false);out.push({tf,ar,bigUp:bk>bd,bigK:bk,midUp:mk>md,midK:mk,botTxt:bl.txt,topTxt:bs.txt})}return out}
 
-/* 전체 판단 */
-function decide(M,opt={}){const cands=[];for(const tf of(opt.keys||KEYS)){if(!M[tf])continue;for(const long of[true,false]){const r=evalKey(M,tf,long,opt);if(r)cands.push(r)}}
- const ok=cands.filter(x=>x.ok);ok.forEach(x=>x.p=prob(x.score));
- // 기준차트: 점수 높은 것, 동점이면 큰 시간봉(책: 깔끔하게 보이는 차트 = 힘의 근원)
- const ord=tf=>KEYS.indexOf(tf);ok.sort((a,b)=>(b.score-a.score)||(ord(b.tf)-ord(a.tf)));
- const live=ok.filter(x=>!x.blocked);const best=live[0]||null;const top=ok[0]||null;
- const minP=opt.minP??0.7;const bf=battlefield(M);
- let verdict,mode;if(best&&best.p>=minP){mode=best.long?'long':'short';verdict=`${best.long?'롱':'숏'} — ${NAME[best.tf]} 기준`}else{mode='wait';verdict='관망'}
- // 반대 방향 동시 후보가 비슷한 점수면 관망(애매하면 놓아준다)
- if(best&&mode!=='wait'){const rival=live.find(x=>x.long!==best.long);if(rival&&rival.score>=best.score-6){mode='wait';verdict='관망 — 양방향 근거가 비슷함';}}
- return{mode,verdict,best,top,cands,bf,minP}}
+/* 근거 체크리스트(문제9: 스토캐만이 아니라 이평·거래량·매물대·다중시간봉) */
+function evidence(M,s){const A=M[s.tf];const i=s.i;const L=s.long;const items=[];const ar=arrangement(A,i);const at=s.at;
+ const add=(ok,cat,txt)=>items.push({ok,cat,txt});
+ add(true,'파동',`${NAME[s.tf]} ${s.pat.txt}`+(s.pat.grade?` · 모양 강도 ${s.pat.grade}/6(1이 가장 강함)`:''));
+ add((L?ar.up:ar.dn)>=3||((L?ar.dn:ar.up)>=2&&s.kind.startsWith('R')),'이평',`${NAME[s.tf]} ${ar.txt}`+(s.kind.startsWith('R')?` — ${L?'역배열 속 반등':'정배열 속 눌림'} 구간(목표 ${s.tpLab})`:''));
+ const rs=L?ar.rising:5-ar.rising;add(rs>=3,'이평',`주요 이평 5개 중 ${rs}개가 ${L?'상승':'하락'} 중`);
+ const T5=maTurns(A.ma[5],i,40).filter(t=>t.dn===L);if(T5.length>=2){const a=T5[T5.length-2],b=T5[T5.length-1];const db=L?b.v>a.v:b.v<a.v;add(db,'이평',`5이평 ${L?'저점':'고점'} ${db?(L?'높아짐(5이평 쌍바닥)':'낮아짐(5이평 쌍봉)'):(L?'아직 낮아지는 중':'아직 높아지는 중')}`)}
+ const gap=Math.abs(ar.m20-ar.m60)/at;add(gap<4,'이평',`20-60이평 이격 ${gap.toFixed(1)} ATR`+(gap>=4?' — 크게 벌어져 횡보·되돌림 가능':''));
+ if(s.pat.vol1)add(s.pat.firstVolSpike,'거래량',`첫 ${L?'바닥':'봉우리'} 거래량 ${s.pat.vol1.toFixed(1)}배`+(s.pat.firstVolSpike?'':' — 터지지 않음(힘 약함)'));
+ const rv=A.rv[i];add(rv>=1,'거래량',`진입 봉 거래량 ${rv.toFixed(1)}배`);
+ const nodes=volNodes(A,i);const sup=nodes.filter(n=>L?n.px<s.entry&&n.px>s.sl:n.px>s.entry&&n.px<s.sl);add(sup.length>0,'매물대',sup.length?`손절선 안쪽에 매물대 ${sup.map(n=>fmt(n.px)).join(', ')} (받쳐 줌)`:'진입~손절 사이 받쳐 줄 매물대 없음');
+ const blk=nodes.filter(n=>L?n.px>s.entry+0.3*s.risk&&n.px<s.tp:n.px<s.entry-0.3*s.risk&&n.px>s.tp).sort((a,b)=>b.w-a.w)[0];add(!blk||blk.w<2.5,'매물대',blk?`목표 전 매물대 ${fmt(blk.px)}(두께 ${blk.w.toFixed(1)})`+(blk.w>=2.5?' — 막힐 수 있음':''):'목표까지 큰 매물대 없음');
+ const U=M[UP[s.tf]];if(U){const j=lcIdx(U,s.T,MS[UP[s.tf]]);if(j>80){const up=U.st.big.k[j]>U.st.big.d[j];add(L?up:!up,'다중TF',`위 차트 ${NAME[UP[s.tf]]} 대파동 ${up?'상승':'하락'} 중`)}}
+ const Hh=M[HALF[s.tf]];if(Hh){const j=lcIdx(Hh,s.T,MS[HALF[s.tf]]);if(j>80){const up=Hh.st.mid.k[j]>Hh.st.mid.d[j];add(L?up:!up,'다중TF',`반 차트 위 ${NAME[HALF[s.tf]]} 중파동 ${up?'상승':'하락'} — ${(L?up:!up)?'목표까지 밀어 줄 힘':'목표 전 막힐 수 있음'}`)}}
+ if(s.ctx.dTxt)add(s.kind.startsWith('R')?s.ctx.dCtr>=2:s.ctx.dTr>=2,'다중TF',`일봉 ${s.ctx.dTxt}`);
+ return items}
 
-/* 계획 상태 머신(사이트·백테스트 공용): 판단이 10분마다 뒤집히지 않도록 한 번 낸 계획은 무효화 전까지 유지 */
-function newPlan(r,T,execMs){return{id:T+':'+r.tf+':'+(r.long?'L':'S'),T,tf:r.tf,long:r.long,entry:r.entry,sl:r.sl,tp1:r.tp1,tp2:r.tp2,score:r.score,p:r.p,state:'armed',expire:T+Math.max(8*execMs,4*MS[r.tf]),why:r.why.slice(0,6),warn:r.warn.slice(0,4),src:r.wn+' '+r.pat.txt,reach:r.reachHi}}
-/* 15분봉 하나로 계획 진행. 반환: 이벤트 문자열 또는 null */
-function stepPlan(P,bar){if(!P||P.state==='closed')return null;const L=P.long;
- if(P.state==='armed'){if(bar.t>=P.expire){P.state='closed';P.out='expired';return'expired'}
-  if(L?bar.l<=P.entry:bar.h>=P.entry){P.state='open';P.fillT=bar.t;P.stop=P.sl;P.half=false}else return null}
- if(P.state==='open'){const hitSL=L?bar.l<=P.stop:bar.h>=P.stop;const hitT1=L?bar.h>=P.tp1:bar.l<=P.tp1;const hitT2=L?bar.h>=P.tp2:bar.l<=P.tp2;
-  if(hitSL){P.state='closed';P.closeT=bar.t;const rr=P.half?0.5*Math.abs(P.tp1-P.entry)/Math.abs(P.entry-P.sl):0;P.R=P.half?rr:-1;P.out=P.half?'tp1+be':'sl';return P.out}
-  if(!P.half&&hitT1){P.half=true;P.stop=P.entry;P.tp1T=bar.t}
-  if(P.half&&hitT2){P.state='closed';P.closeT=bar.t;const r1=Math.abs(P.tp1-P.entry)/Math.abs(P.entry-P.sl),r2=Math.abs(P.tp2-P.entry)/Math.abs(P.entry-P.sl);P.R=0.5*r1+0.5*r2;P.out='tp2';return'tp2'}
-  if(P.half)return'tp1'}
- return null}
+/* 최종 판단: 최근 마감봉에서 발생했고 아직 유효한 셋업 중 통과한 것 */
+function decide(M,opt={}){const now=opt.now||Date.now();const live=[],ref=[];const lb=opt.lookback||2;
+ for(const tf of SET_TFS){const A=M[tf];if(!A||A.n<270)continue;const n=A.n;
+  for(let i=n-1;i>=n-1-lb;i--){for(const s of detectAt(M,tf,i)){const o=outcome(A,s);if(o.out!=='open')continue;// 이미 끝난 셋업 제외
+    const px=A.c[n-1];const moved=(s.long?px-s.entry:s.entry-px)/s.at;if(moved>0.6){s.missed=true}
+    const g=grade(s);s.g=g;s.ev=evidence(M,s);s.age=n-1-i;(g.ok&&!s.missed?live:ref).push(s)}}}
+ const pend=[];for(const tf of SET_TFS)if(M[tf]&&M[tf].n>=270)pend.push(...pendingAt(M,tf));
+ const pr=s=>s.g&&s.g.st?s.g.st[1]*Math.max(0,s.g.st[2]+0.5):0;live.sort((a,b)=>pr(b)-pr(a)||SET_TFS.indexOf(b.tf)-SET_TFS.indexOf(a.tf));
+ let best=live[0]||null;let mode=best?(best.long?'long':'short'):'wait';
+ if(best){const rival=live.find(x=>x.long!==best.long);if(rival){mode='wait';best=null}}
+ return{mode,best,live,ref,pend,bf:battlefield(M)}}
+
+/* 계획(문제2·7): 한 번 낸 계획은 손절·목표·시간 만료 전까지 유지, 끝난 뒤 쉬는 시간 */
+function newPlan(s){return{id:s.id+'@'+s.T,setup:s.id,name:s.name,tf:s.tf,long:s.long,T:s.T,entry:s.entry,sl:s.sl,tp:s.tp,tpLab:s.tpLab,rr:s.rr,st:s.g&&s.g.st,expire:s.T+s.H*MS[s.tf],state:'open'}}
+function stepPlan(P,bar){if(!P||P.state!=='open')return null;const L=P.long;if(L?bar.l<=P.sl:bar.h>=P.sl){P.state='closed';P.out='sl';P.R=-1;P.closeT=bar.t;return'sl'}
+ if(L?bar.h>=P.tp:bar.l<=P.tp){P.state='closed';P.out='tp';P.R=P.rr;P.closeT=bar.t;return'tp'}if(bar.t>=P.expire){P.state='closed';P.out='time';P.R=(L?bar.c-P.entry:P.entry-bar.c)/Math.abs(P.entry-P.sl);P.closeT=bar.t;return'time'}return null}
+function cooldownAfter(P){return P.closeT+(P.out==='sl'?3:1)*MS[P.tf]}
 
 /* 바 배열 → 상위 시간봉 묶기 */
 function resample(b,ms){const out=[];let cur=null;for(const x of b){const t=Math.floor(x.t/ms)*ms;if(!cur||cur.t!==t){cur={t,o:x.o,h:x.h,l:x.l,c:x.c,v:x.v};out.push(cur)}else{if(x.h>cur.h)cur.h=x.h;if(x.l<cur.l)cur.l=x.l;cur.c=x.c;cur.v+=x.v}}return out}
 
+function fmt(x){return isFinite(x)?Math.round(x).toLocaleString('en-US'):'-'}
 function view(A,i){const o=Object.create(A);o.n=i+1;return o}
-G.WET={view,MS,NAME,UP,HALF,DOWN,KEYS,analyzeTF,arrangement,waveState,evalKey,decide,battlefield,newPlan,stepPlan,resample,volNodes,prob,setCal:c=>{CAL=c},getCal:()=>CAL,fmt};
+G.WET={view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
 })(typeof window!=='undefined'?window:globalThis);
 if(typeof module!=='undefined')module.exports=globalThis.WET;

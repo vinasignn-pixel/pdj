@@ -138,8 +138,8 @@ function outcome(A,s){const L=s.long;const fee=FEE*s.entry/s.risk;let j;for(j=s.
  if(j>=A.n)return{out:'open',j:A.n-1};const R=(L?A.c[j-1]-s.entry:s.entry-A.c[j-1])/s.risk-fee;return{out:'time',j,R}}
 /* 예비 신호(문제5: 확정 전에 미리 알림) — 패턴은 나왔고 작은 파동 눌림 중 / 두 번째 바닥이 형성 중 */
 function pendingAt(M,tf){const A=M[tf];const i=A.n-1;const out=[];if(i<260)return out;
- for(const long of[true,false]){const S=long?1:-1;const cx=ctxOf(M,A.b[i].t+MS[tf],long);const tg=(cx.dCtr>=2)?'dA':'dN';
-  for(const kd of['R1','R2']){const K=KIND[kd];const st=A.st[K.src],s2=A.st[K.ent];
+ for(const long of[true,false]){const S=long?1:-1;const cx=ctxOf(M,A.b[i].t+MS[tf],long);const u=SHORT[tf]?upCtx(M,tf,A.b[i].t+MS[tf],long):{};
+  for(const kd of['R1','R2']){const tg=tagOf(kd,tf,{},cx,u);const K=KIND[kd];const st=A.st[K.src],s2=A.st[K.ent];
    for(let i0=i;i0>=Math.max(260,i-K.wait);i0--){if(!crossAt(st,i0,long))continue;const ws=waveState(view(A,i0),K.src,i0,long);if(ws.n<2)break;const pull=long?s2.k[i]<s2.d[i]:s2.k[i]>s2.d[i];
     if(pull)out.push({kind:kd,tf,long,id:`${kd}-${tf}-${long?'L':'S'}-${tg}`,stage:'2파 눌림 중',txt:`${NAME[tf]} ${K.src==='big'?'대파동':'중파동'} ${ws.txt} 완성 → ${K.ent==='mid'?'중파동':'소파동'} 눌림이 끝나는(${long?'골든':'데드'}크로스) 봉 마감에 진입`,low:ws.lowPx});break}
    const ws=waveState(A,K.src,i,long);if(ws.open&&ws.n>=2&&ws.turning&&ws.base[ws.n-1].ext!==undefined){const hl=long?ws.base[ws.n-1].ext>ws.base[ws.n-2].ext+2:ws.base[ws.n-1].ext<ws.base[ws.n-2].ext-2;if(hl)out.push({kind:kd,tf,long,id:`${kd}-${tf}-${long?'L':'S'}-${tg}`,stage:'패턴 형성 중',txt:`${NAME[tf]} ${K.src==='big'?'대파동':'중파동'} ${long?'두 번째 바닥이 높게':'두 번째 봉우리가 낮게'} 형성 중(예측) — 아직 교차 전`,low:ws.lowPx})}}}
@@ -148,12 +148,15 @@ function pendingAt(M,tf){const A=M[tf];const i=A.n-1;const out=[];if(i<260)retur
 /* 백테스트 통계표(셋업별 과거 성적). bt.html에서 계산해 갱신한다. [n, 목표도달률, 평균R, 검증n, 검증도달률, 검증평균R] */
 let STATS={};
 function statOf(id){return STATS[id]||null}
-const POLICY={minHit:0.7,minN:12,minR:0.05};
-function grade(s){const st=statOf(s.id);if(!st)return{ok:false,why:'과거 표본 없음',st:null};const[n,h,R,nt,ht,Rt]=st;
- if(n<POLICY.minN)return{ok:false,why:`과거 표본 ${n}건 — 판단하기엔 적음`,st};if(h<POLICY.minHit)return{ok:false,why:`과거 목표 도달 ${Math.round(h*100)}% — ${Math.round(POLICY.minHit*100)}% 미만`,st};if(R<POLICY.minR)return{ok:false,why:`과거 평균 손익 ${R.toFixed(2)}R — 기대값 부족`,st};if(nt>=4&&ht<0.6)return{ok:false,why:`최근 1년 검증 ${Math.round(ht*100)}% — 성적 하락`,st};return{ok:true,st}}
+const POLICY={minHit:0.7,minN:12,minNShort:30,minR:0.05,B:{minHit:0.65,minN:30,minR:-0.10,minTest:0.6,minTestN:10}};
+/* A등급: 작전(목표 도달 70%↑·기대값 플러스). B등급: 단타 신호(5~30분, 도달률 65%↑·검증 60%↑, 이익은 작음) */
+function grade(s){const st=statOf(s.id);if(!st)return{ok:false,why:'과거 표본 없음',st:null};const[n,h,R,nt,ht,Rt]=st;const tf=s.id.split('-')[1];const sh=!!SHORT[tf];
+ const A=n>=(sh?POLICY.minNShort:POLICY.minN)&&h>=POLICY.minHit&&R>=POLICY.minR&&!(nt>=4&&ht<0.6);if(A)return{ok:true,tier:'A',st};
+ const P=POLICY.B;if(sh&&n>=P.minN&&h>=P.minHit&&R>=P.minR&&nt>=P.minTestN&&ht>=P.minTest&&Rt>=P.minR)return{ok:true,tier:'B',st};
+ if(n<(sh?POLICY.minNShort:POLICY.minN))return{ok:false,why:`과거 표본 ${n}건 — 판단하기엔 적음`,st};if(h<(sh?P.minHit:POLICY.minHit))return{ok:false,why:`과거 목표 도달 ${Math.round(h*100)}% — ${Math.round((sh?P.minHit:POLICY.minHit)*100)}% 미만`,st};if(R<(sh?P.minR:POLICY.minR))return{ok:false,why:`과거 평균 손익 ${R.toFixed(2)}R — 기대값 부족`,st};if(nt>=4&&ht<0.6)return{ok:false,why:`최근 검증 ${Math.round(ht*100)}% — 성적 하락`,st};return{ok:false,why:'검증 기간 표본 부족',st}}
 
 /* 전장: 큰 시간봉 흐름 */
-function battlefield(M){const out=[];for(const tf of['D','720','240','120','60']){const A=M[tf];if(!A||A.n<250)continue;const i=A.n-1;const ar=arrangement(A,i);const bk=A.st.big.k[i],bd=A.st.big.d[i],mk=A.st.mid.k[i],md=A.st.mid.d[i];
+function battlefield(M,tfs){const out=[];for(const tf of(tfs||['D','720','240','120','60'])){const A=M[tf];if(!A||A.n<250)continue;const i=A.n-1;const ar=arrangement(A,i);const bk=A.st.big.k[i],bd=A.st.big.d[i],mk=A.st.mid.k[i],md=A.st.mid.d[i];
   const bl=waveState(A,'big',i,true),bs=waveState(A,'big',i,false);out.push({tf,ar,bigUp:bk>bd,bigK:bk,midUp:mk>md,midK:mk,botTxt:bl.txt,topTxt:bs.txt})}return out}
 
 /* 근거 체크리스트(문제9: 스토캐만이 아니라 이평·거래량·매물대·다중시간봉) */
@@ -188,15 +191,15 @@ function decide(M,opt={}){const now=opt.now||Date.now();const live=[],ref=[];con
  for(const tf of SET_TFS){const A=M[tf];if(!A||A.n<270)continue;const n=A.n;
   for(let i=n-1;i>=n-1-lb;i--){for(const s of detectAt(M,tf,i)){const o=outcome(A,s);if(o.out!=='open')continue;// 이미 끝난 셋업 제외
     const px=A.c[n-1];const moved=(s.long?px-s.entry:s.entry-px)/s.at;if(moved>0.6){s.missed=true}
-    const g=grade(s);s.g=g;s.ev=evidence(M,s);s.age=n-1-i;(g.ok&&!s.missed?live:ref).push(s)}}}
+    const g=grade(s);if(g.ok&&g.tier==='B'&&opt.allowB===false){g.ok=false;g.why='단타 신호 꺼짐(작전만 보기)'}s.g=g;s.ev=evidence(M,s);s.age=n-1-i;(g.ok&&!s.missed?live:ref).push(s)}}}
  const pend=[];for(const tf of SET_TFS)if(M[tf]&&M[tf].n>=270)pend.push(...pendingAt(M,tf));
- const pr=s=>s.g&&s.g.st?s.g.st[1]*Math.max(0,s.g.st[2]+0.5):0;live.sort((a,b)=>pr(b)-pr(a)||SET_TFS.indexOf(b.tf)-SET_TFS.indexOf(a.tf));
+ const pr=s=>(s.g.tier==='A'?10:0)+(s.g&&s.g.st?s.g.st[1]*Math.max(0,s.g.st[2]+0.5):0);live.sort((a,b)=>pr(b)-pr(a)||SET_TFS.indexOf(b.tf)-SET_TFS.indexOf(a.tf));
  let best=live[0]||null;let mode=best?(best.long?'long':'short'):'wait';
- if(best){const rival=live.find(x=>x.long!==best.long);if(rival){mode='wait';best=null}}
+ if(best){const rival=live.find(x=>x.long!==best.long&&x.g.tier===best.g.tier);if(rival){mode='wait';best=null}}
  return{mode,best,live,ref,pend,bf:battlefield(M)}}
 
 /* 계획(문제2·7): 한 번 낸 계획은 손절·목표·시간 만료 전까지 유지, 끝난 뒤 쉬는 시간 */
-function newPlan(s){return{id:s.id+'@'+s.T,setup:s.id,name:s.name,tf:s.tf,long:s.long,T:s.T,entry:s.entry,sl:s.sl,tp:s.tp,tpLab:s.tpLab,rr:s.rr,st:s.g&&s.g.st,expire:s.T+(s.H-2)*MS[s.tf],state:'open'}}
+function newPlan(s){return{tier:(s.g&&s.g.tier)||'A',id:s.id+'@'+s.T,setup:s.id,name:s.name,tf:s.tf,long:s.long,T:s.T,entry:s.entry,sl:s.sl,tp:s.tp,tpLab:s.tpLab,rr:s.rr,st:s.g&&s.g.st,expire:s.T+(s.H-2)*MS[s.tf],state:'open'}}
 function stepPlan(P,bar){if(!P||P.state!=='open')return null;const L=P.long;const fee=FEE*P.entry/Math.abs(P.entry-P.sl);if(L?bar.l<=P.sl:bar.h>=P.sl){P.state='closed';P.out='sl';P.R=-1-fee;P.closeT=bar.t;return'sl'}
  if(L?bar.h>=P.tp:bar.l<=P.tp){P.state='closed';P.out='tp';P.R=P.rr-fee;P.closeT=bar.t;return'tp'}if(bar.t>=P.expire){P.state='closed';P.out='time';P.R=(L?bar.c-P.entry:P.entry-bar.c)/Math.abs(P.entry-P.sl)-fee;P.closeT=bar.t;return'time'}return null}
 function cooldownAfter(P){return P.closeT+(P.out==='sl'?3:1)*MS[P.tf]}
@@ -205,7 +208,7 @@ function cooldownAfter(P){return P.closeT+(P.out==='sl'?3:1)*MS[P.tf]}
 function resample(b,ms){const out=[];let cur=null;for(const x of b){const t=Math.floor(x.t/ms)*ms;if(!cur||cur.t!==t){cur={t,o:x.o,h:x.h,l:x.l,c:x.c,v:x.v};out.push(cur)}else{if(x.h>cur.h)cur.h=x.h;if(x.l<cur.l)cur.l=x.l;cur.c=x.c;cur.v+=x.v}}return out}
 
 function label(id){const[k,tf,d,tag]=id.split('-');const L=d==='L';const base={R1:`대파동 ${L?'바닥':'천장'} → 중파동 2파 끝`,R2:`중파동 ${L?'바닥':'천장'} → 소파동 2파 끝`,C1:`${L?'정배열 눌림':'역배열 반등'} · 중파동 교차`,C2:`${L?'정배열 눌림':'역배열 반등'} · 소파동 교차`,C3:`${L?'정배열':'역배열'} 20~60이평 사이 · 소파동 ${L?'저점상승 쌍바닥':'고점하락 쌍봉'}`,C4:`${L?'정배열':'역배열'} 20~60이평 사이 · 중파동 ${L?'쌍바닥':'쌍봉'}`}[k];
- const tg={dA:`일봉 ${L?'역배열':'정배열'}일 때`,dN:`일봉 ${L?'역배열':'정배열'} 아닐 때`}[tag]||(tag&&tag.length===2?`20이평 ${tag[0]==='s'?(L?'상승':'하락')+' 중':'기울기 반대'} · ${tag[1]==='F'?'240까지 전체 '+(L?'정배열':'역배열'):'부분 '+(L?'정배열':'역배열')}`:'');return`${NAME[tf]} ${base} ${L?'롱':'숏'}`+(tg?` (${tg})`:'')}
+ const tg=SHORT[tf]&&tag?`${tag[0]==='B'?'위 차트 대파동 같은 방향':'위 차트 대파동 아직 반대'} · ${tag[1]==='A'?'위 차트 반대 배열 뚜렷':tag[1]==='N'?'위 차트 반대 배열 약함':tag[1]==='s'?'20이평 '+(L?'상승':'하락')+' 중':'20이평 기울기 반대'}`:({dA:`일봉 ${L?'역배열':'정배열'}일 때`,dN:`일봉 ${L?'역배열':'정배열'} 아닐 때`})[tag]||(tag&&tag.length===2?`20이평 ${tag[0]==='s'?(L?'상승':'하락')+' 중':'기울기 반대'} · ${tag[1]==='F'?'240까지 전체 '+(L?'정배열':'역배열'):'부분 '+(L?'정배열':'역배열')}`:'');return`${NAME[tf]} ${base} ${L?'롱':'숏'}`+(tg?` (${tg})`:'')}
 function fmt(x){return isFinite(x)?Math.round(x).toLocaleString('en-US'):'-'}
 function view(A,i){const o=Object.create(A);o.n=i+1;return o}
 G.WET={SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};

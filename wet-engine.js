@@ -119,11 +119,11 @@ function outcome(A,s){const L=s.long;let j;for(j=s.i+1;j<Math.min(A.n,s.i+s.H);j
  if(j>=A.n)return{out:'open',j:A.n-1};const R=(L?A.c[j-1]-s.entry:s.entry-A.c[j-1])/s.risk;return{out:'time',j,R}}
 /* 예비 신호(문제5: 확정 전에 미리 알림) — 패턴은 나왔고 작은 파동 눌림 중 / 두 번째 바닥이 형성 중 */
 function pendingAt(M,tf){const A=M[tf];const i=A.n-1;const out=[];if(i<260)return out;
- for(const long of[true,false]){const S=long?1:-1;
+ for(const long of[true,false]){const S=long?1:-1;const cx=ctxOf(M,A.b[i].t+MS[tf],long);const tg=(cx.dCtr>=2)?'dA':'dN';
   for(const kd of['R1','R2']){const K=KIND[kd];const st=A.st[K.src],s2=A.st[K.ent];
    for(let i0=i;i0>=Math.max(260,i-K.wait);i0--){if(!crossAt(st,i0,long))continue;const ws=waveState(view(A,i0),K.src,i0,long);if(ws.n<2)break;const pull=long?s2.k[i]<s2.d[i]:s2.k[i]>s2.d[i];
-    if(pull)out.push({kind:kd,tf,long,stage:'2파 눌림 중',txt:`${NAME[tf]} ${K.src==='big'?'대파동':'중파동'} ${ws.txt} 완성 → ${K.ent==='mid'?'중파동':'소파동'} 눌림이 끝나는(${long?'골든':'데드'}크로스) 봉 마감에 진입`,low:ws.lowPx});break}
-   const ws=waveState(A,K.src,i,long);if(ws.open&&ws.n>=2&&ws.turning&&ws.base[ws.n-1].ext!==undefined){const hl=long?ws.base[ws.n-1].ext>ws.base[ws.n-2].ext+2:ws.base[ws.n-1].ext<ws.base[ws.n-2].ext-2;if(hl)out.push({kind:kd,tf,long,stage:'패턴 형성 중',txt:`${NAME[tf]} ${K.src==='big'?'대파동':'중파동'} ${long?'두 번째 바닥이 높게':'두 번째 봉우리가 낮게'} 형성 중(예측) — 아직 교차 전`,low:ws.lowPx})}}}
+    if(pull)out.push({kind:kd,tf,long,id:`${kd}-${tf}-${long?'L':'S'}-${tg}`,stage:'2파 눌림 중',txt:`${NAME[tf]} ${K.src==='big'?'대파동':'중파동'} ${ws.txt} 완성 → ${K.ent==='mid'?'중파동':'소파동'} 눌림이 끝나는(${long?'골든':'데드'}크로스) 봉 마감에 진입`,low:ws.lowPx});break}
+   const ws=waveState(A,K.src,i,long);if(ws.open&&ws.n>=2&&ws.turning&&ws.base[ws.n-1].ext!==undefined){const hl=long?ws.base[ws.n-1].ext>ws.base[ws.n-2].ext+2:ws.base[ws.n-1].ext<ws.base[ws.n-2].ext-2;if(hl)out.push({kind:kd,tf,long,id:`${kd}-${tf}-${long?'L':'S'}-${tg}`,stage:'패턴 형성 중',txt:`${NAME[tf]} ${K.src==='big'?'대파동':'중파동'} ${long?'두 번째 바닥이 높게':'두 번째 봉우리가 낮게'} 형성 중(예측) — 아직 교차 전`,low:ws.lowPx})}}}
  return out}
 
 /* 백테스트 통계표(셋업별 과거 성적). bt.html에서 계산해 갱신한다. [n, 목표도달률, 평균R, 검증n, 검증도달률, 검증평균R] */

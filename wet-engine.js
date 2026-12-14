@@ -164,8 +164,18 @@ function evidence(M,s){const A=M[s.tf];const i=s.i;const L=s.long;const items=[]
  const U=M[UP[s.tf]];if(U){const j=lcIdx(U,s.T,MS[UP[s.tf]]);if(j>80){const up=U.st.big.k[j]>U.st.big.d[j];add(L?up:!up,'다중TF',`위 차트 ${NAME[UP[s.tf]]} 대파동 ${up?'상승':'하락'} 중`)}}
  const Hh=M[HALF[s.tf]];if(Hh){const j=lcIdx(Hh,s.T,MS[HALF[s.tf]]);if(j>80){const up=Hh.st.mid.k[j]>Hh.st.mid.d[j];add(L?up:!up,'다중TF',`반 차트 위 ${NAME[HALF[s.tf]]} 중파동 ${up?'상승':'하락'} — ${(L?up:!up)?'목표까지 밀어 줄 힘':'목표 전 막힐 수 있음'}`)}}
  if(s.ctx.dTxt)add(s.kind.startsWith('R')?s.ctx.dCtr>=2:s.ctx.dTr>=2,'다중TF',`일봉 ${s.ctx.dTxt}`);
+ // 책 공식 점검(문제9): 패턴 품질·배열별 필요한 힘·20이평 기울기·인접 이평 크로스 충격
+ const f=s.f||{};
+ if(s.kind.startsWith('R')){const q=f.clean6?'깔끔한 '+(L?'쌍바닥':'쌍봉')+'(두 '+(L?'바닥':'봉우리')+' 모두 '+(L?'과매도':'과매수')+' 밖·너비 충분)':f.tri?(s.pat.eagle?'독수리형 ':'')+(L?'쓰리바닥':'쓰리봉'):'애매한 '+(L?'쌍바닥':'쌍봉')+' — 책은 세 번째를 기다리라고 함';add(f.clean6||f.tri,'책 공식',q);
+  const dep=f.ctr>=5?'240까지 전체':f.ctr>=4?'120까지':f.ctr>=3?'60까지':null;add(!!f.turnOK,'책 공식',dep?`${dep} ${L?'역':'정'}배열 — 필요한 힘 ${f.turnOK?'충족 → 추세 전환 가능':'부족 → '+(L?'반등':'눌림')+'까지만'}`:`${L?'역':'정'}배열 아님 — 배열 조건 부담 없음`)}
+ else{add(!!f.sl20,'책 공식',`20이평 ${f.sl20?(L?'상승':'하락')+' 중 — 지속 공식 신뢰도↑':'기울기 반대 — 지속 공식 신뢰도↓'}`);add(!!f.full,'책 공식',f.full?`240까지 전체 ${L?'정':'역'}배열`:'전체 배열 아님')}
+ const pairs=[[5,20],[20,60],[60,120],[120,240]];for(const[a,b]of pairs){for(let j=i;j>=i-2;j--){const x1=A.ma[a][j]-A.ma[b][j],x0=A.ma[a][j-1]-A.ma[b][j-1];if(x1*x0<0){const gc=x1>0;add(gc!==L,'책 공식',`${a}-${b}이평 ${gc?'골든':'데드'}크로스 직후 — 주가충격(일시 ${gc?'눌림':'반등'}) 주의`);j=-1e9}}}
  return items}
 
+/* 진행 중 계획의 힘 소진 경고: 하나 작은 파동이 반대 패턴(롱이면 고점 낮아지는 쌍봉)을 만들었는가 */
+function exhaustion(M,P){const A=M[P.tf];if(!A)return null;const w={R1:'mid',R2:'small',C1:'mid',C2:'small',C3:'small',C4:'mid'}[P.setup.split('-')[0]];const st=A.st[w];const L=P.long;let j0=lcIdx(A,P.T,MS[P.tf]);if(j0<0)return null;
+ const pk=[];let inP=false,m=-1;for(let j=j0+1;j<A.n;j++){const k=st.k[j],d=st.d[j];const up=L?k>d:k<d;if(up){inP=true;m=Math.max(m,L?k:100-k)}else if(inP){pk.push(m);inP=false;m=-1}}
+ if(pk.length>=2&&pk[pk.length-1]<pk[pk.length-2]-2)return`${NAME[P.tf]} ${w==='mid'?'중파동':'소파동'}에 ${L?'고점 낮아지는 쌍봉':'저점 높아지는 쌍바닥'} — 책 기준 이번 힘의 끝 신호(일부 익절 검토)`;return null}
 /* 최종 판단: 최근 마감봉에서 발생했고 아직 유효한 셋업 중 통과한 것 */
 function decide(M,opt={}){const now=opt.now||Date.now();const live=[],ref=[];const lb=opt.lookback||2;
  for(const tf of SET_TFS){const A=M[tf];if(!A||A.n<270)continue;const n=A.n;
@@ -191,6 +201,6 @@ function label(id){const[k,tf,d,tag]=id.split('-');const L=d==='L';const base={R
  const tg={dA:`일봉 ${L?'역배열':'정배열'}일 때`,dN:`일봉 ${L?'역배열':'정배열'} 아닐 때`}[tag]||(tag&&tag.length===2?`20이평 ${tag[0]==='s'?(L?'상승':'하락')+' 중':'기울기 반대'} · ${tag[1]==='F'?'240까지 전체 '+(L?'정배열':'역배열'):'부분 '+(L?'정배열':'역배열')}`:'');return`${NAME[tf]} ${base} ${L?'롱':'숏'}`+(tg?` (${tg})`:'')}
 function fmt(x){return isFinite(x)?Math.round(x).toLocaleString('en-US'):'-'}
 function view(A,i){const o=Object.create(A);o.n=i+1;return o}
-G.WET={label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
+G.WET={exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
 })(typeof window!=='undefined'?window:globalThis);
 if(typeof module!=='undefined')module.exports=globalThis.WET;

@@ -318,8 +318,8 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px;flex:none;accent-c
 }
 </style>
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js" integrity="sha384-JZigAjwiaZtkUbA44CWkPaT3iBb/mU5pO6QOANp+OqHd4q+1+7MG1kzp2OOP9ZfP" crossorigin="anonymous"></script>
-<script src="wet-engine.js?v=20261215b"></script>
-<script src="wet-stats.js?v=20261215b"></script>
+<script src="wet-engine.js?v=20261215c"></script>
+<script src="wet-stats.js?v=20261215c"></script>
 <script>
 {
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -1021,7 +1021,8 @@ function renderBrief(){const box=$('#sumBox');if(!box||!window.WET)return;if(!D[
   <tr><td>기한</td><td class="num">${kstStr(P.expire)}까지 목표·손절 어느 쪽도 안 닿으면 종료</td></tr>
   <tr><td>수량 (1회 손실 ${S.risk}%)</td><td class="num"><b>${fmt(qty,4)} ${esc(sym.replace('USDT',''))}</b> · 규모 ${fmt(notional,0)} USDT · 필요 레버리지 ${levNeed.toFixed(1)}배${levNeed>S.lev?` <span class="dn">(설정 ${S.lev}배 초과 — 수량 줄이기)</span>`:''}</td></tr>
   <tr><td>지금</td><td class="num">현재가 ${fmt(LP,1)} · 목표까지 ${pct(toT/LP*100)} · 손절까지 ${pct(toS/LP*100)}</td></tr>
-  <tr><td>과거 성적</td><td>${stTxt(P.st)}</td></tr></tbody></table>`}
+  <tr><td>과거 성적</td><td>${stTxt(P.st)}</td></tr>
+  <tr><td>힘 소진 점검</td><td>${(()=>{const x=WET.exhaustion(M,P);return x?`<span class="ac">${esc(x)}</span>`:'<span class="mut">하나 작은 파동에 반대 패턴 없음 — 목표까지 유지</span>'})()}</td></tr></tbody></table>`}
  else plan=`<p style="font-size:14px;margin:0 0 6px">${esc(why)}</p><p class="mut" style="font-size:13px;margin:0">작전은 시간봉이 <b>마감될 때만</b> 새로 나옵니다. 한 번 나온 작전은 손절·목표·기한 전까지 바뀌지 않습니다.</p>`;
  // 근거
  const ev=P?P.ev||[]:(r.ref[0]?r.ref[0].ev:[]);const evH=ev.length?`<div class="ck">${ev.map(e=>`<div><span class="${e.ok?'o':'x'}">${e.ok?'✔':'✗'}</span><span><b style="font-size:12px" class="mut">${esc(e.cat)}</b> ${esc(e.txt)}</span></div>`).join('')}</div>`:'<p class="mut" style="font-size:13px">셋업이 나오면 파동·이평·거래량·매물대·다중시간봉 근거를 표시합니다.</p>';
@@ -1043,8 +1044,8 @@ function renderBrief(){const box=$('#sumBox');if(!box||!window.WET)return;if(!D[
  <div class="card" style="margin-top:14px"><h2>전장 상황판 <span class="mut" style="font-size:13px;font-weight:400">마감봉 기준 · 큰 흐름부터</span></h2><div class="scroll"><table style="font-size:13px"><thead><tr><th>시간봉</th><th>이평 배열</th><th>대파동</th><th>중파동</th><th>진행 중 패턴</th></tr></thead><tbody>${bf}</tbody></table></div></div>
  <div class="grid g2" style="margin-top:14px"><div class="card"><h2>다음 전투 (예비 신호)</h2>${pend?`<ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.6">${pend}</ul>`:'<p class="mut">지금 형성 중인 패턴이 없습니다.</p>'}<p class="mut" style="font-size:12px;margin:8px 0 0">패턴이 확정되기 전에 미리 알려 주는 목록입니다. 진입은 표시된 교차가 <b>봉 마감</b>으로 확인될 때만 합니다.</p></div>
   <div class="card"><h2>기준 미달 신호</h2>${refs?`<ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.6">${refs}</ul>`:'<p class="mut">최근 2봉 안에 나온 신호가 없습니다.</p>'}</div></div>
- <div class="grid g2" style="margin-top:14px"><div class="card"><h2>작전 규칙</h2><ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.6"><li>노출 기준: 과거 목표 도달 ${S.minHit||70}% 이상 · 평균 손익 플러스 · 표본 12건 이상 · 최근 1년 60% 이상인 셋업만</li><li>한 번에 작전 1개. 손절 뒤 그 시간봉 3봉, 목표 뒤 1봉 쉼. 하루 최대 2회</li><li>판단은 마감봉으로만 — 10분마다 롱·숏이 바뀌지 않습니다</li><li>30분봉·1H 대파동 반전은 3년 백테스트에서 기대값이 마이너스라 기준차트로 쓰지 않습니다</li></ul></div>
-  <div class="card"><h2>검증 성적 <span class="mut" style="font-size:13px;font-weight:400">BTCUSDT ${esc(meta.from||'')} ~ ${esc(meta.to||'')}</span></h2><p style="font-size:14px;margin:0 0 6px">${esc(meta.split||'')} 이전 성적표로 그 뒤 1년을 처음 보는 데이터처럼 재생한 결과입니다.</p><ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.6"><li>70% 기준: ${oos.n}건 · 목표 도달 ${pctS(oos.hit||0)} · 평균 ${Rs(oos.avgR||0)} · 최대 낙폭 ${oos.maxDD}R · 주 ${oos.perWeek}회</li><li>65% 기준: ${o65.n}건 · ${pctS(o65.hit||0)} · 평균 ${Rs(o65.avgR||0)} · 주 ${o65.perWeek}회</li></ul><p class="mut" style="font-size:12px;margin:8px 0 0">과거 성적이 미래를 보장하지 않습니다. 표본이 적은 셋업은 숫자가 크게 흔들릴 수 있습니다.</p></div></div>
+ <div class="grid g2" style="margin-top:14px"><div class="card"><h2>작전 규칙</h2><ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.6"><li>노출 기준: 과거 목표 도달 ${S.minHit||70}% 이상 · 평균 손익 플러스 · 표본 12건 이상 · 최근 1년 60% 이상인 셋업만</li><li>한 번에 작전 1개. 손절 뒤 그 시간봉 3봉, 목표 뒤 1봉 쉼. 하루 최대 2회</li><li>판단은 마감봉으로만 — 10분마다 롱·숏이 바뀌지 않습니다</li><li>30분봉·1H 대파동 반전은 3년 백테스트에서 기대값이 마이너스라 기준차트로 쓰지 않습니다</li><li>근거 체크의 '책 공식' 줄은 깔끔한 쌍바닥 여부·배열 깊이별 필요한 힘·20이평 기울기·인접 이평 크로스 충격을 책 기준으로 점검한 결과입니다</li></ul></div>
+  <div class="card"><h2>검증 성적 <span class="mut" style="font-size:13px;font-weight:400">BTCUSDT ${esc(meta.from||'')} ~ ${esc(meta.to||'')}</span></h2><p style="font-size:14px;margin:0 0 6px">${esc(meta.split||'')} 이전 성적표로 그 뒤 1년을 처음 보는 데이터처럼 재생한 결과입니다.</p><ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.6"><li>70% 기준: ${oos.n}건 · 목표 도달 ${pctS(oos.hit||0)} · 평균 ${Rs(oos.avgR||0)} · 최대 낙폭 ${oos.maxDD}R · 주 ${oos.perWeek}회</li><li>65% 기준: ${o65.n}건 · ${pctS(o65.hit||0)} · 평균 ${Rs(o65.avgR||0)} · 주 ${o65.perWeek}회${o65.n===oos.n?' (이번 검증 기간엔 65~70% 셋업이 실제로 나오지 않아 같은 결과)':''}</li></ul><p class="mut" style="font-size:12px;margin:8px 0 0">과거 성적이 미래를 보장하지 않습니다. 표본이 적은 셋업은 숫자가 크게 흔들릴 수 있습니다.</p></div></div>
  ${hist?`<div class="card" style="margin-top:14px"><h2>지난 작전</h2><div class="scroll"><table style="font-size:13px"><thead><tr><th>신호</th><th>방향</th><th>셋업</th><th>결과</th></tr></thead><tbody>${hist}</tbody></table></div></div>`:''}
  <p class="mut" style="font-size:12px">참고용 자동 판단이며 매수·매도 권유가 아닙니다.</p>`;
  const txt=()=>P?[`[${sym}] ${verdict}`,P.name,`진입 ${fmt(P.entry,1)} / 손절 ${fmt(P.sl,1)} / 목표 ${fmt(P.tp,1)} (${P.tpLab})`,stTxt(P.st),`기한 ${kstStr(P.expire)}`].join('\n'):`[${sym}] ${verdict}\n${why}`;

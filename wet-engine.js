@@ -148,15 +148,16 @@ function pendingAt(M,tf){const A=M[tf];const i=A.n-1;const out=[];if(i<260)retur
 /* 백테스트 통계표(셋업별 과거 성적). bt.html에서 계산해 갱신한다. [n, 목표도달률, 평균R, 검증n, 검증도달률, 검증평균R] */
 let STATS={};
 function statOf(id){return STATS[id]||null}
-const POLICY={mode:'strict',minHit:0.7,minN:12,minNShort:30,minR:0.05,B:{minHit:0.65,minN:30,minR:-0.10,minTest:0.6,minTestN:10},F:{minHit:0.65,minRA:-0.05,minNB:15}};
+const POLICY={mode:'strict',minHit:0.7,minN:12,minNShort:30,minR:0.05,B:{minHit:0.65,minN:12,minR:0.02},F:{minHit:0.65,minR:0.02}};
 /* A등급: 작전(목표 도달 70%↑·기대값 플러스). B등급: 단타 신호(5~30분, 도달률 65%↑·검증 60%↑, 이익은 작음) */
 function grade(s){const st=statOf(s.id);if(!st)return{ok:false,why:'과거 표본 없음',st:null};const[n,h,R,nt,ht,Rt]=st;const tf=s.id.split('-')[1];const sh=!!SHORT[tf];
- const tok=!(nt>=4&&ht<0.6);if(POLICY.mode==='freq'){const F=POLICY.F;/* 빈도 우선: 목표 도달 65% 이상만, 기대값 기준은 완화 */
-  if(h>=F.minHit&&R>=F.minRA&&n>=(sh?POLICY.minNShort:POLICY.minN)&&tok)return{ok:true,tier:'A',st};if(sh&&h>=F.minHit&&n>=F.minNB&&tok)return{ok:true,tier:'B',st};
-  if(h<F.minHit)return{ok:false,why:`과거 목표 도달 ${Math.round(h*100)}% — 65% 미만`,st};if(!tok)return{ok:false,why:`최근 검증 ${Math.round(ht*100)}% — 성적 하락`,st};return{ok:false,why:`과거 표본 ${n}건 — 판단하기엔 적음`,st}}
- const A=n>=(sh?POLICY.minNShort:POLICY.minN)&&h>=POLICY.minHit&&R>=POLICY.minR&&tok;if(A)return{ok:true,tier:'A',st};
- const P=POLICY.B;if(sh&&n>=P.minN&&h>=P.minHit&&R>=P.minR&&nt>=P.minTestN&&ht>=P.minTest&&Rt>=P.minR)return{ok:true,tier:'B',st};
- if(n<(sh?POLICY.minNShort:POLICY.minN))return{ok:false,why:`과거 표본 ${n}건 — 판단하기엔 적음`,st};if(h<(sh?P.minHit:POLICY.minHit))return{ok:false,why:`과거 목표 도달 ${Math.round(h*100)}% — ${Math.round((sh?P.minHit:POLICY.minHit)*100)}% 미만`,st};if(R<(sh?P.minR:POLICY.minR))return{ok:false,why:`과거 평균 손익 ${R.toFixed(2)}R — 기대값 부족`,st};if(nt>=4&&ht<0.6)return{ok:false,why:`최근 검증 ${Math.round(ht*100)}% — 성적 하락`,st};return{ok:false,why:'검증 기간 표본 부족',st}}
+ /* 모든 등급은 수수료를 뺀 평균 손익이 플러스여야 노출(우상향 계좌 원칙) */
+ const tok=!(nt>=4&&ht<0.6);const fq=POLICY.mode==='freq';const hA=fq?POLICY.F.minHit:POLICY.minHit,rA=fq?POLICY.F.minR:POLICY.minR;
+ if(n>=(sh?POLICY.minNShort:POLICY.minN)&&h>=hA&&R>=rA&&tok)return{ok:true,tier:'A',st};
+ const P=POLICY.B;if(sh&&n>=P.minN&&h>=P.minHit&&R>=P.minR&&tok)return{ok:true,tier:'B',st};
+ const mH=sh?P.minHit:hA;if(h<mH)return{ok:false,why:`과거 목표 도달 ${Math.round(h*100)}% — ${Math.round(mH*100)}% 미만`,st};
+ if(R<(sh?P.minR:rA))return{ok:false,why:`수수료 뺀 평균 손익 ${R.toFixed(2)}R — 플러스가 아님`,st};
+ if(!tok)return{ok:false,why:`최근 검증 ${Math.round(ht*100)}% — 성적 하락`,st};return{ok:false,why:`과거 표본 ${n}건 — 판단하기엔 적음`,st}}
 
 /* 전장: 큰 시간봉 흐름 */
 function battlefield(M,tfs){const out=[];for(const tf of(tfs||['D','720','240','120','60'])){const A=M[tf];if(!A||A.n<250)continue;const i=A.n-1;const ar=arrangement(A,i);const bk=A.st.big.k[i],bd=A.st.big.d[i],mk=A.st.mid.k[i],md=A.st.mid.d[i];

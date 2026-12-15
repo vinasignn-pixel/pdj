@@ -231,6 +231,36 @@ function w3State(M,tf,i){const A=M[tf];if(!A||i<300)return[];const big=A.st.big,
    out.push({tf,long:L,stage:st,Tc,T,p0:P0,p1:P1,pat:ws.txt,entry:E,sl:SL,tp:TP,rr:rew/risk,risk,upOK:!!u.bigWith,up:u,id:'W3-'+tf,fillT:fj>=0?A.b[fj].t:null,validTo:T+W3.wait*MS[tf]})}
   const nowWs=waveState(view(A,i),'big',i,L);if(nowWs.n>=2&&!(L?big.k[i]>big.d[i]:big.k[i]<big.d[i]))out.push({tf,long:L,stage:'pattern',p0:nowWs.lowPx,pat:nowWs.txt})}
  return out}
+/* 20이평 예측 지정가(보충용): 60이평 자리가 이미 무효일 만큼 추세가 강할 때, 되돌림이 20이평까지만 온다고 보고 지정가 */
+const Q20={tfs:['10','15','30'],tk:1.2,wait:12,H:60,minRisk:0.003};
+function predict20At(M,tf,i){const A=M[tf];if(Q20.tfs.indexOf(tf)<0||!A||i<300)return[];const out=[];
+ for(const L of[true,false]){const ar=arrangement(A,i);if((L?ar.up:ar.dn)<3)continue;const st=A.st.mid;const k=st.k[i],d=st.d[i],k1=st.k[i-1],d1=st.d[i-1];if(!(L?(k<d&&k1>=d1):(k>d&&k1<=d1)))continue;
+  const px=A.c[i],at=A.atr[i],m20=A.ma[20][i],m60=A.ma[60][i],m120=A.ma[120][i];if(!isFinite(m20)||!isFinite(m60))continue;
+  const sl60=L?Math.min(m120,m60)-0.35*at:Math.max(m120,m60)+0.35*at,tp60=L?m60+PK.tk*Math.abs(m60-sl60):m60-PK.tk*Math.abs(m60-sl60);if((L?m60<px:m60>px)&&Math.abs(m60-sl60)/m60>=PK.minRisk&&(L?px<tp60:px>tp60))continue;/* 60이평 자리가 유효하면 그쪽 우선 */
+  if(L?m20>=px:m20<=px)continue;const sl=L?Math.min(m60,m20)-0.35*at:Math.max(m60,m20)+0.35*at;const risk=Math.abs(m20-sl);if(risk/m20<Q20.minRisk)continue;const tp=L?m20+Q20.tk*risk:m20-Q20.tk*risk;if(L?px>=tp:px<=tp)continue;
+  const T=A.b[i].t+MS[tf];out.push({kind:'P',tf,long:L,id:`Q-${tf}-${L?'L':'S'}`,i,T,entry:m20,sl,tp,risk,rr:Q20.tk,at,wait:Q20.wait,H:Q20.H,px,ar,tpLab:`손절폭의 ${Q20.tk}배`,name:`${NAME[tf]} ${L?'정배열 눌림':'역배열 반등'} → 20이평 ${L?'롱':'숏'} 지정가`});break}return out}
+/* 하루 할당: 오전 9시 시작 하루 동안 B 최소 4회 · A 최소 1회.
+   검증 통과 신호를 먼저 쓰고, 진도가 늦으면(B는 6시간마다 1회, A는 18시간 지나도록 0회) 손익비 1 이상 파동 셋업 중에서 보충한다 */
+const QUOTA={B:4,A:1,bLead:6,aAt:18,floorB:-0.15,floorA:-0.2,force:21,gap:45*6e4};
+function quotaPlans(M,day0,tEnd,opt={}){const C=[];
+ for(const tf of SET_TFS){const A=M[tf];if(!A||A.n<300)continue;let i0=lcIdx(A,day0,MS[tf])+1;if(i0<300)i0=300;
+  for(let i=i0;i<A.n;i++){const T=A.b[i].t+MS[tf];if(T>tEnd)break;const cls=SHORT[tf]?'B':'A';
+   for(const s of detectAt(M,tf,i))C.push({s,cls,kd:'D'});
+   if(PTF[tf])for(const s of predictAt(M,tf,i))C.push({s,cls:'B',kd:'P'});
+   if(Q20.tfs.indexOf(tf)>=0)for(const s of predict20At(M,tf,i))C.push({s,cls:'B',kd:'P'})}}
+ const sc=x=>{const st=statOf(x.s.id);return st?st[2]:-0.1};C.sort((a,b)=>a.s.T-b.s.T||sc(b)-sc(a));
+ const cnt={A:0,B:0},last={A:-1e15,B:-1e15},out=[],seen=new Set();
+ for(const x of C){const s=x.s,T=s.T;const key=s.id+'@'+T;if(seen.has(key))continue;const e=(T-day0)/36e5;const g=grade(s);let tier=null,quota=false;
+  if(g.ok&&(g.tier==='A'||opt.allowB!==false))tier=g.tier==='A'?'A':'B';
+  else{const cls=x.cls;if(cls==='B'&&opt.allowB===false)continue;const req=cls==='B'?Math.min(QUOTA.B,Math.floor(QUOTA.B*(e+QUOTA.bLead)/24)):(e>=QUOTA.aAt?QUOTA.A:0);const score=sc(x);const floor=cls==='B'?QUOTA.floorB:QUOTA.floorA;
+   if(cnt[cls]<req&&T-last[cls]>=QUOTA.gap&&(score>=floor||e>=QUOTA.force)){tier=cls;quota=true}}
+  if(!tier)continue;seen.add(key);const A=M[s.tf];let o,fillT=null;
+  if(s.kind==='P'){o=pOutcome(A,s);if(o.fj!=null)fillT=A.b[o.fj].t;if(o.out==='cancel'&&quota)continue}else o=outcome(A,s);
+  cnt[tier]++;last[tier]=T;const st=statOf(s.id);
+  out.push({tier,quota,kind:s.kind==='P'?'P':'D',id:s.id,key,s,tf:s.tf,long:s.long,T,entry:s.entry,sl:s.sl,tp:s.tp,rr:Math.abs(s.tp-s.entry)/Math.abs(s.entry-s.sl),name:s.name||label(s.id),tpLab:s.tpLab,st,hit:st?st[1]:null,R:st?st[2]:null,out:o.out,oR:o.R,fillT,
+   fillBy:s.kind==='P'?T+s.wait*MS[s.tf]:null,expire:s.kind==='P'?(fillT?fillT+(s.H-1)*MS[s.tf]:T+(s.wait+s.H)*MS[s.tf]):T+((s.H||40)-2)*MS[s.tf]})}
+ return out}
+
 /* 최종 판단: 최근 마감봉에서 발생했고 아직 유효한 셋업 중 통과한 것 */
 function decide(M,opt={}){const now=opt.now||Date.now();const live=[],ref=[];const lb=opt.lookback||2;
  for(const tf of SET_TFS){const A=M[tf];if(!A||A.n<270)continue;const n=A.n;
@@ -261,6 +291,6 @@ function label(id){const[k,tf,d,tag]=id.split('-');const L=d==='L';if(k==='P')re
  const tg=SHORT[tf]&&tag?`${tag[0]==='B'?'위 차트 대파동 같은 방향':'위 차트 대파동 아직 반대'} · ${tag[1]==='A'?'위 차트 반대 배열 뚜렷':tag[1]==='N'?'위 차트 반대 배열 약함':tag[1]==='s'?'20이평 '+(L?'상승':'하락')+' 중':'20이평 기울기 반대'}`:({dA:`일봉 ${L?'역배열':'정배열'}일 때`,dN:`일봉 ${L?'역배열':'정배열'} 아닐 때`})[tag]||(tag&&tag.length===2?`20이평 ${tag[0]==='s'?(L?'상승':'하락')+' 중':'기울기 반대'} · ${tag[1]==='F'?'240까지 전체 '+(L?'정배열':'역배열'):'부분 '+(L?'정배열':'역배열')}`:'');return`${NAME[tf]} ${base} ${L?'롱':'숏'}`+(tg?` (${tg})`:'')}
 function fmt(x){return isFinite(x)?Math.round(x).toLocaleString('en-US'):'-'}
 function view(A,i){const o=Object.create(A);o.n=i+1;return o}
-G.WET={W3,w3State,predictAt,pOutcome,pEvidence,PTF,PK,viewsSince,SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
+G.WET={QUOTA,Q20,predict20At,quotaPlans,W3,w3State,predictAt,pOutcome,pEvidence,PTF,PK,viewsSince,SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
 })(typeof window!=='undefined'?window:globalThis);
 if(typeof module!=='undefined')module.exports=globalThis.WET;

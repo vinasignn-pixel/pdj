@@ -255,7 +255,7 @@ function quotaPlans(M,day0,tEnd,opt={}){const C=[];
   else{const cls=x.cls;if(cls==='B'&&opt.allowB===false)continue;const req=cls==='B'?Math.min(QUOTA.B,Math.floor(QUOTA.B*(e+QUOTA.bLead)/24)):(e>=QUOTA.aAt?QUOTA.A:0);const score=sc(x);const floor=cls==='B'?QUOTA.floorB:QUOTA.floorA;
    if(cnt[cls]<req&&T-last[cls]>=QUOTA.gap&&(score>=floor||e>=QUOTA.force)){tier=cls;quota=true}}
   if(!tier)continue;seen.add(key);const A=M[s.tf];let o,fillT=null;
-  if(s.kind==='P'){o=pOutcome(A,s);if(o.fj!=null)fillT=A.b[o.fj].t;if(o.out==='cancel'&&quota)continue}else o=outcome(A,s);
+  if(s.kind==='P'){o=pOutcome(A,s);if(o.fj!=null)fillT=A.b[o.fj].t}else o=outcome(A,s);
   cnt[tier]++;last[tier]=T;const st=statOf(s.id);
   out.push({tier,quota,kind:s.kind==='P'?'P':'D',id:s.id,key,s,tf:s.tf,long:s.long,T,entry:s.entry,sl:s.sl,tp:s.tp,rr:Math.abs(s.tp-s.entry)/Math.abs(s.entry-s.sl),name:s.name||label(s.id),tpLab:s.tpLab,st,hit:st?st[1]:null,R:st?st[2]:null,out:o.out,oR:o.R,fillT,
    fillBy:s.kind==='P'?T+s.wait*MS[s.tf]:null,expire:s.kind==='P'?(fillT?fillT+(s.H-1)*MS[s.tf]:T+(s.wait+s.H)*MS[s.tf]):T+((s.H||40)-2)*MS[s.tf]})}

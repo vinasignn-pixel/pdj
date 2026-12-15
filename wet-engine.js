@@ -192,7 +192,7 @@ function evidence(M,s){const A=M[s.tf];const i=s.i;const L=s.long;const items=[]
  return items}
 
 /* 진행 중 계획의 힘 소진 경고: 하나 작은 파동이 반대 패턴(롱이면 고점 낮아지는 쌍봉)을 만들었는가 */
-function exhaustion(M,P){const A=M[P.tf];if(!A)return null;const w={R1:'mid',R2:'small',C1:'mid',C2:'small',C3:'small',C4:'mid',P:'small'}[P.setup.split('-')[0]];const st=A.st[w];const L=P.long;let j0=lcIdx(A,P.T,MS[P.tf]);if(j0<0)return null;
+function exhaustion(M,P){const A=M[P.tf];if(!A)return null;const w={R1:'mid',R2:'small',C1:'mid',C2:'small',C3:'small',C4:'mid',P:'small',Q:'small',F:'small'}[(P.setup||'').split('-')[0]]||'small';const st=A.st[w];if(!st)return null;const L=P.long;let j0=lcIdx(A,P.T,MS[P.tf]);if(j0<0)return null;
  const pk=[];let inP=false,m=-1;for(let j=j0+1;j<A.n;j++){const k=st.k[j],d=st.d[j];const up=L?k>d:k<d;if(up){inP=true;m=Math.max(m,L?k:100-k)}else if(inP){pk.push(m);inP=false;m=-1}}
  if(pk.length>=2&&pk[pk.length-1]<pk[pk.length-2]-2)return`${NAME[P.tf]} ${w==='mid'?'중파동':'소파동'}에 ${L?'고점 낮아지는 쌍봉':'저점 높아지는 쌍바닥'} — 책 기준 이번 힘의 끝 신호(일부 익절 검토)`;return null}
 /* 예측 지정가(B 단타): 배열이 선 10·15분봉에서 중파동이 추세 반대로 꺾이는 순간,

@@ -50,6 +50,7 @@ td,th{border-bottom-color:rgba(255,255,255,.055)}
 .tier{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.04em;padding:2px 8px;border-radius:99px;margin-right:4px;vertical-align:1px}
 .tier.ta{background:linear-gradient(135deg,var(--gd1),var(--gd2));color:#1b1407}
 .tier.tb{border:1px solid rgba(120,170,255,.6);color:#9cc2ff}
+.tgw{display:inline-flex;border:1px solid var(--ln);border-radius:10px;overflow:hidden}.verdict .tgw button.tg{flex:none;min-height:32px;padding:4px 12px;font-size:13px;border:0;border-radius:0;background:transparent;color:var(--mut)}.verdict .tgw button.tg.on{background:rgba(214,173,98,.16);color:var(--gd1);font-weight:700}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -1029,7 +1030,7 @@ function renderBrief(){const box=$('#sumBox');if(!box||!window.WET)return;if(!D[
  // 작전 카드
  let plan='';if(P){const L=P.long,risk=Math.abs(P.entry-P.sl),qty=S.bal*S.risk/100/risk,notional=qty*P.entry,levNeed=notional/S.bal;const toT=(L?P.tp-LP:LP-P.tp),toS=(L?LP-P.sl:P.sl-LP);const adv=(L?LP-P.entry:P.entry-LP)/(P.at||risk);
   plan=`<table class="lv"><tbody>
-  <tr><td>${isB?'단타':'작전'}</td><td><span class="tier ${isB?'tb':'ta'}">${isB?'B 단타':'A 작전'}</span> <b>${esc(P.name)}</b><div class="mut" style="font-size:12px">${esc(WET.label(P.setup))}</div>${isB?'<div class="ac" style="font-size:12px;margin-top:4px">목표 도달률은 높지만 손익비가 작습니다(평균 손익 0 근처). 시장가 대신 지정가로만 들어가고, 손절은 반드시 지킵니다.</div>':''}</td></tr>
+  <tr><td>셋업</td><td><span class="tier ${isB?'tb':'ta'}">${isB?'B 단타':'A 작전'}</span> <b>${esc(P.name)}</b><div class="mut" style="font-size:12px">${esc(WET.label(P.setup))}</div>${isB?'<div class="ac" style="font-size:12px;margin-top:4px">목표 도달률은 높지만 손익비가 작습니다(평균 손익 0 근처). 시장가 대신 지정가로만 들어가고, 손절은 반드시 지킵니다.</div>':''}</td></tr>
   <tr><td>진입 (지정가)</td><td class="num ac"><b>${fmt(P.entry,1)}</b> <span class="mut" style="font-size:12px">신호 봉 마감가 · ${kstStr(P.T)}</span>${adv>0.6?`<div class="dn" style="font-size:12px">현재가가 이미 ${adv.toFixed(1)} ATR 유리하게 움직임 — 추격하지 말고 지정가만</div>`:''}</td></tr>
   <tr><td>손절 (무효화)</td><td class="num dn"><b>${fmt(P.sl,1)}</b> (${pct((P.sl/P.entry-1)*100)}) <div class="mut" style="font-size:12px">작은 파동 2파 ${L?'저점':'고점'} 너머 0.35 ATR — 직전 ${L?'저점':'고점'} 바로 ${L?'아래':'위'} 손절 사냥(피날레 파동) 회피</div></td></tr>
   <tr><td>목표</td><td class="num up"><b>${fmt(P.tp,1)}</b> (${pct((P.tp/P.entry-1)*100)}) · 손익비 ${P.rr.toFixed(2)} <div class="mut" style="font-size:12px">${esc(P.tpLab)}${/^R/.test(P.setup)?' — 책의 도달 범위':' — 추세 지속 공식의 직전 고·저점'}</div></td></tr>
@@ -1037,7 +1038,7 @@ function renderBrief(){const box=$('#sumBox');if(!box||!window.WET)return;if(!D[
   <tr><td>수량 (1회 손실 ${S.risk}%)</td><td class="num"><b>${fmt(qty,4)} ${esc(sym.replace('USDT',''))}</b> · 규모 ${fmt(notional,0)} USDT · 필요 레버리지 ${levNeed.toFixed(1)}배${levNeed>S.lev?` <span class="dn">(설정 ${S.lev}배 초과 — 수량 줄이기)</span>`:''}</td></tr>
   <tr><td>지금</td><td class="num">현재가 ${fmt(LP,1)} · 목표까지 ${toT>0?(toT/LP*100).toFixed(2)+'% 남음':'<b class="up">도달</b>'} · 손절까지 ${toS>0?(toS/LP*100).toFixed(2)+'% 여유':'<b class="dn">이탈</b>'}</td></tr>
   <tr><td>과거 성적</td><td>${stTxt(P.st)}</td></tr>
-  <tr><td>힘 소진 점검</td><td>${(()=>{const x=WET.exhaustion(M,P);return x?`<span class="ac">${esc(x)}</span>`:'<span class="mut">하나 작은 파동에 반대 패턴 없음 — 목표까지 유지</span>'})()}</td></tr></tbody></table>`}
+  <tr><td>힘 소진 점검</td><td>${(()=>{const x=WET.exhaustion(M,P);return x?`<span class="ac">${esc(x)}</span>`:'<span class="mut">한 단계 작은 파동에 반대 패턴 없음 — 목표까지 유지</span>'})()}</td></tr></tbody></table>`}
  else plan=`<p style="font-size:14px;margin:0 0 6px">${esc(why)}</p><p class="mut" style="font-size:13px;margin:0">작전은 시간봉이 <b>마감될 때만</b> 새로 나옵니다. 한 번 나온 작전은 손절·목표·기한 전까지 바뀌지 않습니다.</p>`;
  // 근거
  const ev=P?P.ev||[]:(r.ref[0]?r.ref[0].ev:[]);const evH=ev.length?`<div class="ck">${ev.map(e=>`<div><span class="${e.ok?'o':'x'}">${e.ok?'✔':'✗'}</span><span><b style="font-size:12px" class="mut">${esc(e.cat)}</b> ${esc(e.txt)}</span></div>`).join('')}</div>`:'<p class="mut" style="font-size:13px">셋업이 나오면 파동·이평·거래량·매물대·다중시간봉 근거를 표시합니다.</p>';
@@ -1067,8 +1068,8 @@ function renderBrief(){const box=$('#sumBox');if(!box||!window.WET)return;if(!D[
   <div class="vbig ${vcls}">${esc(verdict)}</div><div style="font-size:14px">${esc(P?why:'')}</div>
   ${justClosed?`<div style="margin-top:6px;font-size:13px">직전 작전 종료: ${esc(justClosed.name)} → <b class="${justClosed.out==='tp'?'up':'dn'}">${{tp:'목표 도달',sl:'손절',time:'기한 만료'}[justClosed.out]}</b></div>`:''}
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center"><button class="pri" id="bfCopy">작전 복사</button><button id="bfBrief">브리핑에 기록</button><button id="bfCalc"${P?'':' disabled'}>계산기로 보내기</button>
-   <span class="mut" style="font-size:12px;margin-left:auto">신호 범위</span><button id="bfA" class="${scalp?'':'pri'}" style="padding:4px 10px">작전만</button><button id="bfAB" class="${scalp?'pri':''}" style="padding:4px 10px">작전+단타</button><span id="bfMsg" class="mut" style="font-size:13px"></span></div></div>
- <div class="grid g2" style="margin-top:14px"><div class="card"><h2>${P?'작전':'왜 관망인가'}</h2>${plan}</div><div class="card"><h2>근거 체크 <span class="mut" style="font-size:13px;font-weight:400">${P?'작전 근거':'가장 최근 신호 기준'}</span></h2>${evH}</div></div>
+   <span class="mut" style="font-size:12px;margin-left:auto">신호 범위</span><span class="tgw"><button id="bfA" class="tg${scalp?'':' on'}">작전만</button><button id="bfAB" class="tg${scalp?' on':''}">작전+단타</button></span><span id="bfMsg" class="mut" style="font-size:13px"></span></div></div>
+ <div class="grid g2" style="margin-top:14px"><div class="card"><h2>${P?(isB?'단타':'작전'):'왜 관망인가'}</h2>${plan}</div><div class="card"><h2>근거 체크 <span class="mut" style="font-size:13px;font-weight:400">${P?'작전 근거':'가장 최근 신호 기준'}</span></h2>${evH}</div></div>
  <div class="card" style="margin-top:14px"><h2>전장 상황판 <span class="mut" style="font-size:13px;font-weight:400">마감봉 기준 · 큰 흐름부터</span></h2><div class="scroll"><table style="font-size:13px"><thead><tr><th>시간봉</th><th>이평 배열</th><th>대파동</th><th>중파동</th><th>진행 중 패턴</th></tr></thead><tbody>${bf}</tbody></table></div></div>
  ${smap}
  <div class="grid g2" style="margin-top:14px"><div class="card"><h2>다음 전투 (예비 신호)</h2>${pend?`<ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.6">${pend}</ul>`:'<p class="mut">지금 형성 중인 패턴이 없습니다.</p>'}<p class="mut" style="font-size:12px;margin:8px 0 0">패턴이 확정되기 전에 미리 알려 주는 목록입니다. 진입은 표시된 교차가 <b>봉 마감</b>으로 확인될 때만 합니다.</p></div>

@@ -333,8 +333,8 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px;flex:none;accent-c
 }
 </style>
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js" integrity="sha384-JZigAjwiaZtkUbA44CWkPaT3iBb/mU5pO6QOANp+OqHd4q+1+7MG1kzp2OOP9ZfP" crossorigin="anonymous"></script>
-<script src="wet-engine.js?v=20261215j"></script>
-<script src="wet-stats.js?v=20261215j"></script>
+<script src="wet-engine.js?v=20261215k"></script>
+<script src="wet-stats.js?v=20261215k"></script>
 <script>
 {
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -1017,7 +1017,7 @@ function renderBrief(){const box=$('#sumBox');if(!box||!window.WET)return;if(!D[
  if(P&&P.state==='closed'){justClosed=P;st.hist.unshift({id:P.id,name:P.name,long:P.long,T:P.T,entry:P.entry,sl:P.sl,tp:P.tp,out:P.out,R:P.R,closeT:P.closeT});st.hist=st.hist.slice(0,30);st.cool=WET.cooldownAfter(P);st.P=null;P=null;LS.set(brKey(),st)}
  if(!justClosed&&st.hist[0]&&now-(st.hist[0].closeT||0)<6*36e5)justClosed=st.hist[0];
  const r=WET.decide(M,{lookback:2,allowB:scalp});const dk=kstKey(now-9*36e5);/* 하루 = 오전 9시 ~ 다음 날 오전 9시 */let dn=st.day[dk]||{A:0,B:0};if(typeof dn==='number')dn={A:dn,B:0};let gate='';const CAP=freq?{A:3,B:6}:{A:2,B:4};
- if(!P&&r.best){const tr=r.best.g.tier||'A';if(now<st.cool)gate=`직전 작전 종료 후 쉬는 중 (${kstStr(st.cool)}까지)`;else if(dn[tr]>=CAP[tr])gate=tr==='A'?`오늘 작전 ${CAP.A}회 — 하루 한도`:`오늘 단타 ${CAP.B}회 — 하루 한도`;else if(st.hist.some(h=>h.id===r.best.id+'@'+r.best.T))gate='이미 끝난 같은 신호';else{P=WET.newPlan(r.best);P.ev=r.best.ev;P.at=r.best.at;P.created=now;st.P=P;dn[tr]++;st.day={[dk]:dn};LS.set(brKey(),st)}}
+ if(!P&&r.best){const tr=r.best.g.tier||'A';if(now<st.cool)gate=`직전 작전 종료 후 쉬는 중 (${kstStr(st.cool)}까지)`;else if(dn[tr]>=CAP[tr])gate=tr==='A'?`오늘 작전 ${CAP.A}회 — 하루 한도`:`오늘 단타 ${CAP.B}회 — 하루 한도`;else if(st.hist.some(h=>h.id===r.best.id+'@'+r.best.T))gate='이미 끝난 같은 신호';else{P=WET.newPlan(r.best);P.ev=r.best.ev;P.at=r.best.at;P.created=now;st.P=P;if(P.tier==='A'&&S.notifyA){try{if(window.Notification&&Notification.permission==='granted')new Notification('파동쟁이 안경태 · A 작전 신호',{body:`${P.long?'롱':'숏'} ${P.name}\n진입 ${fmt(P.entry,0)} · 손절 ${fmt(P.sl,0)} · 목표 ${fmt(P.tp,0)}`})}catch(e){}}dn[tr]++;st.day={[dk]:dn};LS.set(brKey(),st)}}
  const LP=+(TK?.lastPrice||D['15'].c[D['15'].c.length-1]);const NM=WET.NAME;const sym=S.sym;const btc=sym==='BTCUSDT';
  const mode=P?(P.long?'long':'short'):'wait';
  const meta=WET.STATS_META||{};const pctS=x=>Math.round(x*100)+'%';const Rs=x=>(x>=0?'+':'')+x.toFixed(2)+'R';
@@ -1026,7 +1026,7 @@ function renderBrief(){const box=$('#sumBox');if(!box||!window.WET)return;if(!D[
  if(P){verdict=P.state==='wait'?`${P.long?'롱':'숏'} 지정가 대기 중`:isB?`${P.long?'롱':'숏'} 단타 진행 중`:`${P.long?'롱':'숏'} 작전 진행 중`;why=`${P.name} — ${stTxt(P.st)}`}
  else if(r.live.length&&r.mode==='wait'){verdict='관망 — 양방향 신호가 동시에 나옴';why='같은 시점에 롱·숏 셋업이 함께 통과했습니다. 한쪽이 무효화될 때까지 기다립니다.'}
  else if(gate){verdict='관망 — '+gate;why=r.best?`통과한 셋업(${WET.label(r.best.id)})이 있지만 매매 규칙상 쉽니다.`:''}
- else{verdict='관망';const near=r.ref[0];why=near?`방금 나온 신호: ${WET.label(near.id)} — ${near.missed?'이미 목표 쪽으로 0.6 ATR 넘게 움직임(추격 금지)':near.g.why}`:`최근 마감봉(5분~12시간)에서 백테스트 기준을 통과한 셋업이 없습니다. 아래 '단타 대응 지도'의 조건이 갖춰지는 봉 마감을 기다립니다.`}
+ else{verdict='관망';const near=r.ref.find(x=>!WET.SHORT[x.tf]||x.kind==='P');why=near?`방금 나온 신호: ${WET.label(near.id)} — ${near.missed?'이미 목표 쪽으로 0.6 ATR 넘게 움직임(추격 금지)':near.g.why}`:`최근 마감봉(5분~12시간)에서 백테스트 기준을 통과한 셋업이 없습니다. 아래 '단타 대응 지도'의 조건이 갖춰지는 봉 마감을 기다립니다.`}
  const vcls=mode==='long'?'up':mode==='short'?'dn':'mut';
  // 작전 카드
  let plan='';if(P){const L=P.long,risk=Math.abs(P.entry-P.sl),qty=S.bal*S.risk/100/risk,notional=qty*P.entry,levNeed=notional/S.bal;const toT=(L?P.tp-LP:LP-P.tp),toS=(L?LP-P.sl:P.sl-LP);const adv=(L?LP-P.entry:P.entry-LP)/(P.at||risk);
@@ -1057,6 +1057,42 @@ function renderBrief(){const box=$('#sumBox');if(!box||!window.WET)return;if(!D[
  const vrow=VS.slice().reverse().slice(0,12).map(x=>`<tr><td class="num">${kstStr(x.T).slice(-5)}</td><td><span class="tier ${x.tier==='A'?'ta':'tb'}">${x.tier}</span></td><td class="${x.long?'up':'dn'}" style="text-align:left"><b>${x.long?'롱':'숏'}</b> ${esc(NM[x.tf])}</td><td class="num"><b>${Math.round(x.hit*100)}%</b> <span class="mut" style="font-size:12px">1:${(Math.abs(x.tp-x.entry)/Math.abs(x.entry-x.sl)).toFixed(1)}</span></td><td class="num" style="font-size:12px">${fmt(x.entry,0)} / <span class="dn">${fmt(x.sl,0)}</span> / <span class="up">${fmt(x.tp,0)}</span></td><td>${oTx(x)}</td></tr>`).join('');
  const vpl=r.pend.map(p=>({p,g:WET.grade({id:p.id})})).filter(x=>x.g.ok&&(scalp||x.g.tier==='A')).slice(0,6);
  const vpend=vpl.map(({p,g})=>`<li><span class="tier ${g.tier==='A'?'ta':'tb'}">${g.tier}</span><b class="${p.long?'up':'dn'}">${p.long?'롱':'숏'}</b> <b>${Math.round(g.st[1]*100)}%</b> · ${esc(p.txt)}</li>`).join('');
+ // 오전 9시 브리핑: 09:00 마감봉 기준으로 고정된 3파 시나리오 + 지금 상태
+ let bcard='';try{const M9={};for(const k of Object.keys(M)){const A=M[k];const ix=WET.lcIdx(A,day0,WET.MS[k]);if(ix>=260)M9[k]=WET.view(A,ix)}
+  const A9=M9['120'];const i9=A9?A9.n-1:-1;const T9=day0;const px9=A9?A9.c[i9]:LP;
+  const sc=i9>0?WET.w3State(M9,'120',i9).filter(x=>['wait','wave1','pattern'].includes(x.stage)):[];
+  const now2=M['120']?WET.w3State(M,'120',M['120'].n-1):[];const findNow=x=>now2.find(y=>y.long===x.long&&y.Tc===x.Tc&&x.Tc)||null;
+  const bfx=WET.battlefield(M9,['D','720','240','120']);const upN=bfx.filter(x=>x.tf!=='120'&&x.bigUp).length,upT=bfx.filter(x=>x.tf!=='120').length;
+  const bias=upN>upT-upN?'큰 흐름 상승 우위':upN<upT-upN?'큰 흐름 하락 우위':'큰 흐름 엇갈림';
+  const m30=M['30'];const k30=m30?m30.st.mid.k[m30.n-1]:NaN,d30=m30?m30.st.mid.d[m30.n-1]:NaN;
+  const pc=(a,b)=>(Math.abs(a-b)/b*100).toFixed(2)+'%';
+  const stx={wait:'<b class="ac">도전가 대기</b>',filled:'<b class="ac">체결 — 3파 진행 중</b>',tp:'<b class="up">3파 목표 도달</b>',sl:'<b class="dn">손절</b>',missed:'<span class="mut">도전가 전에 3파가 먼저 나감(놓침)</span>',expired:'<span class="mut">유효시간 만료</span>',time:'<span class="mut">기한 종료</span>',wave1:'1파 진행 중',pattern:'패턴 형성 중'};
+  const one=x=>{const L=x.long,dir=L?'롱':'숏',cls=L?'up':'dn';const u=x.stage==='wait'?x.up:WET.upCtx(M9,'120',T9,L);const upOK=x.stage==='wait'?x.upOK:!!u.bigWith;
+   const nw=findNow(x);const live=nw?stx[nw.stage]||nw.stage:(x.stage==='pattern'?stx.pattern:'');
+   const link=`<b>타임프레임 연계</b> · 상위 12H 대파동 ${upOK?`<b class="up">같은 방향 ✔</b>`:`<b class="dn">반대 ✗ — 도전 안 함</b>`} · 기준 2H ${esc(x.pat||'')} · 하위 30분 중파동 ${k30>d30?'↑':'↓'} ${fmt(k30,0)} — 도전가에 닿으면 30분 중파동 ${L?'골든':'데드'}크로스를 확인하고 들어가면 더 안전(참고)`;
+   let lv=null;if(x.stage==='wait')lv={e:x.entry,sl:x.sl,tp:x.tp,rr:x.rr,fixed:true};else if(x.stage==='wave1'){const R=Math.abs(x.p1-x.p0);const at=A9.atr[i9];const e=L?x.p1-0.618*R:x.p1+0.618*R,sl=L?x.p0-0.35*at:x.p0+0.35*at,tp=L?x.p1+0.382*R:x.p1-0.382*R;lv={e,sl,tp,rr:Math.abs(tp-e)/Math.abs(e-sl),fixed:false}}
+   const head=x.stage==='wait'?`<b class="${cls}">${dir} 도전</b> 2H ${esc(x.pat)} 완성 → ${L?'상승':'하락'} 1파 ${fmt(x.p0,0)} → ${fmt(x.p1,0)} 끝 → 2파 61.8% 되돌림을 기다려 ${L?'상승':'하락'} 3파를 노림`
+    :x.stage==='wave1'?`<b class="${cls}">${dir} 준비</b> 2H ${esc(x.pat)} 완성 → ${L?'상승':'하락'} 1파 진행 중(지금까지 ${fmt(x.p1,0)}). 2H 중파동이 반대로 꺾이면 2파 도전가가 확정됩니다`
+    :`<b class="${cls}">${dir} 관찰</b> 2H 대파동 ${esc((x.pat||'').replace('(형성 중)',''))} 형성 중 — ${L?'골든':'데드'}크로스로 완성되면 1파 시작 · 패턴 ${L?'저점':'고점'} ${fmt(x.p0,0)}`;
+   const tbl=lv?`<table class="lv" style="margin-top:6px"><tbody>
+     <tr><td>여기 오면 도전</td><td class="num ac"><b>${fmt(lv.e,0)}</b> <span class="mut" style="font-size:12px">${lv.fixed?'확정':'예상(1파가 더 가면 바뀜)'} · 09시 가격 ${fmt(px9,0)}에서 ${pc(lv.e,px9)} ${lv.e<px9?'아래':'위'}</span></td></tr>
+     <tr><td>손절</td><td class="num dn"><b>${fmt(lv.sl,0)}</b> <span class="mut" style="font-size:12px">패턴 ${L?'저점 아래':'고점 위'} · 손절폭 ${pc(lv.sl,lv.e)}</span></td></tr>
+     <tr><td>익절</td><td class="num up"><b>${fmt(lv.tp,0)}</b> <span class="mut" style="font-size:12px">3파 목표(1파 끝 + 1파의 38.2%) · 익절폭 ${pc(lv.tp,lv.e)} · 손익비 1:${lv.rr.toFixed(1)}</span></td></tr>
+     ${x.stage==='wait'?`<tr><td>유효</td><td class="num">${kstStr(x.validTo)}까지 · 그 전에 익절가를 먼저 찍으면 취소</td></tr>`:''}
+     <tr><td>지금</td><td>${live||'-'} · 현재가 ${fmt(LP,0)}</td></tr></tbody></table>`:(live?`<div style="font-size:13px;margin-top:4px">지금: ${live}</div>`:'');
+   return`<div style="padding:10px 0;border-bottom:1px solid var(--ln);${upOK?'':'opacity:.55'}"><div style="font-size:14px">${head}</div>${tbl}<div class="mut" style="font-size:12px;margin-top:6px">${link}</div></div>`};
+  const scH=sc.length?sc.map(one).join(''):'<p style="font-size:14px;margin:6px 0">오늘 09시 기준 2H 3파 시나리오가 없습니다. 바닥·천장 패턴이 완성되기 전이라 도전 자리를 정하지 않습니다.</p>';
+  const w3=meta.w3;const bf9=bfx.map(x=>`<tr><td><b>${NM[x.tf]}</b></td><td style="text-align:left">${esc(x.ar.txt)}</td><td class="num ${x.bigUp?'up':'dn'}">${x.bigUp?'↑':'↓'} ${fmt(x.bigK,0)}${x.bigK>=80?' 과매수':x.bigK<=20?' 과매도':''}</td><td style="text-align:left;font-size:12px">${esc(x.bigUp?x.topTxt:x.botTxt)}</td></tr>`).join('');
+  const nA9=VS.filter(x=>x.tier==='A').length;const perm=window.Notification?Notification.permission:'unsupported';
+  bcard=`<div class="card" style="margin-top:14px;border-color:rgba(214,173,98,.45)"><h2>오늘의 브리핑 <span class="mut" style="font-size:13px;font-weight:400">${kstKey(day0)} 오전 9시 마감봉 기준 · 바닥패턴 → 상승 3파 / 천장패턴 → 하락 3파</span></h2>
+   <p style="font-size:14px;margin:0 0 6px"><b>${bias}</b> <span class="mut" style="font-size:12px">(1D·12H·4H 대파동 ${upN}/${upT} 상승) · 09시 가격 ${fmt(px9,0)}</span></p>
+   <div class="scroll"><table style="font-size:13px"><thead><tr><th>시간봉</th><th>이평 배열</th><th>대파동</th><th>진행 중 패턴</th></tr></thead><tbody>${bf9}</tbody></table></div>
+   <h3 style="margin:12px 0 2px">도전 시나리오 — 2H 3파</h3>${scH}
+   <p class="mut" style="font-size:12px;margin:8px 0 0">${w3?`2H 3파 시나리오 과거 성적(약 3년, 수수료 포함, 12H 대파동 같은 방향일 때만): ${w3.n}건 · 목표 도달 ${pctS(w3.hit)} · 손익비 1:${w3.rr} · 평균 ${Rs(w3.avgR)} · 최근 1년 ${w3.test.n}건 ${pctS(w3.test.hit)} ${Rs(w3.test.avgR)}. 목표 도달이 40% 안팎이라 손절이 연속으로 나올 수 있고, 손익비로 이익을 내는 구조입니다. 30분 확인은 참고용(검증 전)입니다.`:''}</p>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px"><span style="font-size:13px">A 작전 신호: 오늘 ${nA9}회 — 기준(목표 도달 60%·평균 +0.1R·익절폭 ≥ 손절폭)은 그대로, 발생할 때만 알림</span><button id="bfN" style="padding:4px 12px;min-height:32px;font-size:13px" class="${S.notifyA&&perm==='granted'?'pri':''}">${S.notifyA&&perm==='granted'?'A 알림 켜짐':'A 신호 알림 켜기'}</button><button id="bfB" style="padding:4px 12px;min-height:32px;font-size:13px">브리핑 복사</button></div>
+   ${perm==='denied'?'<p class="dn" style="font-size:12px;margin:6px 0 0">브라우저 알림이 차단돼 있습니다. 주소창 왼쪽 사이트 설정에서 알림을 허용해 주세요.</p>':''}<p class="mut" style="font-size:12px;margin:6px 0 0">알림은 이 페이지가 열려 있을 때만 옵니다(1분마다 갱신).</p></div>`;
+  window.__brief9=()=>[`[파동쟁이 안경태 ${kstKey(day0)} 09시 브리핑]`,`${bias} · 09시 ${fmt(px9,0)}`,...sc.map(x=>{const L=x.long;if(x.stage==='wait')return`${L?'롱':'숏'} 도전 ${fmt(x.entry,0)} / 손절 ${fmt(x.sl,0)} / 익절 ${fmt(x.tp,0)} (손익비 1:${x.rr.toFixed(1)}, ${kstStr(x.validTo)}까지)${x.upOK?'':' — 12H 반대, 도전 안 함'}`;if(x.stage==='wave1')return`${L?'롱':'숏'} 준비: 2H ${x.pat} 완성, 1파 진행 중`;return`${L?'롱':'숏'} 관찰: 2H ${x.pat} 형성 중`})].join('\n');
+ }catch(e){bcard=`<div class="card" style="margin-top:14px"><p class="mut">브리핑 계산 오류: ${esc(e.message)}</p></div>`}
  const vcard=`<div class="card" style="margin-top:14px"><h2>오늘의 관점 <span class="mut" style="font-size:13px;font-weight:400">오전 9시(한국시간) 기준 · A·B 모두 익절폭 ≥ 손절폭 · A ${freq?'적중률 55%↑·평균 +0.2R↑':'적중률 60%↑·평균 +0.1R↑'}</span></h2>
   <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><span class="badge ${nA>=1?'b-up':''}">A 작전 ${nA}회 / 목표 1회</span>${scalp?`<span class="badge ${nB>=3?'b-up':''}">B 단타 ${nB}회 / 목표 3회</span>`:''}</div>
   ${vrow?`<div class="scroll"><table style="font-size:13px"><thead><tr><th>시각</th><th>등급</th><th>방향</th><th>적중률 · 손익비</th><th>진입 / 손절 / 목표</th><th>결과</th></tr></thead><tbody>${vrow}</tbody></table></div>`:'<p class="mut" style="font-size:13px;margin:0">오늘은 아직 확정된 관점이 없습니다.</p>'}
@@ -1085,6 +1121,7 @@ function renderBrief(){const box=$('#sumBox');if(!box||!window.WET)return;if(!D[
   ${justClosed?`<div style="margin-top:6px;font-size:13px">직전 작전 종료: ${esc(justClosed.name)} → <b class="${justClosed.out==='tp'?'up':'dn'}">${{tp:'목표 도달',sl:'손절',time:'기한 만료',cancel:'미체결 취소'}[justClosed.out]}</b></div>`:''}
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center"><button class="pri" id="bfCopy">작전 복사</button><button id="bfBrief">브리핑에 기록</button><button id="bfCalc"${P?'':' disabled'}>계산기로 보내기</button>
    <span class="mut" style="font-size:12px;margin-left:auto">신호 범위</span><span class="tgw"><button id="bfA" class="tg${scalp?'':' on'}">작전만</button><button id="bfAB" class="tg${scalp?' on':''}">작전+단타</button></span><span class="mut" style="font-size:12px">기준</span><span class="tgw"><button id="bfS" class="tg${freq?'':' on'}">엄격</button><button id="bfF" class="tg${freq?' on':''}">빈도 우선</button></span><span id="bfMsg" class="mut" style="font-size:13px"></span></div></div>
+ ${bcard}
  <div class="grid g2" style="margin-top:14px"><div class="card"><h2>${P?(isB?'단타':'작전'):'왜 관망인가'}</h2>${plan}</div><div class="card"><h2>근거 체크 <span class="mut" style="font-size:13px;font-weight:400">${P?'작전 근거':'가장 최근 신호 기준'}</span></h2>${evH}</div></div>
  <div class="card" style="margin-top:14px"><h2>전장 상황판 <span class="mut" style="font-size:13px;font-weight:400">마감봉 기준 · 큰 흐름부터</span></h2><div class="scroll"><table style="font-size:13px"><thead><tr><th>시간봉</th><th>이평 배열</th><th>대파동</th><th>중파동</th><th>진행 중 패턴</th></tr></thead><tbody>${bf}</tbody></table></div></div>
  ${vcard}
@@ -1099,7 +1136,8 @@ function renderBrief(){const box=$('#sumBox');if(!box||!window.WET)return;if(!D[
  $('#bfCopy').onclick=async()=>{try{await navigator.clipboard.writeText(txt());$('#bfMsg').textContent='복사했습니다'}catch(e){$('#bfMsg').textContent='복사가 막혀 있습니다'}};
  $('#bfBrief').onclick=()=>{$('#bV').value=P?(P.long?'롱':'숏'):'관망';$('#bC').value=P&&P.st?Math.round(P.st[1]*100):0;$('#bL').value=P?`진입 ${fmt(P.entry,0)} / 손절 ${fmt(P.sl,0)} / 목표 ${fmt(P.tp,0)}`:'';$('#bA').value=verdict+' — '+why;$('#bS').value=snapText();tab('br')};
  $('#bfCalc').onclick=()=>{if(!P)return;$('#cEn').value=P.entry.toFixed(1);$('#cSl').value=P.sl.toFixed(1);tab('calc');runCalc()};
- $('#bfA').onclick=()=>{S.scalp=false;LS.set('set',S);BRV=null;renderBrief()};$('#bfAB').onclick=()=>{S.scalp=true;LS.set('set',S);BRV=null;renderBrief()};$('#bfS').onclick=()=>{S.freq=false;LS.set('set',S);BRV=null;renderBrief()};$('#bfF').onclick=()=>{S.freq=true;LS.set('set',S);BRV=null;renderBrief()};
+ $('#bfA').onclick=()=>{S.scalp=false;LS.set('set',S);BRV=null;renderBrief()};$('#bfAB').onclick=()=>{S.scalp=true;LS.set('set',S);BRV=null;renderBrief()};(()=>{const bN=$('#bfN');if(bN)bN.onclick=async()=>{try{if(!window.Notification){$('#bfMsg').textContent='이 브라우저는 알림을 지원하지 않습니다';return}const p=await Notification.requestPermission();S.notifyA=p==='granted';LS.set('set',S);if(p==='granted')new Notification('파동쟁이 안경태',{body:'A 작전 신호가 나오면 이렇게 알려 드립니다.'});renderBrief()}catch(e){}};
+ const bB=$('#bfB');if(bB)bB.onclick=async()=>{try{await navigator.clipboard.writeText(window.__brief9());bB.textContent='복사했습니다'}catch(e){bB.textContent='복사가 막혀 있습니다'}}})();$('#bfS').onclick=()=>{S.freq=false;LS.set('set',S);BRV=null;renderBrief()};$('#bfF').onclick=()=>{S.freq=true;LS.set('set',S);BRV=null;renderBrief()};
  try{window.__pdj2={mode,verdict,plan:P,live:r.live.map(s=>s.id),ref:r.ref.map(s=>[s.id,s.g.why,!!s.missed]),pend:r.pend.map(p=>p.txt),bf:r.bf.map(x=>[x.tf,x.ar.txt,x.bigUp,Math.round(x.bigK)])}}catch(e){}
 }
 

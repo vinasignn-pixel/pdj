@@ -108,7 +108,10 @@ function tagOf(kd,tf,f,cx,u){if(!SHORT[tf]){if(kd[0]==='R')return(cx.dCtr>=2)?'d
  // 단기봉: 위 차트(약 4~6배) 대파동 방향 일치 여부 + (반전형) 위 차트 배열 / (지속형) 20이평 기울기
  const b=u.bigWith?'B':'b';if(kd[0]==='R')return b+(u.ctr>=2?'A':'N');return b+(f.sl20?'s':'x')}
 /* 시간봉 tf의 i번째 봉 마감에서 새로 발생한 셋업들 */
-function detectAt(M,tf,i){const A=M[tf];if(!A||i<260)return[];const out=[];const at=A.atr[i],px=A.c[i];if(!isFinite(at))return out;const T=A.b[i].t+MS[tf];
+/* 익절폭 ≥ 손절폭 원칙: 목표가 손절폭보다 가까우면 손절폭 1배까지 넓힌다 */
+function minRR(s){if(Math.abs(s.tp-s.entry)<s.risk){s.tp=s.long?s.entry+s.risk:s.entry-s.risk;s.rr=1;s.tpLab=`${s.tpLab} 대신 손절폭 1배`}return s}
+function detectAt(M,tf,i){return detectAt0(M,tf,i).map(minRR)}
+function detectAt0(M,tf,i){const A=M[tf];if(!A||i<260)return[];const out=[];const at=A.atr[i],px=A.c[i];if(!isFinite(at))return out;const T=A.b[i].t+MS[tf];
  for(const long of[true,false]){const S=long?1:-1;const cx=ctxOf(M,T,long);const u=SHORT[tf]?upCtx(M,tf,T,long):{};const mr=(MINRISK[tf]||0)*px;
   // R1/R2
   for(const kd of['R1','R2']){const K=KIND[kd];const st=A.st[K.src],s2=A.st[K.ent];if(!crossAt(s2,i,long))continue;
@@ -148,18 +151,18 @@ function pendingAt(M,tf){const A=M[tf];const i=A.n-1;const out=[];if(i<260)retur
 /* 백테스트 통계표(셋업별 과거 성적). bt.html에서 계산해 갱신한다. [n, 목표도달률, 평균R, 검증n, 검증도달률, 검증평균R] */
 let STATS={};
 function statOf(id){return STATS[id]||null}
-const POLICY={mode:'strict',minHit:0.7,minN:12,minNShort:30,minR:0.05,B:{minHit:0.65,minN:12,minR:0.02},F:{minHit:0.65,minR:0.02}};
+const POLICY={mode:'strict',minHit:0.6,minN:12,minNShort:30,minR:0.10,B:{minHit:0.65,minN:12,minR:0.02},F:{minHit:0.55,minR:0.2}};
 /* A등급: 작전(목표 도달 70%↑·기대값 플러스). B등급: 단타 신호(5~30분, 도달률 65%↑·검증 60%↑, 이익은 작음) */
 function grade(s){const st=statOf(s.id);if(!st)return{ok:false,why:'과거 표본 없음',st:null};const[n,h,R,nt,ht,Rt]=st;const tf=s.id.split('-')[1];const sh=!!SHORT[tf];
  /* 모든 등급은 수수료를 뺀 평균 손익이 플러스여야 노출(우상향 계좌 원칙) */
  if(s.id[0]==='P'){if(n>=30&&R>=0.02)return{ok:true,tier:'B',st};return{ok:false,why:R<0.02?`평균 손익 ${R.toFixed(2)}R — 기대값 부족`:`표본 ${n}건 — 판단하기엔 적음`,st}}
  if(sh)return{ok:false,why:'단기봉 반전·지속 셋업은 익절폭이 손절폭보다 작아 제외(단기는 예측 지정가만 사용)',st};
- const tok=!(nt>=4&&ht<0.6);const fq=POLICY.mode==='freq';const hA=fq?POLICY.F.minHit:POLICY.minHit,rA=fq?POLICY.F.minR:POLICY.minR;
+ const tok=!(nt>=4&&Rt<0);const fq=POLICY.mode==='freq';const hA=fq?POLICY.F.minHit:POLICY.minHit,rA=fq?POLICY.F.minR:POLICY.minR;
  if(n>=(sh?POLICY.minNShort:POLICY.minN)&&h>=hA&&R>=rA&&tok)return{ok:true,tier:'A',st};
  const P=POLICY.B;if(sh&&n>=P.minN&&h>=P.minHit&&R>=P.minR&&tok)return{ok:true,tier:'B',st};
  const mH=sh?P.minHit:hA;if(h<mH)return{ok:false,why:`과거 목표 도달 ${Math.round(h*100)}% — ${Math.round(mH*100)}% 미만`,st};
  if(R<(sh?P.minR:rA))return{ok:false,why:`수수료 뺀 평균 손익 ${R.toFixed(2)}R — 플러스가 아님`,st};
- if(!tok)return{ok:false,why:`최근 검증 ${Math.round(ht*100)}% — 성적 하락`,st};return{ok:false,why:`과거 표본 ${n}건 — 판단하기엔 적음`,st}}
+ if(!tok)return{ok:false,why:`최근 1년 평균 ${Rt.toFixed(2)}R — 성적 하락`,st};return{ok:false,why:`과거 표본 ${n}건 — 판단하기엔 적음`,st}}
 
 /* 전장: 큰 시간봉 흐름 */
 function battlefield(M,tfs){const out=[];for(const tf of(tfs||['D','720','240','120','60'])){const A=M[tf];if(!A||A.n<250)continue;const i=A.n-1;const ar=arrangement(A,i);const bk=A.st.big.k[i],bd=A.st.big.d[i],mk=A.st.mid.k[i],md=A.st.mid.d[i];

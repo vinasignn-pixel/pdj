@@ -1098,7 +1098,7 @@ function renderBrief(){const box=$('#sumBox');if(!box||!window.WET)return;if(!D[
  }catch(e){bcard=`<div class="card" style="margin-top:14px"><p class="mut">브리핑 계산 오류: ${esc(e.message)}</p></div>`}
  // 내 진입 손절·익절: 진입가·방향을 넣으면 30분·1H·2H 구조로 손절·익절을 계산
  const POS=LS.get('pos',{e:'',L:true});const pe=+POS.e||LP,pL=POS.L!==false;
- const prow=['30','60','120'].map(tf=>{const A=M[tf];if(!A)return'';const i=A.n-1,at=A.atr[i];let ex=pL?Infinity:-Infinity;for(let q=Math.max(0,i-40);q<=i;q++)ex=pL?Math.min(ex,A.b[q].l):Math.max(ex,A.b[q].h);ex=pL?Math.min(ex,LP):Math.max(ex,LP);
+ const prow=['30','60','120'].map(tf=>{const A=M[tf];if(!A)return'';const i=A.n-1,at=A.atr[i];let ex=pL?Infinity:-Infinity;for(let q=Math.max(0,i-40);q<=i;q++)ex=pL?Math.min(ex,A.b[q].l):Math.max(ex,A.b[q].h);/* 아직 마감 안 된 봉의 고·저도 포함 */for(const b of (D[tf]&&D[tf].b?D[tf].b.slice(-2):[]))ex=pL?Math.min(ex,b.l):Math.max(ex,b.h);ex=pL?Math.min(ex,LP):Math.max(ex,LP);
   const sl=pL?ex-0.35*at:ex+0.35*at;const mas=[20,60,120].map(p=>({p,v:A.ma[p][i]})).filter(m=>isFinite(m.v)&&(pL?m.v>pe:m.v<pe));const t1=mas[0],t2=mas[1];const risk=pL?pe-sl:sl-pe;
   const ws=WET.waveState(A,'big',i,pL);const turned=pL?A.st.big.k[i]>A.st.big.d[i]:A.st.big.k[i]<A.st.big.d[i];
   const rr=t=>t&&risk>0?Math.abs(t.v-pe)/risk:NaN;const r1=rr(t1);

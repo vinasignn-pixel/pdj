@@ -202,7 +202,7 @@ function predictAt(M,tf,i){const A=M[tf];if(!PTF[tf]||!A||i<300)return[];const o
  for(const L of[true,false]){const ar=arrangement(A,i);if((L?ar.up:ar.dn)<3)continue;const st=A.st.mid;const k=st.k[i],d=st.d[i],k1=st.k[i-1],d1=st.d[i-1];
   if(!(L?(k<d&&k1>=d1):(k>d&&k1<=d1)))continue;const T=A.b[i].t+MS[tf];let u=null;if(PTF[tf].up){u=upCtx(M,tf,T,L);if(!u.bigWith)continue}
   const lim=A.ma[60][i],px=A.c[i];if(!isFinite(lim)||(L?lim>=px:lim<=px))continue;const at=A.atr[i];const m120=A.ma[120][i];
-  const sl=L?Math.min(m120,lim)-0.35*at:Math.max(m120,lim)+0.35*at;const risk=Math.abs(lim-sl);if(risk/lim<PK.minRisk)continue;const tp=L?lim+PK.tk*risk:lim-PK.tk*risk;
+  const sl=L?Math.min(m120,lim)-0.35*at:Math.max(m120,lim)+0.35*at;const risk=Math.abs(lim-sl);if(risk/lim<PK.minRisk)continue;const tp=L?lim+PK.tk*risk:lim-PK.tk*risk;if(L?px>=tp:px<=tp)continue;/* 지금가가 이미 목표를 넘어 있으면 예측 무효(되돌림 없이 이미 다 감) */
   out.push({kind:'P',tf,long:L,id:`P-${tf}-${L?'L':'S'}`,i,T,entry:lim,sl,tp,risk,rr:PK.tk,at,wait:PK.wait,H:PK.H,px,ar,u,tpLab:`손절폭의 ${PK.tk}배`,name:`${NAME[tf]} ${L?'정배열 눌림':'역배열 반등'} → 60이평 ${L?'롱':'숏'} 지정가`});break}return out}
 function pOutcome(A,s){const L=s.long,n=A.n;let fj=-1;for(let j=s.i+1;j<=Math.min(n-1,s.i+s.wait);j++){const b=A.b[j];if(L?b.h>=s.tp:b.l<=s.tp)return{out:'cancel',j};if(L?b.l<=s.entry:b.h>=s.entry){fj=j;break}}
  if(fj<0)return s.i+s.wait<=n-1?{out:'cancel',j:s.i+s.wait}:{out:'wait'};const fee=FEE*s.entry/s.risk;const fb=A.b[fj];if(L?fb.l<=s.sl:fb.h>=s.sl)return{out:'sl',j:fj,fj,R:-1-fee};let cj=fj;

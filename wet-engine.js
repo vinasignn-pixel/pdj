@@ -219,21 +219,18 @@ function pEvidence(M,s){const A=M[s.tf],i=s.i,L=s.long,ar=s.ar;const it=[];const
    패턴 완성 = 대파동 교차, 1파 끝 = 중파동 반대 교차, 위 차트 대파동이 같은 방향일 때만(백테스트 기준 동일) */
 const W3={tfs:['120','240'],f:0.618,g:0.382,w1:40,wait:40,H:120};
 function w3State(M,tf,i){const A=M[tf];if(!A||i<300)return[];const big=A.st.big,mid=A.st.mid,out=[];
- for(const L of[true,false]){let c=-1;for(let q=i;q>=Math.max(281,i-W3.w1-W3.wait-W3.H);q--){if(L?(big.k[q]>big.d[q]&&big.k[q-1]<=big.d[q-1]):(big.k[q]<big.d[q]&&big.k[q-1]>=big.d[q-1])){const ws=waveState(view(A,q),'big',q,L);if(ws.n>=2){c=q;break}}}
-  const nowWs=waveState(view(A,i),'big',i,L);
-  if(c<0){if(nowWs.n>=2&&!(L?big.k[i]>big.d[i]:big.k[i]<big.d[i]))out.push({tf,long:L,stage:'pattern',txt:`${NAME[tf]} 대파동 ${nowWs.txt} — ${L?'골든':'데드'}크로스로 완성되면 1파 시작`,p0:nowWs.lowPx});continue}
-  const ws=waveState(view(A,c),'big',c,L);const P0=ws.lowPx;const Tc=A.b[c].t+MS[tf];
-  let j=-1;for(let q=c+1;q<=Math.min(i,c+W3.w1-1);q++){if(L?(mid.k[q]<mid.d[q]&&mid.k[q-1]>=mid.d[q-1]):(mid.k[q]>mid.d[q]&&mid.k[q-1]<=mid.d[q-1])){j=q;break}}
-  let P1=L?-Infinity:Infinity;for(let q=c;q<=(j<0?i:j);q++)P1=L?Math.max(P1,A.b[q].h):Math.min(P1,A.b[q].l);
-  if(j<0){if(i-c<W3.w1)out.push({tf,long:L,stage:'wave1',Tc,p0:P0,p1:P1,pat:ws.txt,txt:`${NAME[tf]} ${ws.txt} 완성 → ${L?'상승':'하락'} 1파 진행 중 (지금까지 ${fmt(P1)})`});continue}
-  const R=Math.abs(P1-P0);if(!(L?P1>P0:P1<P0))continue;const T=A.b[j].t+MS[tf];const u=upCtx(M,tf,T,L);const at=A.atr[j];
-  const E=L?P1-W3.f*R:P1+W3.f*R,SL=L?P0-0.35*at:P0+0.35*at,TP=L?P1+W3.g*R:P1-W3.g*R;const risk=Math.abs(E-SL),rew=Math.abs(TP-E);
-  const base={tf,long:L,Tc,T,j,p0:P0,p1:P1,pat:ws.txt,entry:E,sl:SL,tp:TP,rr:rew/risk,risk,upOK:!!u.bigWith,up:u,id:'W3-'+tf};
-  if(rew<risk||(L?A.c[j]<=E:A.c[j]>=E)){continue}
-  let fj=-1,st='wait';for(let q=j+1;q<=i;q++){const b=A.b[q];if(fj<0){if(q>j+W3.wait){st='expired';break}if(L?b.h>=TP:b.l<=TP){st='missed';break}if(L?b.l<=E:b.h>=E){fj=q;st='filled';if(L?b.l<=SL:b.h>=SL){st='sl';break}continue}}else{if(L?b.l<=SL:b.h>=SL){st='sl';break}if(L?b.h>=TP:b.l<=TP){st='tp';break}if(q>=fj+W3.H-1){st='time';break}}}
-  out.push({...base,stage:st,fillT:fj>=0?A.b[fj].t:null,validTo:T+W3.wait*MS[tf]})}
+ for(const L of[true,false]){let any=false;
+  for(let c=Math.max(281,i-W3.w1-W3.wait-W3.H);c<=i;c++){if(!(L?(big.k[c]>big.d[c]&&big.k[c-1]<=big.d[c-1]):(big.k[c]<big.d[c]&&big.k[c-1]>=big.d[c-1])))continue;const ws=waveState(view(A,c),'big',c,L);if(ws.n<2)continue;any=true;
+   const P0=ws.lowPx,Tc=A.b[c].t+MS[tf];let j=-1;for(let q=c+1;q<=Math.min(i,c+W3.w1-1);q++){if(L?(mid.k[q]<mid.d[q]&&mid.k[q-1]>=mid.d[q-1]):(mid.k[q]>mid.d[q]&&mid.k[q-1]<=mid.d[q-1])){j=q;break}}
+   let P1=L?-Infinity:Infinity;for(let q=c;q<=(j<0?i:j);q++)P1=L?Math.max(P1,A.b[q].h):Math.min(P1,A.b[q].l);
+   if(j<0){if(i-c<W3.w1)out.push({tf,long:L,stage:'wave1',Tc,p0:P0,p1:P1,pat:ws.txt});continue}
+   const R=Math.abs(P1-P0);if(!(L?P1>P0:P1<P0))continue;const T=A.b[j].t+MS[tf];const u=upCtx(M,tf,T,L);const at=A.atr[j];
+   const E=L?P1-W3.f*R:P1+W3.f*R,SL=L?P0-0.35*at:P0+0.35*at,TP=L?P1+W3.g*R:P1-W3.g*R;const risk=Math.abs(E-SL),rew=Math.abs(TP-E);
+   if(rew<risk||(L?A.c[j]<=E:A.c[j]>=E))continue;
+   let fj=-1,st='wait';for(let q=j+1;q<=i;q++){const b=A.b[q];if(fj<0){if(q>j+W3.wait){st='expired';break}if(L?b.h>=TP:b.l<=TP){st='missed';break}if(L?b.l<=E:b.h>=E){fj=q;st='filled';if(L?b.l<=SL:b.h>=SL){st='sl';break}}continue}if(L?b.l<=SL:b.h>=SL){st='sl';break}if(L?b.h>=TP:b.l<=TP){st='tp';break}if(q>=fj+W3.H-1){st='time';break}}
+   out.push({tf,long:L,stage:st,Tc,T,p0:P0,p1:P1,pat:ws.txt,entry:E,sl:SL,tp:TP,rr:rew/risk,risk,upOK:!!u.bigWith,up:u,id:'W3-'+tf,fillT:fj>=0?A.b[fj].t:null,validTo:T+W3.wait*MS[tf]})}
+  const nowWs=waveState(view(A,i),'big',i,L);if(nowWs.n>=2&&!(L?big.k[i]>big.d[i]:big.k[i]<big.d[i]))out.push({tf,long:L,stage:'pattern',p0:nowWs.lowPx,pat:nowWs.txt})}
  return out}
-
 /* 최종 판단: 최근 마감봉에서 발생했고 아직 유효한 셋업 중 통과한 것 */
 function decide(M,opt={}){const now=opt.now||Date.now();const live=[],ref=[];const lb=opt.lookback||2;
  for(const tf of SET_TFS){const A=M[tf];if(!A||A.n<270)continue;const n=A.n;

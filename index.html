@@ -51,6 +51,7 @@ td,th{border-bottom-color:rgba(255,255,255,.055)}
 .tier.ta{background:linear-gradient(135deg,var(--gd1),var(--gd2));color:#1b1407}
 .tier.tb{border:1px solid rgba(120,170,255,.6);color:#9cc2ff}
 .tgw{display:inline-flex;border:1px solid var(--ln);border-radius:10px;overflow:hidden}.verdict .tgw button.tg{flex:none;min-height:32px;padding:4px 12px;font-size:13px;border:0;border-radius:0;background:transparent;color:var(--mut)}.verdict .tgw button.tg.on{background:rgba(214,173,98,.16);color:var(--gd1);font-weight:700}
+.hitb{display:inline-block;vertical-align:middle;font-size:14px;font-weight:800;letter-spacing:0;padding:3px 10px;border-radius:99px;background:linear-gradient(135deg,var(--gd1),var(--gd2));color:#1b1407;margin-left:6px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -332,8 +333,8 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px;flex:none;accent-c
 }
 </style>
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js" integrity="sha384-JZigAjwiaZtkUbA44CWkPaT3iBb/mU5pO6QOANp+OqHd4q+1+7MG1kzp2OOP9ZfP" crossorigin="anonymous"></script>
-<script src="wet-engine.js?v=20261215f"></script>
-<script src="wet-stats.js?v=20261215f"></script>
+<script src="wet-engine.js?v=20261215g"></script>
+<script src="wet-stats.js?v=20261215g"></script>
 <script>
 {
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -1003,7 +1004,7 @@ else if(cool&&set&&set.long===TRK.long){verdict=`관망 — 직전 ${TRK.long?'�
 }
 
 /* ---------- 작전 브리핑 (파동에너지 엔진 v2 · 백테스트 통과 셋업만 노출) ---------- */
-let BRM=null,BRM_K='';
+let BRV=null,BRM=null,BRM_K='';
 function brModel(){const now=Date.now();const ks=['5','10','15','30','60','120','240','720','D'];const key=ks.map(k=>D[k]&&D[k].b&&D[k].b.length?D[k].b[D[k].b.length-1].t:0).join(',');if(BRM&&BRM_K===key)return BRM;
  const M={};for(const k of ks){const A=D[k];if(!A||!A.b)continue;const ms=WET.MS[k];const b=A.b.filter(x=>x.t+ms<=now).map(x=>({t:x.t,o:x.o,h:x.h,l:x.l,c:x.c,v:x.v}));const r=WET.analyzeTF(b,k);if(r)M[k]=r}BRM=M;BRM_K=key;return M}
 function brPlanNow(P){/* 백테스트와 같은 기준: 셋업 시간봉 봉으로 진행(손절·목표가 같은 봉이면 손절 우선) */const A=D[P.tf]||D['15'];const Q=Object.assign({},P,{state:'open'});if(!A||!A.b)return Q;if(A.b[0].t>P.T){Q.state='closed';Q.out='time';Q.R=0;Q.closeT=Date.now();return Q}for(const b of A.b){if(b.t<P.T)continue;WET.stepPlan(Q,b);if(Q.state==='closed')break}return Q}
@@ -1011,12 +1012,12 @@ function brKey(){return 'plan2_'+S.sym}
 function renderBrief(){const box=$('#sumBox');if(!box||!window.WET)return;if(!D['15']||!D['240']||!D['D']){box.innerHTML='<div class="card"><p class="mut">시세를 불러오는 중입니다…</p></div>';return}
  let M;try{M=brModel()}catch(e){box.innerHTML='<div class="card"><p class="dn">판단 계산 오류: '+esc(e.message)+'</p></div>';return}
  if(!M['240']||!M['D']||!M['60']){box.innerHTML='<div class="card"><p class="mut">데이터가 부족합니다.</p></div>';return}
- WET.POLICY.minHit=0.7;const scalp=S.scalp!==false;const now=Date.now();const st=LS.get(brKey(),{P:null,hist:[],cool:0,day:{}});
+ WET.POLICY.minHit=0.7;WET.POLICY.mode=S.freq?'freq':'strict';const freq=!!S.freq;const scalp=S.scalp!==false;const now=Date.now();const st=LS.get(brKey(),{P:null,hist:[],cool:0,day:{}});
  let P=st.P?brPlanNow(st.P):null,justClosed=null;
  if(P&&P.state==='closed'){justClosed=P;st.hist.unshift({id:P.id,name:P.name,long:P.long,T:P.T,entry:P.entry,sl:P.sl,tp:P.tp,out:P.out,R:P.R,closeT:P.closeT});st.hist=st.hist.slice(0,30);st.cool=WET.cooldownAfter(P);st.P=null;P=null;LS.set(brKey(),st)}
  if(!justClosed&&st.hist[0]&&now-(st.hist[0].closeT||0)<6*36e5)justClosed=st.hist[0];
- const r=WET.decide(M,{lookback:2,allowB:scalp});const dk=kstKey(now);let dn=st.day[dk]||{A:0,B:0};if(typeof dn==='number')dn={A:dn,B:0};let gate='';const CAP={A:2,B:4};
- if(!P&&r.best){const tr=r.best.g.tier||'A';if(now<st.cool)gate=`직전 작전 종료 후 쉬는 중 (${kstStr(st.cool)}까지)`;else if(dn[tr]>=CAP[tr])gate=tr==='A'?'오늘 작전 2회 — 하루 한도':'오늘 단타 4회 — 하루 한도';else if(st.hist.some(h=>h.id===r.best.id+'@'+r.best.T))gate='이미 끝난 같은 신호';else{P=WET.newPlan(r.best);P.ev=r.best.ev;P.at=r.best.at;P.created=now;st.P=P;dn[tr]++;st.day={[dk]:dn};LS.set(brKey(),st)}}
+ const r=WET.decide(M,{lookback:2,allowB:scalp});const dk=kstKey(now);let dn=st.day[dk]||{A:0,B:0};if(typeof dn==='number')dn={A:dn,B:0};let gate='';const CAP=freq?{A:3,B:6}:{A:2,B:4};
+ if(!P&&r.best){const tr=r.best.g.tier||'A';if(now<st.cool)gate=`직전 작전 종료 후 쉬는 중 (${kstStr(st.cool)}까지)`;else if(dn[tr]>=CAP[tr])gate=tr==='A'?`오늘 작전 ${CAP.A}회 — 하루 한도`:`오늘 단타 ${CAP.B}회 — 하루 한도`;else if(st.hist.some(h=>h.id===r.best.id+'@'+r.best.T))gate='이미 끝난 같은 신호';else{P=WET.newPlan(r.best);P.ev=r.best.ev;P.at=r.best.at;P.created=now;st.P=P;dn[tr]++;st.day={[dk]:dn};LS.set(brKey(),st)}}
  const LP=+(TK?.lastPrice||D['15'].c[D['15'].c.length-1]);const NM=WET.NAME;const sym=S.sym;const btc=sym==='BTCUSDT';
  const mode=P?(P.long?'long':'short'):'wait';
  const meta=WET.STATS_META||{};const pctS=x=>Math.round(x*100)+'%';const Rs=x=>(x>=0?'+':'')+x.toFixed(2)+'R';
@@ -1049,6 +1050,18 @@ function renderBrief(){const box=$('#sumBox');if(!box||!window.WET)return;if(!D[
  const refs=r.ref.slice(0,6).map(s=>`<li><b class="${s.long?'up':'dn'}">${s.long?'롱':'숏'}</b> ${esc(WET.label(s.id))} <span class="mut" style="font-size:12px">· ${esc(s.missed?'목표 쪽으로 이미 이동(추격 금지)':s.g.why)} · ${esc(stTxt(s.g.st))}</span></li>`).join('');
  const hist=st.hist.slice(0,8).map(h=>`<tr><td class="num">${kstStr(h.T)}</td><td class="${h.long?'up':'dn'}">${h.long?'롱':'숏'}</td><td style="text-align:left;font-size:12px">${esc(h.name)}</td><td class="num ${h.out==='tp'?'up':h.out==='sl'?'dn':'mut'}">${{tp:'목표',sl:'손절',time:'기한'}[h.out]||h.out} ${h.R!=null?Rs(h.R):''}</td></tr>`).join('');
  const oos=meta.oos||{},s70=meta.short70||{};
+ // 오늘의 관점
+ const day0=Math.floor((now+9*36e5)/864e5)*864e5-9*36e5;const vk=BRM_K+'|'+freq+'|'+scalp;if(!BRV||BRV.k!==vk){let v=[];try{v=WET.viewsSince(M,day0,{allowB:scalp})}catch(e){}BRV={k:vk,v}}
+ const VS=BRV.v,nA=VS.filter(x=>x.tier==='A').length,nB=VS.filter(x=>x.tier==='B').length;
+ const oTx=x=>({tp:'<b class="up">목표 도달</b>',sl:'<b class="dn">손절</b>',time:'<span class="mut">기한 종료</span>',open:'<b class="ac">진행 중</b>'})[x.out]+(x.oR!=null&&x.out!=='open'?` <span class="mut">${Rs(x.oR)}</span>`:'');
+ const vrow=VS.slice().reverse().slice(0,12).map(x=>`<tr><td class="num">${kstStr(x.T).slice(-5)}</td><td><span class="tier ${x.tier==='A'?'ta':'tb'}">${x.tier}</span></td><td class="${x.long?'up':'dn'}" style="text-align:left"><b>${x.long?'롱':'숏'}</b> ${esc(NM[x.tf])}</td><td class="num"><b>${Math.round(x.hit*100)}%</b></td><td class="num" style="font-size:12px">${fmt(x.entry,0)} / <span class="dn">${fmt(x.sl,0)}</span> / <span class="up">${fmt(x.tp,0)}</span></td><td>${oTx(x)}</td></tr>`).join('');
+ const vpl=r.pend.map(p=>({p,g:WET.grade({id:p.id})})).filter(x=>x.g.ok&&(scalp||x.g.tier==='A')).slice(0,6);
+ const vpend=vpl.map(({p,g})=>`<li><span class="tier ${g.tier==='A'?'ta':'tb'}">${g.tier}</span><b class="${p.long?'up':'dn'}">${p.long?'롱':'숏'}</b> <b>${Math.round(g.st[1]*100)}%</b> · ${esc(p.txt)}</li>`).join('');
+ const vcard=`<div class="card" style="margin-top:14px"><h2>오늘의 관점 <span class="mut" style="font-size:13px;font-weight:400">오늘 0시(한국시간) 이후 · 적중률 65% 이상만 · ${freq?'빈도 우선':'엄격'} 기준</span></h2>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><span class="badge ${nA>=1?'b-up':''}">A 작전 ${nA}회 / 목표 1회</span>${scalp?`<span class="badge ${nB>=3?'b-up':''}">B 단타 ${nB}회 / 목표 3회</span>`:''}<span class="badge">형성 중 ${vpl.length}개</span></div>
+  ${vrow?`<div class="scroll"><table style="font-size:13px"><thead><tr><th>시각</th><th>등급</th><th>방향</th><th>적중률</th><th>진입 / 손절 / 목표</th><th>결과</th></tr></thead><tbody>${vrow}</tbody></table></div>`:'<p class="mut" style="font-size:13px;margin:0">오늘은 아직 확정된 관점이 없습니다.</p>'}
+  ${vpend?`<h3 style="margin:12px 0 6px">형성 중인 관점 — 교차가 봉 마감으로 확인되면 진입</h3><ul style="margin:0;padding-left:0;list-style:none;font-size:14px;line-height:1.8">${vpend}</ul>`:''}
+  <p class="mut" style="font-size:12px;margin:8px 0 0">적중률은 같은 셋업이 과거에 목표에 닿은 비율입니다(수수료 반영). 작전 카드는 한 번에 1개만 진행하므로 이 목록이 작전 카드보다 많을 수 있습니다.${freq?'':' 하루 A 1회·B 3회에 가깝게 보려면 기준을 \'빈도 우선\'으로 바꾸세요.'}</p></div>`;
  // 단타 대응 지도: 5·10·15·30분 상태와 위 차트 방향
  const sbf=WET.battlefield(M,['30','15','10','5']);const u60=r.bf.find(x=>x.tf==='60'),u240=r.bf.find(x=>x.tf==='240');
  const upTxt=[u240,u60].filter(Boolean).map(x=>`${NM[x.tf]} 대파동 ${x.bigUp?'↑':'↓'}${x.bigK>=80?'(과매수)':x.bigK<=20?'(과매도)':''} · ${x.ar.txt}`).join(' / ');
@@ -1065,16 +1078,17 @@ function renderBrief(){const box=$('#sumBox');if(!box||!window.WET)return;if(!D[
  box.innerHTML=`<div class="verdict"><div class="mut" style="font-size:13px">${esc(sym)} · ${new Date().toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})} · 현재가 <b class="num" style="color:var(--ink)">${fmt(LP)}</b></div>
   ${LAST_OK&&Date.now()-LAST_OK>150e3?`<div class="dn" style="font-size:13px;font-weight:700;margin:6px 0">데이터 갱신이 ${Math.round((Date.now()-LAST_OK)/6e4)}분째 멈춰 있습니다. 새로고침 후 판단하세요.</div>`:''}
   ${btc?'':`<div class="ac" style="font-size:13px;margin:6px 0">성적표는 BTCUSDT 3년 백테스트 기준입니다. ${esc(sym)}에는 참고로만 쓰세요.</div>`}
-  <div class="vbig ${vcls}">${esc(verdict)}</div><div style="font-size:14px">${esc(P?why:'')}</div>
+  <div class="vbig ${vcls}">${esc(verdict)}${P&&P.st?` <span class="hitb">적중률 ${Math.round(P.st[1]*100)}%</span>`:''}</div><div style="font-size:14px">${esc(P?why:'')}</div>
   ${justClosed?`<div style="margin-top:6px;font-size:13px">직전 작전 종료: ${esc(justClosed.name)} → <b class="${justClosed.out==='tp'?'up':'dn'}">${{tp:'목표 도달',sl:'손절',time:'기한 만료'}[justClosed.out]}</b></div>`:''}
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center"><button class="pri" id="bfCopy">작전 복사</button><button id="bfBrief">브리핑에 기록</button><button id="bfCalc"${P?'':' disabled'}>계산기로 보내기</button>
-   <span class="mut" style="font-size:12px;margin-left:auto">신호 범위</span><span class="tgw"><button id="bfA" class="tg${scalp?'':' on'}">작전만</button><button id="bfAB" class="tg${scalp?' on':''}">작전+단타</button></span><span id="bfMsg" class="mut" style="font-size:13px"></span></div></div>
+   <span class="mut" style="font-size:12px;margin-left:auto">신호 범위</span><span class="tgw"><button id="bfA" class="tg${scalp?'':' on'}">작전만</button><button id="bfAB" class="tg${scalp?' on':''}">작전+단타</button></span><span class="mut" style="font-size:12px">기준</span><span class="tgw"><button id="bfS" class="tg${freq?'':' on'}">엄격</button><button id="bfF" class="tg${freq?' on':''}">빈도 우선</button></span><span id="bfMsg" class="mut" style="font-size:13px"></span></div></div>
  <div class="grid g2" style="margin-top:14px"><div class="card"><h2>${P?(isB?'단타':'작전'):'왜 관망인가'}</h2>${plan}</div><div class="card"><h2>근거 체크 <span class="mut" style="font-size:13px;font-weight:400">${P?'작전 근거':'가장 최근 신호 기준'}</span></h2>${evH}</div></div>
  <div class="card" style="margin-top:14px"><h2>전장 상황판 <span class="mut" style="font-size:13px;font-weight:400">마감봉 기준 · 큰 흐름부터</span></h2><div class="scroll"><table style="font-size:13px"><thead><tr><th>시간봉</th><th>이평 배열</th><th>대파동</th><th>중파동</th><th>진행 중 패턴</th></tr></thead><tbody>${bf}</tbody></table></div></div>
+ ${vcard}
  ${smap}
  <div class="grid g2" style="margin-top:14px"><div class="card"><h2>다음 전투 (예비 신호)</h2>${pend?`<ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.6">${pend}</ul>`:'<p class="mut">지금 형성 중인 패턴이 없습니다.</p>'}<p class="mut" style="font-size:12px;margin:8px 0 0">패턴이 확정되기 전에 미리 알려 주는 목록입니다. 진입은 표시된 교차가 <b>봉 마감</b>으로 확인될 때만 합니다.</p></div>
   <div class="card"><h2>기준 미달 신호</h2>${refs?`<ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.6">${refs}</ul>`:'<p class="mut">최근 2봉 안에 나온 신호가 없습니다.</p>'}</div></div>
- <div class="grid g2" style="margin-top:14px"><div class="card"><h2>작전 규칙</h2><ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.6"><li><b>A 작전</b>: 과거 목표 도달 70% 이상 · 평균 손익 플러스 · 표본 12건(5~30분은 30건) 이상 · 검증 기간 60% 이상 · 하루 최대 2회</li><li><b>B 단타</b>(5~30분): 도달 65% 이상 · 표본 30건 이상 · 검증 기간 60% 이상 · 수수료 뺀 평균 손익 -0.1R 이상 · 하루 최대 4회 — 이익이 작아 지정가 진입 필수</li><li>한 번에 1개. 손절 뒤 그 시간봉 3봉, 목표 뒤 1봉 쉼. A가 B보다 우선</li><li>모든 성적은 왕복 수수료 0.08%를 뺀 값입니다</li><li>판단은 마감봉으로만 — 10분마다 롱·숏이 바뀌지 않습니다</li><li>30분봉·1H 대파동 반전은 3년 백테스트에서 기대값이 마이너스라 기준차트로 쓰지 않습니다</li><li>근거 체크의 '책 공식' 줄은 깔끔한 쌍바닥 여부·배열 깊이별 필요한 힘·20이평 기울기·인접 이평 크로스 충격을 책 기준으로 점검한 결과입니다</li></ul></div>
+ <div class="grid g2" style="margin-top:14px"><div class="card"><h2>작전 규칙</h2><ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.6"><li><b>A 작전</b>: 과거 목표 도달 70% 이상 · 평균 손익 플러스 · 표본 12건(5~30분은 30건) 이상 · 검증 기간 60% 이상 · 하루 최대 2회</li><li><b>B 단타</b>(5~30분): 도달 65% 이상 · 표본 30건 이상 · 검증 기간 60% 이상 · 수수료 뺀 평균 손익 -0.1R 이상 · 하루 최대 4회 — 이익이 작아 지정가 진입 필수</li><li>한 번에 1개. 손절 뒤 그 시간봉 3봉, 목표 뒤 1봉 쉼. A가 B보다 우선</li><li><b>빈도 우선 기준</b>: 과거 목표 도달 65% 이상만 노출하되 기대값 기준을 낮춥니다(A는 평균 -0.05R 이상, B는 제한 없음). 하루 A 3회·B 6회까지. 과거 성적표 합산 추정으로 A 하루 약 1.3회(도달 72%·평균 +0.05R), B 약 1.5회(도달 67%·평균 -0.11R)</li><li>모든 성적은 왕복 수수료 0.08%를 뺀 값입니다</li><li>판단은 마감봉으로만 — 10분마다 롱·숏이 바뀌지 않습니다</li><li>30분봉·1H 대파동 반전은 3년 백테스트에서 기대값이 마이너스라 기준차트로 쓰지 않습니다</li><li>근거 체크의 '책 공식' 줄은 깔끔한 쌍바닥 여부·배열 깊이별 필요한 힘·20이평 기울기·인접 이평 크로스 충격을 책 기준으로 점검한 결과입니다</li></ul></div>
   <div class="card"><h2>검증 성적 <span class="mut" style="font-size:13px;font-weight:400">BTCUSDT ${esc(meta.from||'')} ~ ${esc(meta.to||'')}</span></h2><p style="font-size:14px;margin:0 0 6px">앞 기간 성적표로 등급을 정한 뒤, 뒤 기간을 처음 보는 데이터처럼 재생한 결과입니다(수수료 반영).</p><ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.6"><li>1시간봉 이상 A 작전 (${esc(meta.split||'')} 이후 1년): ${oos.n}건 · 목표 도달 ${pctS(oos.hit||0)} · 평균 ${Rs(oos.avgR||0)} · 최대 낙폭 ${oos.maxDD}R · 주 ${oos.perWeek}회</li>${s70.n?`<li>5분~12시간 A+B (${esc(meta.shortSplit||'')} 이후 70일): ${s70.n}건 · 목표 도달 ${pctS(s70.hit)} · 평균 ${Rs(s70.avgR)} · 최대 낙폭 ${s70.maxDD}R · 하루 ${s70.perDay}회<br><span class="mut" style="font-size:12px">A ${s70.A.n}건 ${pctS(s70.A.hit)} ${Rs(s70.A.avgR)} · B ${s70.B.n}건 ${pctS(s70.B.hit)} ${Rs(s70.B.avgR)}</span></li>`:''}</ul><p class="mut" style="font-size:12px;margin:8px 0 0">과거 성적이 미래를 보장하지 않습니다. 표본이 적은 셋업은 숫자가 크게 흔들릴 수 있습니다.</p></div></div>
  ${hist?`<div class="card" style="margin-top:14px"><h2>지난 작전</h2><div class="scroll"><table style="font-size:13px"><thead><tr><th>신호</th><th>방향</th><th>셋업</th><th>결과</th></tr></thead><tbody>${hist}</tbody></table></div></div>`:''}
  <p class="mut" style="font-size:12px">참고용 자동 판단이며 매수·매도 권유가 아닙니다.</p>`;
@@ -1082,7 +1096,7 @@ function renderBrief(){const box=$('#sumBox');if(!box||!window.WET)return;if(!D[
  $('#bfCopy').onclick=async()=>{try{await navigator.clipboard.writeText(txt());$('#bfMsg').textContent='복사했습니다'}catch(e){$('#bfMsg').textContent='복사가 막혀 있습니다'}};
  $('#bfBrief').onclick=()=>{$('#bV').value=P?(P.long?'롱':'숏'):'관망';$('#bC').value=P&&P.st?Math.round(P.st[1]*100):0;$('#bL').value=P?`진입 ${fmt(P.entry,0)} / 손절 ${fmt(P.sl,0)} / 목표 ${fmt(P.tp,0)}`:'';$('#bA').value=verdict+' — '+why;$('#bS').value=snapText();tab('br')};
  $('#bfCalc').onclick=()=>{if(!P)return;$('#cEn').value=P.entry.toFixed(1);$('#cSl').value=P.sl.toFixed(1);tab('calc');runCalc()};
- $('#bfA').onclick=()=>{S.scalp=false;LS.set('set',S);renderBrief()};$('#bfAB').onclick=()=>{S.scalp=true;LS.set('set',S);renderBrief()};
+ $('#bfA').onclick=()=>{S.scalp=false;LS.set('set',S);BRV=null;renderBrief()};$('#bfAB').onclick=()=>{S.scalp=true;LS.set('set',S);BRV=null;renderBrief()};$('#bfS').onclick=()=>{S.freq=false;LS.set('set',S);BRV=null;renderBrief()};$('#bfF').onclick=()=>{S.freq=true;LS.set('set',S);BRV=null;renderBrief()};
  try{window.__pdj2={mode,verdict,plan:P,live:r.live.map(s=>s.id),ref:r.ref.map(s=>[s.id,s.g.why,!!s.missed]),pend:r.pend.map(p=>p.txt),bf:r.bf.map(x=>[x.tf,x.ar.txt,x.bigUp,Math.round(x.bigK)])}}catch(e){}
 }
 

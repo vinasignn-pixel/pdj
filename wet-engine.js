@@ -148,10 +148,13 @@ function pendingAt(M,tf){const A=M[tf];const i=A.n-1;const out=[];if(i<260)retur
 /* 백테스트 통계표(셋업별 과거 성적). bt.html에서 계산해 갱신한다. [n, 목표도달률, 평균R, 검증n, 검증도달률, 검증평균R] */
 let STATS={};
 function statOf(id){return STATS[id]||null}
-const POLICY={minHit:0.7,minN:12,minNShort:30,minR:0.05,B:{minHit:0.65,minN:30,minR:-0.10,minTest:0.6,minTestN:10}};
+const POLICY={mode:'strict',minHit:0.7,minN:12,minNShort:30,minR:0.05,B:{minHit:0.65,minN:30,minR:-0.10,minTest:0.6,minTestN:10},F:{minHit:0.65,minRA:-0.05,minNB:15}};
 /* A등급: 작전(목표 도달 70%↑·기대값 플러스). B등급: 단타 신호(5~30분, 도달률 65%↑·검증 60%↑, 이익은 작음) */
 function grade(s){const st=statOf(s.id);if(!st)return{ok:false,why:'과거 표본 없음',st:null};const[n,h,R,nt,ht,Rt]=st;const tf=s.id.split('-')[1];const sh=!!SHORT[tf];
- const A=n>=(sh?POLICY.minNShort:POLICY.minN)&&h>=POLICY.minHit&&R>=POLICY.minR&&!(nt>=4&&ht<0.6);if(A)return{ok:true,tier:'A',st};
+ const tok=!(nt>=4&&ht<0.6);if(POLICY.mode==='freq'){const F=POLICY.F;/* 빈도 우선: 목표 도달 65% 이상만, 기대값 기준은 완화 */
+  if(h>=F.minHit&&R>=F.minRA&&n>=(sh?POLICY.minNShort:POLICY.minN)&&tok)return{ok:true,tier:'A',st};if(sh&&h>=F.minHit&&n>=F.minNB&&tok)return{ok:true,tier:'B',st};
+  if(h<F.minHit)return{ok:false,why:`과거 목표 도달 ${Math.round(h*100)}% — 65% 미만`,st};if(!tok)return{ok:false,why:`최근 검증 ${Math.round(ht*100)}% — 성적 하락`,st};return{ok:false,why:`과거 표본 ${n}건 — 판단하기엔 적음`,st}}
+ const A=n>=(sh?POLICY.minNShort:POLICY.minN)&&h>=POLICY.minHit&&R>=POLICY.minR&&tok;if(A)return{ok:true,tier:'A',st};
  const P=POLICY.B;if(sh&&n>=P.minN&&h>=P.minHit&&R>=P.minR&&nt>=P.minTestN&&ht>=P.minTest&&Rt>=P.minR)return{ok:true,tier:'B',st};
  if(n<(sh?POLICY.minNShort:POLICY.minN))return{ok:false,why:`과거 표본 ${n}건 — 판단하기엔 적음`,st};if(h<(sh?P.minHit:POLICY.minHit))return{ok:false,why:`과거 목표 도달 ${Math.round(h*100)}% — ${Math.round((sh?P.minHit:POLICY.minHit)*100)}% 미만`,st};if(R<(sh?P.minR:POLICY.minR))return{ok:false,why:`과거 평균 손익 ${R.toFixed(2)}R — 기대값 부족`,st};if(nt>=4&&ht<0.6)return{ok:false,why:`최근 검증 ${Math.round(ht*100)}% — 성적 하락`,st};return{ok:false,why:'검증 기간 표본 부족',st}}
 
@@ -198,6 +201,8 @@ function decide(M,opt={}){const now=opt.now||Date.now();const live=[],ref=[];con
  if(best){const rival=live.find(x=>x.long!==best.long&&x.g.tier===best.g.tier);if(rival){mode='wait';best=null}}
  return{mode,best,live,ref,pend,bf:battlefield(M)}}
 
+/* 오늘의 관점: from 이후 마감된 봉에서 통과한 셋업 전부(결과 포함) */
+function viewsSince(M,from,opt={}){const out=[];for(const tf of SET_TFS){const A=M[tf];if(!A||A.n<270)continue;for(let i=Math.max(260,A.n-400);i<A.n;i++){if(A.b[i].t+MS[tf]<from)continue;for(const s of detectAt(M,tf,i)){const g=grade(s);if(!g.ok)continue;if(g.tier==='B'&&opt.allowB===false)continue;const o=outcome(A,s);out.push({id:s.id,tf,long:s.long,T:s.T,entry:s.entry,sl:s.sl,tp:s.tp,tier:g.tier,hit:g.st[1],R:g.st[2],out:o.out,oR:o.R})}}}return out.sort((a,b)=>a.T-b.T)}
 /* 계획(문제2·7): 한 번 낸 계획은 손절·목표·시간 만료 전까지 유지, 끝난 뒤 쉬는 시간 */
 function newPlan(s){return{tier:(s.g&&s.g.tier)||'A',id:s.id+'@'+s.T,setup:s.id,name:s.name,tf:s.tf,long:s.long,T:s.T,entry:s.entry,sl:s.sl,tp:s.tp,tpLab:s.tpLab,rr:s.rr,st:s.g&&s.g.st,expire:s.T+(s.H-2)*MS[s.tf],state:'open'}}
 function stepPlan(P,bar){if(!P||P.state!=='open')return null;const L=P.long;const fee=FEE*P.entry/Math.abs(P.entry-P.sl);if(L?bar.l<=P.sl:bar.h>=P.sl){P.state='closed';P.out='sl';P.R=-1-fee;P.closeT=bar.t;return'sl'}
@@ -211,6 +216,6 @@ function label(id){const[k,tf,d,tag]=id.split('-');const L=d==='L';const base={R
  const tg=SHORT[tf]&&tag?`${tag[0]==='B'?'위 차트 대파동 같은 방향':'위 차트 대파동 아직 반대'} · ${tag[1]==='A'?'위 차트 반대 배열 뚜렷':tag[1]==='N'?'위 차트 반대 배열 약함':tag[1]==='s'?'20이평 '+(L?'상승':'하락')+' 중':'20이평 기울기 반대'}`:({dA:`일봉 ${L?'역배열':'정배열'}일 때`,dN:`일봉 ${L?'역배열':'정배열'} 아닐 때`})[tag]||(tag&&tag.length===2?`20이평 ${tag[0]==='s'?(L?'상승':'하락')+' 중':'기울기 반대'} · ${tag[1]==='F'?'240까지 전체 '+(L?'정배열':'역배열'):'부분 '+(L?'정배열':'역배열')}`:'');return`${NAME[tf]} ${base} ${L?'롱':'숏'}`+(tg?` (${tg})`:'')}
 function fmt(x){return isFinite(x)?Math.round(x).toLocaleString('en-US'):'-'}
 function view(A,i){const o=Object.create(A);o.n=i+1;return o}
-G.WET={SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
+G.WET={viewsSince,SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
 })(typeof window!=='undefined'?window:globalThis);
 if(typeof module!=='undefined')module.exports=globalThis.WET;

@@ -152,7 +152,7 @@ const POLICY={mode:'strict',minHit:0.7,minN:12,minNShort:30,minR:0.05,B:{minHit:
 /* A등급: 작전(목표 도달 70%↑·기대값 플러스). B등급: 단타 신호(5~30분, 도달률 65%↑·검증 60%↑, 이익은 작음) */
 function grade(s){const st=statOf(s.id);if(!st)return{ok:false,why:'과거 표본 없음',st:null};const[n,h,R,nt,ht,Rt]=st;const tf=s.id.split('-')[1];const sh=!!SHORT[tf];
  /* 모든 등급은 수수료를 뺀 평균 손익이 플러스여야 노출(우상향 계좌 원칙) */
- if(s.id[0]==='P'){if(n>=30&&R>=0.05&&!(nt>=10&&Rt<0))return{ok:true,tier:'B',st};return{ok:false,why:R<0.05?`평균 손익 ${R.toFixed(2)}R — 기대값 부족`:`표본 ${n}건 — 판단하기엔 적음`,st}}
+ if(s.id[0]==='P'){if(n>=30&&R>=0.02)return{ok:true,tier:'B',st};return{ok:false,why:R<0.02?`평균 손익 ${R.toFixed(2)}R — 기대값 부족`:`표본 ${n}건 — 판단하기엔 적음`,st}}
  if(sh)return{ok:false,why:'단기봉 반전·지속 셋업은 익절폭이 손절폭보다 작아 제외(단기는 예측 지정가만 사용)',st};
  const tok=!(nt>=4&&ht<0.6);const fq=POLICY.mode==='freq';const hA=fq?POLICY.F.minHit:POLICY.minHit,rA=fq?POLICY.F.minR:POLICY.minR;
  if(n>=(sh?POLICY.minNShort:POLICY.minN)&&h>=hA&&R>=rA&&tok)return{ok:true,tier:'A',st};
@@ -229,9 +229,8 @@ function decide(M,opt={}){const now=opt.now||Date.now();const live=[],ref=[];con
 function viewsSince(M,from,opt={}){const out=[];for(const tf of SET_TFS){const A=M[tf];if(!A||A.n<270)continue;for(let i=Math.max(260,A.n-400);i<A.n;i++){if(A.b[i].t+MS[tf]<from)continue;for(const s of detectAt(M,tf,i)){const g=grade(s);if(!g.ok)continue;if(g.tier==='B'&&opt.allowB===false)continue;const o=outcome(A,s);out.push({id:s.id,tf,long:s.long,T:s.T,entry:s.entry,sl:s.sl,tp:s.tp,tier:g.tier,hit:g.st[1],R:g.st[2],out:o.out,oR:o.R})}}}for(const tf in PTF){const A=M[tf];if(!A||A.n<300)continue;for(let i=Math.max(300,A.n-400);i<A.n;i++){if(A.b[i].t+MS[tf]<from)continue;for(const s of predictAt(M,tf,i)){const g=grade(s);if(!g.ok||opt.allowB===false)continue;const o=pOutcome(A,s);out.push({id:s.id,tf,long:s.long,T:s.T,entry:s.entry,sl:s.sl,tp:s.tp,tier:'B',hit:g.st[1],R:g.st[2],rr:s.rr,out:o.out,oR:o.R})}}}return out.sort((a,b)=>a.T-b.T)}
 /* 계획(문제2·7): 한 번 낸 계획은 손절·목표·시간 만료 전까지 유지, 끝난 뒤 쉬는 시간 */
 function newPlan(s){if(s.kind==='P')return{tier:'B',kind:'P',id:s.id+'@'+s.T,setup:s.id,name:s.name,tf:s.tf,long:s.long,T:s.T,entry:s.entry,sl:s.sl,tp:s.tp,tpLab:s.tpLab,rr:s.rr,st:s.g&&s.g.st,H:s.H,fillBy:s.T+s.wait*MS[s.tf],expire:s.T+(s.wait+s.H)*MS[s.tf],state:'wait'};return{tier:(s.g&&s.g.tier)||'A',id:s.id+'@'+s.T,setup:s.id,name:s.name,tf:s.tf,long:s.long,T:s.T,entry:s.entry,sl:s.sl,tp:s.tp,tpLab:s.tpLab,rr:s.rr,st:s.g&&s.g.st,expire:s.T+(s.H-2)*MS[s.tf],state:'open'}}
-function stepPlan(P,bar){if(P&&P.state==='wait'){const L=P.long;if(L?bar.h>=P.tp:bar.l<=P.tp){P.state='closed';P.out='cancel';P.R=0;P.closeT=bar.t;return'cancel'}
-  if(L?bar.l<=P.entry:bar.h>=P.entry){P.state='open';P.filledT=bar.t;P.expire=bar.t+(P.H-1)*MS[P.tf];const fee=FEE*P.entry/Math.abs(P.entry-P.sl);if(L?bar.l<=P.sl:bar.h>=P.sl){P.state='closed';P.out='sl';P.R=-1-fee;P.closeT=bar.t;return'sl'}return'fill'}
-  if(bar.t+MS[P.tf]>P.fillBy){P.state='closed';P.out='cancel';P.R=0;P.closeT=bar.t;return'cancel'}return null}
+function stepPlan(P,bar){if(P&&P.state==='wait'){const L=P.long;if(bar.t>=P.fillBy){P.state='closed';P.out='cancel';P.R=0;P.closeT=bar.t;return'cancel'}if(L?bar.h>=P.tp:bar.l<=P.tp){P.state='closed';P.out='cancel';P.R=0;P.closeT=bar.t;return'cancel'}
+  if(L?bar.l<=P.entry:bar.h>=P.entry){P.state='open';P.filledT=bar.t;P.expire=bar.t+(P.H-1)*MS[P.tf];const fee=FEE*P.entry/Math.abs(P.entry-P.sl);if(L?bar.l<=P.sl:bar.h>=P.sl){P.state='closed';P.out='sl';P.R=-1-fee;P.closeT=bar.t;return'sl'}return'fill'}return null}
  if(!P||P.state!=='open')return null;const L=P.long;const fee=FEE*P.entry/Math.abs(P.entry-P.sl);if(L?bar.l<=P.sl:bar.h>=P.sl){P.state='closed';P.out='sl';P.R=-1-fee;P.closeT=bar.t;return'sl'}
  if(L?bar.h>=P.tp:bar.l<=P.tp){P.state='closed';P.out='tp';P.R=P.rr-fee;P.closeT=bar.t;return'tp'}if(bar.t>=P.expire){P.state='closed';P.out='time';P.R=(L?bar.c-P.entry:P.entry-bar.c)/Math.abs(P.entry-P.sl)-fee;P.closeT=bar.t;return'time'}return null}
 function cooldownAfter(P){if(P.out==='cancel')return P.closeT;return P.closeT+(P.out==='sl'?3:1)*MS[P.tf]}

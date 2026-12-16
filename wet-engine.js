@@ -241,7 +241,7 @@ function predict20At(M,tf,i){const A=M[tf];if(Q20.tfs.indexOf(tf)<0||!A||i<300)r
   const T=A.b[i].t+MS[tf];out.push({kind:'P',tf,long:L,id:`Q-${tf}-${L?'L':'S'}`,i,T,entry:m20,sl,tp,risk,rr:Q20.tk,at,wait:Q20.wait,H:Q20.H,px,ar,tpLab:`손절폭의 ${Q20.tk}배`,name:`${NAME[tf]} ${L?'정배열 눌림':'역배열 반등'} → 20이평 ${L?'롱':'숏'} 지정가`});break}return out}
 /* 하루 할당: 오전 9시 시작 하루 동안 B 최소 4회 · A 최소 1회.
    검증 통과 신호를 먼저 쓰고, 진도가 늦으면(B는 6시간마다 1회, A는 18시간 지나도록 0회) 손익비 1 이상 파동 셋업 중에서 보충한다 */
-const QUOTA={B:4,A:1,bLead:6,aAt:12,floorB:-0.15,floorA:-0.2,force:16,gap:30*6e4,lastB:16,lastA:16,fB:'15',fA:'60'};
+const QUOTA={B:4,A:1,bLead:6,aAt:0,floorB:-0.15,floorA:-0.2,force:3,gap:30*6e4,ckB:[1,7,13,19],ckA:[6],fB:'15',fA:'60'};
 /* 마지막 보충: 늦게까지 할당이 비면 위 차트 대파동 방향으로, 지금 구조(최근 20봉 고·저 너머 손절, 손절폭 1.2배 목표)로 계획을 만든다 */
 function forceAt(M,tf,i){const A=M[tf];if(!A||i<60)return[];const up=M[UP[tf]];if(!up)return[];const T=A.b[i].t+MS[tf];const j=lcIdx(up,T,MS[UP[tf]]);if(j<1)return[];const L=up.st.big.k[j]>up.st.big.d[j];
  const at=A.atr[i],px=A.c[i];let ex=L?Infinity:-Infinity;for(let q=i-20;q<=i;q++)ex=L?Math.min(ex,A.b[q].l):Math.max(ex,A.b[q].h);const sl=L?ex-0.35*at:ex+0.35*at;let risk=Math.abs(px-sl);if(risk/px<0.003){risk=px*0.003}
@@ -263,9 +263,10 @@ function quotaPlans(M,day0,tEnd,opt={}){const C=[];
   cnt[tier]++;last[tier]=T;const st=statOf(s.id);
   out.push({tier,quota,kind:s.kind==='P'?'P':'D',id:s.id,key,s,tf:s.tf,long:s.long,T,entry:s.entry,sl:s.sl,tp:s.tp,rr:Math.abs(s.tp-s.entry)/Math.abs(s.entry-s.sl),name:s.name||label(s.id),tpLab:s.tpLab,st,hit:st?st[1]:null,R:st?st[2]:null,out:o.out,oR:o.R,fillT,
    fillBy:s.kind==='P'?T+s.wait*MS[s.tf]:null,expire:s.kind==='P'?(fillT?fillT+(s.H-1)*MS[s.tf]:T+(s.wait+s.H)*MS[s.tf]):T+((s.H||40)-2)*MS[s.tf]})}
-  // 마지막 보충
- for(const cls of['B','A']){const need=QUOTA[cls]-cnt[cls];if(need<=0)continue;const tf=cls==='B'?QUOTA.fB:QUOTA.fA;const A=M[tf];if(!A)continue;const t0=day0+(cls==='B'?QUOTA.lastB:QUOTA.lastA)*36e5;let got=0;let i0=Math.max(60,lcIdx(A,t0,MS[tf]));
-  for(let i=i0;i<A.n&&got<need;i++){const T=A.b[i].t+MS[tf];if(T>tEnd||T>day0+864e5)break;if(T<t0||out.some(p=>p.tier===cls&&Math.abs(p.T-T)<QUOTA.gap))continue;for(const s of forceAt(M,tf,i)){const o=outcome(A,s);cnt[cls]++;got++;last[cls]=T;out.push({tier:cls,quota:true,force:true,kind:'D',id:s.id,key:s.id+'@'+T,s,tf,long:s.long,T,entry:s.entry,sl:s.sl,tp:s.tp,rr:1.2,name:s.name,tpLab:s.tpLab,st:null,hit:null,R:null,out:o.out,oR:o.R,fillT:null,fillBy:null,expire:T+(s.H-2)*MS[tf]})}}}
+  // 마지막 보충: 체크포인트(B 10·16·22·04시, A 15시)마다 그때까지 몫이 모자라면 바로 채운다
+ for(const cls of['B','A']){const cks=cls==='B'?QUOTA.ckB:QUOTA.ckA;const tf=cls==='B'?QUOTA.fB:QUOTA.fA;const A=M[tf];if(!A)continue;
+  cks.forEach((h,k)=>{const t0=day0+h*36e5;if(t0>tEnd)return;const need=k+1;let have=out.filter(p=>p.tier===cls&&p.T<=t0+MS[tf]).length;let i=Math.max(60,lcIdx(A,t0,MS[tf]));
+   for(;i<A.n&&have<need;i++){const T=A.b[i].t+MS[tf];if(T>tEnd||T>day0+864e5)break;if(T<t0||out.some(p=>p.tier===cls&&Math.abs(p.T-T)<QUOTA.gap))continue;for(const s of forceAt(M,tf,i)){const o=outcome(A,s);have++;out.push({tier:cls,quota:true,force:true,kind:'D',id:s.id,key:s.id+'@'+T,s,tf,long:s.long,T,entry:s.entry,sl:s.sl,tp:s.tp,rr:1.2,name:s.name,tpLab:s.tpLab,st:null,hit:null,R:null,out:o.out,oR:o.R,fillT:null,fillBy:null,expire:T+(s.H-2)*MS[tf]})}}})}
  return out.sort((a,b)=>a.T-b.T)}
 
 /* 최종 판단: 최근 마감봉에서 발생했고 아직 유효한 셋업 중 통과한 것 */

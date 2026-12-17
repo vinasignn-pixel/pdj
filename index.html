@@ -1050,7 +1050,6 @@ function coCard(day0,now,scalp,freq){const out=[];for(const sym of CO_SYMS){if(s
    <div class="scroll" style="margin-top:10px"><table style="font-size:13px"><thead><tr><th>시간봉</th><th>이평 배열</th><th>대파동</th><th>진행 중 패턴</th></tr></thead><tbody>${bf}</tbody></table></div>
    ${w3?`<h3 style="margin:10px 0 4px">2H 3파 시나리오</h3><ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.7">${w3}</ul>`:''}
    ${rows?`<h3 style="margin:10px 0 4px">오늘의 ${nm} 관점 (A ${QP.filter(x=>x.tier==='A').length} · B ${QP.filter(x=>x.tier==='B').length})</h3><div class="scroll"><table style="font-size:13px"><thead><tr><th>시각</th><th>등급</th><th>방향</th><th>적중률</th><th>진입 / 손절 / 목표</th><th>결과</th></tr></thead><tbody>${rows}</tbody></table></div>`:''}
-   ${vtCard(M,LPc,now,nm)}
    <p class="mut" style="font-size:12px;margin:8px 0 0">적중률·성적표는 BTC 3년 백테스트 기준입니다. ${nm}에서는 따로 검증하지 않았으니 수량을 BTC보다 작게 잡으세요.</p></div>`);
   // 휴대폰 알림
   try{const n=ntfyTopic();if(n.on){const sent=LS.get('pushed',[]);for(const x of QP){const k1=nm+'|'+x.key+'|new';if(!sent.includes(k1)&&now-x.T<36e5){ntfyPush(`${nm} ${x.tier==='A'?'A 작전':'B 단타'} ${x.long?'롱':'숏'} · ${WET.NAME[x.tf]||x.tf}`,`${x.name}\n진입 ${f0(x.entry)} · 손절 ${f0(x.sl)} · 목표 ${f0(x.tp)}\n손익비 1:${(x.rr||0).toFixed(1)}`,x.tier==='A'?5:4,[x.long?'chart_with_upwards_trend':'chart_with_downwards_trend']);sent.push(k1)}}LS.set('pushed',sent.slice(-400))}}catch(e){}}
@@ -1210,7 +1209,6 @@ function renderBrief(){const box=$('#sumBox');if(!box||!window.WET)return;if(!D[
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center"><button class="pri" id="bfCopy">작전 복사</button><button id="bfBrief">브리핑에 기록</button><button id="bfCalc"${P?'':' disabled'}>계산기로 보내기</button>
    <span class="mut" style="font-size:12px;margin-left:auto">신호 범위</span><span class="tgw"><button id="bfA" class="tg${scalp?'':' on'}">작전만</button><button id="bfAB" class="tg${scalp?' on':''}">작전+단타</button></span><span class="mut" style="font-size:12px">기준</span><span class="tgw"><button id="bfS" class="tg${!freq?' on':''}">엄격</button><button id="bfF" class="tg${freq?' on':''}">빈도 우선</button></span><span id="bfMsg" class="mut" style="font-size:13px"></span></div></div>
  ${bcard}
- ${(()=>{try{return vtCard(M,LP,now,'BTC')}catch(e){return ''}})()}
  ${(()=>{try{return coCard(day0,now,scalp,freq)}catch(e){return ''}})()}
  ${pcard}
  <div class="grid g2" style="margin-top:14px"><div class="card"><h2>${P?(isB?'단타':'작전'):'왜 관망인가'}</h2>${plan}</div><div class="card"><h2>근거 체크 <span class="mut" style="font-size:13px;font-weight:400">${P?'작전 근거':'가장 최근 신호 기준'}</span></h2>${evH}</div></div>

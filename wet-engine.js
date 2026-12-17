@@ -241,7 +241,9 @@ function predict20At(M,tf,i){const A=M[tf];if(Q20.tfs.indexOf(tf)<0||!A||i<300)r
   const T=A.b[i].t+MS[tf];out.push({kind:'P',tf,long:L,id:`Q-${tf}-${L?'L':'S'}`,i,T,entry:m20,sl,tp,risk,rr:Q20.tk,at,wait:Q20.wait,H:Q20.H,px,ar,tpLab:`손절폭의 ${Q20.tk}배`,name:`${NAME[tf]} ${L?'정배열 눌림':'역배열 반등'} → 20이평 ${L?'롱':'숏'} 지정가`});break}return out}
 /* 하루 할당: 오전 9시 시작 하루 동안 B 최소 4회 · A 최소 1회.
    검증 통과 신호를 먼저 쓰고, 진도가 늦으면(B는 6시간마다 1회, A는 18시간 지나도록 0회) 손익비 1 이상 파동 셋업 중에서 보충한다 */
-const QUOTA={B:4,A:1,bLead:6,aAt:0,floorB:-0.15,floorA:-0.2,force:3,gap:30*6e4,ckB:[1,7,13,19],ckA:[6],fB:'15',fA:'60'};
+const QUOTA={B:4,A:1,bLead:6,aAt:0,floorB:-0.15,floorA:-0.2,force:3,gap:30*6e4,ckB:[],ckA:[],fB:'15',fA:'60',minHit:0.5};
+/* 적중률(과거 목표 도달) — 셋업별 성적표, 없으면 종류별 백테스트 값 */
+function hitOfId(id){const st=statOf(id);if(st)return st[1];const k=id[0];return k==='Q'?0.44:k==='F'?0.30:null}
 /* 마지막 보충: 늦게까지 할당이 비면 위 차트 대파동 방향으로, 지금 구조(최근 20봉 고·저 너머 손절, 손절폭 1.2배 목표)로 계획을 만든다 */
 function forceAt(M,tf,i){const A=M[tf];if(!A||i<60)return[];const up=M[UP[tf]];if(!up)return[];const T=A.b[i].t+MS[tf];const j=lcIdx(up,T,MS[UP[tf]]);if(j<1)return[];const L=up.st.big.k[j]>up.st.big.d[j];
  const at=A.atr[i],px=A.c[i];let ex=L?Infinity:-Infinity;for(let q=i-20;q<=i;q++)ex=L?Math.min(ex,A.b[q].l):Math.max(ex,A.b[q].h);const sl=L?ex-0.35*at:ex+0.35*at;let risk=Math.abs(px-sl);if(risk/px<0.003){risk=px*0.003}
@@ -254,9 +256,9 @@ function quotaPlans(M,day0,tEnd,opt={}){const C=[];
    if(Q20.tfs.indexOf(tf)>=0)for(const s of predict20At(M,tf,i))C.push({s,cls:'B',kd:'P'})}}
  const sc=x=>{const st=statOf(x.s.id);return st?st[2]:-0.1};C.sort((a,b)=>a.s.T-b.s.T||sc(b)-sc(a));
  const cnt={A:0,B:0},last={A:-1e15,B:-1e15},out=[],seen=new Set();
- for(const x of C){const s=x.s,T=s.T;const key=s.id+'@'+T;if(seen.has(key))continue;const e=(T-day0)/36e5;const g=grade(s);let tier=null,quota=false;
+ for(const x of C){const s=x.s,T=s.T;const key=s.id+'@'+T;if(seen.has(key))continue;const hh=hitOfId(s.id);if(hh==null||hh<QUOTA.minHit)continue;/* 적중률 50% 미만은 절대 올리지 않음 */const e=(T-day0)/36e5;const g=grade(s);let tier=null,quota=false;
   if(g.ok&&(g.tier==='A'||opt.allowB!==false))tier=g.tier==='A'?'A':'B';
-  else{const cls=x.cls;if(cls==='B'&&opt.allowB===false)continue;const req=cls==='B'?Math.min(QUOTA.B,Math.floor(QUOTA.B*(e+QUOTA.bLead)/24)):(e>=QUOTA.aAt?QUOTA.A:0);const score=sc(x);const floor=cls==='B'?QUOTA.floorB:QUOTA.floorA;
+  else{const cls=x.cls;if(cls==='B'&&opt.allowB===false)continue;if(x.kd==='D'&&SHORT[s.tf])continue;/* 단기봉 반전·지속은 성적표가 현재 목표 규칙 이전 값이라 보충에서 제외 */const req=cls==='B'?Math.min(QUOTA.B,Math.floor(QUOTA.B*(e+QUOTA.bLead)/24)):(e>=QUOTA.aAt?QUOTA.A:0);const score=sc(x);const floor=cls==='B'?QUOTA.floorB:QUOTA.floorA;
    if(cnt[cls]<req&&T-last[cls]>=QUOTA.gap&&(score>=floor||e>=QUOTA.force)){tier=cls;quota=true}}
   if(!tier)continue;seen.add(key);const A=M[s.tf];let o,fillT=null;
   if(s.kind==='P'){o=pOutcome(A,s);if(o.fj!=null)fillT=A.b[o.fj].t}else o=outcome(A,s);
@@ -299,6 +301,6 @@ function label(id){const[k,tf,d,tag]=id.split('-');const L=d==='L';if(k==='Q')re
  const tg=SHORT[tf]&&tag?`${tag[0]==='B'?'위 차트 대파동 같은 방향':'위 차트 대파동 아직 반대'} · ${tag[1]==='A'?'위 차트 반대 배열 뚜렷':tag[1]==='N'?'위 차트 반대 배열 약함':tag[1]==='s'?'20이평 '+(L?'상승':'하락')+' 중':'20이평 기울기 반대'}`:({dA:`일봉 ${L?'역배열':'정배열'}일 때`,dN:`일봉 ${L?'역배열':'정배열'} 아닐 때`})[tag]||(tag&&tag.length===2?`20이평 ${tag[0]==='s'?(L?'상승':'하락')+' 중':'기울기 반대'} · ${tag[1]==='F'?'240까지 전체 '+(L?'정배열':'역배열'):'부분 '+(L?'정배열':'역배열')}`:'');return`${NAME[tf]} ${base} ${L?'롱':'숏'}`+(tg?` (${tg})`:'')}
 function fmt(x){return isFinite(x)?Math.round(x).toLocaleString('en-US'):'-'}
 function view(A,i){const o=Object.create(A);o.n=i+1;return o}
-G.WET={forceAt,QUOTA,Q20,predict20At,quotaPlans,W3,w3State,predictAt,pOutcome,pEvidence,PTF,PK,viewsSince,SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
+G.WET={hitOfId,forceAt,QUOTA,Q20,predict20At,quotaPlans,W3,w3State,predictAt,pOutcome,pEvidence,PTF,PK,viewsSince,SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
 })(typeof window!=='undefined'?window:globalThis);
 if(typeof module!=='undefined')module.exports=globalThis.WET;

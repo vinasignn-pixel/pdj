@@ -271,6 +271,18 @@ function quotaPlans(M,day0,tEnd,opt={}){const C=[];
    for(;i<A.n&&have<need;i++){const T=A.b[i].t+MS[tf];if(T>tEnd||T>day0+864e5)break;if(T<t0||out.some(p=>p.tier===cls&&Math.abs(p.T-T)<QUOTA.gap))continue;for(const s of forceAt(M,tf,i)){const o=outcome(A,s);have++;out.push({tier:cls,quota:true,force:true,kind:'D',id:s.id,key:s.id+'@'+T,s,tf,long:s.long,T,entry:s.entry,sl:s.sl,tp:s.tp,rr:1.2,name:s.name,tpLab:s.tpLab,st:null,hit:null,R:null,out:o.out,oR:o.R,fillT:null,fillBy:null,expire:T+(s.H-2)*MS[tf]})}}})}
  return out.sort((a,b)=>a.T-b.T)}
 
+/* 이평 변곡 반등(V): 큰 흐름이 반대여도, 중파동 쌍바닥(쌍봉)이 완성되고 5이평이 꺾일 때 단기 반등을 노린다.
+   진입 10이평 눌림, 손절 중파동 패턴 저점(고점) 너머 0.35 ATR, 익절 20이평 → 60이평(책의 중파동 도달 범위) */
+const VT={tfs:['60','120','240'],lb:3};
+function vturnAt(M,tf,i){const A=M[tf];if(!A||i<260||VT.tfs.indexOf(tf)<0)return[];const out=[];
+ for(const L of[true,false]){const mid=A.st.mid,sm=A.st.small;if(!(L?mid.k[i]>mid.d[i]:mid.k[i]<mid.d[i]))continue;const wm=waveState(view(A,i),'mid',i,L);if(!(wm.n>=2)||!isFinite(wm.lowPx))continue;
+  const ws=waveState(view(A,i),'small',i,L);if(!(ws.n>=2||(L?sm.k[i]>sm.d[i]:sm.k[i]<sm.d[i])))continue;
+  const m5=A.ma[5],m10=A.ma[10];const s0=m5[i]-m5[i-1];let turn=-1;for(let q=i;q>i-VT.lb;q--){const a=m5[q]-m5[q-1],b=m5[q-1]-m5[q-2];if(L?(a>0&&b<=0):(a<0&&b>=0)){turn=q;break}}if(turn<0)continue;if(!(L?s0>0:s0<0))continue;
+  if(!(L?m10[i]>=m10[i-1]-Math.abs(m10[i-1])*0.0005:m10[i]<=m10[i-1]+Math.abs(m10[i-1])*0.0005))continue;
+  const px=A.c[i],at=A.atr[i];const entry=(L?px>m10[i]:px<m10[i])?m10[i]:px;const sl=L?wm.lowPx-0.35*at:wm.lowPx+0.35*at;const risk=Math.abs(entry-sl);if(!(risk>0)||risk/entry<0.003||(L?sl>=entry:sl<=entry))continue;
+  const tg=[20,60,120].map(p=>({p,v:A.ma[p][i]})).filter(x=>isFinite(x.v)&&(L?x.v>entry:x.v<entry));if(!tg.length)continue;let t1=tg[0];if(Math.abs(t1.v-entry)<risk&&tg[1])t1=tg[1];if(Math.abs(t1.v-entry)<risk)continue;const t2=tg.find(x=>x.p>t1.p);
+  const T=A.b[i].t+MS[tf];out.push({kind:'V',tf,long:L,id:`V-${tf}-${L?'L':'S'}`,i,T,turnT:A.b[turn].t+MS[tf],entry,sl,tp:t1.v,tp2:t2?t2.v:null,tpLab:`${t1.p}이평${t2?' → '+t2.p+'이평':''}`,risk,rr:Math.abs(t1.v-entry)/risk,at,H:40,pat:wm.txt,spat:ws.txt,limit:entry!==px,name:`${NAME[tf]} 이평 변곡 ${L?'반등 롱':'반락 숏'} (중파동 ${wm.txt})`});break}return out}
+
 /* 최종 판단: 최근 마감봉에서 발생했고 아직 유효한 셋업 중 통과한 것 */
 function decide(M,opt={}){const now=opt.now||Date.now();const live=[],ref=[];const lb=opt.lookback||2;
  for(const tf of SET_TFS){const A=M[tf];if(!A||A.n<270)continue;const n=A.n;
@@ -301,6 +313,6 @@ function label(id){const[k,tf,d,tag]=id.split('-');const L=d==='L';if(k==='Q')re
  const tg=SHORT[tf]&&tag?`${tag[0]==='B'?'위 차트 대파동 같은 방향':'위 차트 대파동 아직 반대'} · ${tag[1]==='A'?'위 차트 반대 배열 뚜렷':tag[1]==='N'?'위 차트 반대 배열 약함':tag[1]==='s'?'20이평 '+(L?'상승':'하락')+' 중':'20이평 기울기 반대'}`:({dA:`일봉 ${L?'역배열':'정배열'}일 때`,dN:`일봉 ${L?'역배열':'정배열'} 아닐 때`})[tag]||(tag&&tag.length===2?`20이평 ${tag[0]==='s'?(L?'상승':'하락')+' 중':'기울기 반대'} · ${tag[1]==='F'?'240까지 전체 '+(L?'정배열':'역배열'):'부분 '+(L?'정배열':'역배열')}`:'');return`${NAME[tf]} ${base} ${L?'롱':'숏'}`+(tg?` (${tg})`:'')}
 function fmt(x){return isFinite(x)?Math.round(x).toLocaleString('en-US'):'-'}
 function view(A,i){const o=Object.create(A);o.n=i+1;return o}
-G.WET={hitOfId,forceAt,QUOTA,Q20,predict20At,quotaPlans,W3,w3State,predictAt,pOutcome,pEvidence,PTF,PK,viewsSince,SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
+G.WET={VT,vturnAt,hitOfId,forceAt,QUOTA,Q20,predict20At,quotaPlans,W3,w3State,predictAt,pOutcome,pEvidence,PTF,PK,viewsSince,SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
 })(typeof window!=='undefined'?window:globalThis);
 if(typeof module!=='undefined')module.exports=globalThis.WET;

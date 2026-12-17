@@ -333,7 +333,7 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px;flex:none;accent-c
 }
 </style>
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js" integrity="sha384-JZigAjwiaZtkUbA44CWkPaT3iBb/mU5pO6QOANp+OqHd4q+1+7MG1kzp2OOP9ZfP" crossorigin="anonymous"></script>
-<script src="wet-engine.js?v=20261217a"></script>
+<script src="wet-engine.js?v=20261217b"></script>
 <script src="wet-stats.js?v=20261216a"></script>
 <script>
 {
@@ -1018,6 +1018,21 @@ const CO_SYMS=['ETHUSDT'];window.__CO=window.__CO||{};let CO_BUSY=false;
 async function loadCo(){if(CO_BUSY)return;CO_BUSY=true;try{for(const sym of CO_SYMS){if(sym===S.sym)continue;const now=Date.now();const tfs=['5','15','30','60','120','240','720','D'];const raw=await Promise.all(tfs.map(k=>kl(sym,k,1000)));const M={};
   tfs.forEach((k,i)=>{const ms=WET.MS[k];const b=raw[i].filter(x=>x.t+ms<=now).map(x=>({t:x.t,o:x.o,h:x.h,l:x.l,c:x.c,v:x.v}));const r=WET.analyzeTF(b,k);if(r)M[k]=r});
   if(M['5'])M['10']=WET.analyzeTF(WET.resample(M['5'].b,6e5),'10');const LPc=raw[0].length?raw[0][raw[0].length-1].c:null;window.__CO[sym]={M,LP:LPc,at:now,k:tfs.map((k,i)=>raw[i].length?raw[i][raw[i].length-1].t:0).join(',')}}}catch(e){}finally{CO_BUSY=false}try{renderBrief()}catch(e){}}
+/* 이평 변곡 반등 카드(검증 대기) */
+function vtCard(M,LPx,now,tag){const f0=v=>fmt(v,v<100?3:v<1000?2:1);const pc=(a,b)=>(Math.abs(a-b)/b*100).toFixed(2)+'%';const rows=[];const newSig=[];
+ for(const tf of['240','120','60']){const A=M[tf];if(!A||A.n<270)continue;let sig=null;for(let i=A.n-1;i>=A.n-12;i--){const v=WET.vturnAt(M,tf,i);if(v.length){if(now-v[0].T<=12*WET.MS[tf])sig=v[0];break}}
+  if(sig){const s2=Object.assign({},sig,{wait:6});const o=sig.limit?WET.pOutcome(A,s2):WET.outcome(A,sig);const stx={tp:'<b class="up">1차 익절 도달</b>',sl:'<b class="dn">손절</b>',time:'<span class="mut">기한 종료</span>',open:'<b class="ac">진행 중</b>',wait:'<b class="ac">지정가 대기</b>',cancel:'<span class="mut">미체결 취소</span>'}[o.out]||o.out;
+   if(['wait','open'].includes(o.out))newSig.push(sig);
+   rows.push(`<div style="padding:8px 0;border-bottom:1px solid var(--ln)"><div style="font-size:14px"><b class="${sig.long?'up':'dn'}">${sig.long?'롱':'숏'}</b> <b>${WET.NAME[tf]}</b> 이평 변곡 · 중파동 ${esc(sig.pat)} · ${kstStr(sig.T).slice(-11)} · ${stx}</div>
+    <table class="lv" style="margin-top:4px"><tbody><tr><td>진입</td><td class="num ac"><b>${f0(sig.entry)}</b> <span class="mut" style="font-size:12px">${sig.limit?'10이평 눌림 지정가':'신호 봉 마감가'} · 지금가 ${f0(LPx)}</span></td></tr>
+    <tr><td>손절</td><td class="num dn"><b>${f0(sig.sl)}</b> <span class="mut" style="font-size:12px">중파동 패턴 ${sig.long?'저점':'고점'} 너머 · ${pc(sig.sl,sig.entry)}</span></td></tr>
+    <tr><td>1차 익절</td><td class="num up"><b>${f0(sig.tp)}</b> <span class="mut" style="font-size:12px">${esc(sig.tpLab.split(' → ')[0])} · ${pc(sig.tp,sig.entry)} · 손익비 1:${sig.rr.toFixed(1)}</span></td></tr>
+    ${sig.tp2?`<tr><td>2차 익절</td><td class="num up"><b>${f0(sig.tp2)}</b> <span class="mut" style="font-size:12px">${esc(sig.tpLab.split(' → ')[1]||'')} · 1차에서 절반 익절 후 손절을 진입가로</span></td></tr>`:''}</tbody></table></div>`)}
+  else{const i=A.n-1,L=A.st.big.k[i]<50;const wm=WET.waveState(WET.view(A,i),'mid',i,true),wh=WET.waveState(WET.view(A,i),'mid',i,false);const m5=A.ma[5];const up=m5[i]>m5[i-1];
+   rows.push(`<div style="padding:6px 0;border-bottom:1px solid var(--ln);font-size:13px"><b>${WET.NAME[tf]}</b> <span class="mut">신호 없음 · 중파동 ${esc(wm.n>=2?wm.txt:(wh.n>=2?wh.txt:'패턴 전'))} · 중파동 ${A.st.mid.k[i]>A.st.mid.d[i]?'↑':'↓'} ${fmt(A.st.mid.k[i],0)} · 5이평 ${up?'상승':'하락'} 중</span></div>`)}}
+ try{const n=ntfyTopic();if(n.on){const sent=LS.get('pushed',[]);for(const x of newSig){const k=tag+'|'+x.id+'@'+x.T;if(!sent.includes(k)&&now-x.T<3*36e5){ntfyPush(`${tag} 이평 변곡 ${x.long?'롱':'숏'} · ${WET.NAME[x.tf]} (검증 대기)`,`${x.name}\n진입 ${f0(x.entry)}${x.limit?' (10이평 지정가)':''} · 손절 ${f0(x.sl)} · 1차 ${f0(x.tp)}${x.tp2?' · 2차 '+f0(x.tp2):''}\n손익비 1:${x.rr.toFixed(1)}`,4,['arrows_counterclockwise']);sent.push(k)}}LS.set('pushed',sent.slice(-400))}}catch(e){}
+ return`<div class="card" style="margin-top:14px"><h2>${tag} 이평 변곡 반등 <span class="badge">검증 대기</span> <span class="mut" style="font-size:13px;font-weight:400">큰 흐름이 반대여도 단기 반등·반락을 노리는 자리 · 4H·2H·1H 마감봉</span></h2>${rows.join('')}
+  <p class="mut" style="font-size:12px;margin:8px 0 0">조건: 중파동 쌍바닥(쌍봉) 완성 + 소파동 같은 방향 + 5이평 변곡 + 10이평 평평·같은 방향. 아직 과거 적중률을 검증하지 못한 셋업이라 수량은 평소의 1/2 이하로 잡으세요. 검증이 끝나면 적중률을 표시하고, 50% 미만이면 내립니다.</p></div>`}
 function coCard(day0,now,scalp,freq){const out=[];for(const sym of CO_SYMS){if(sym===S.sym)continue;const c=window.__CO[sym];const nm=sym.replace('USDT','');
   if(!c||!c.M||!c.M['240']||!c.M['D']){out.push(`<div class="card" style="margin-top:14px"><h2>${nm} 작전</h2><p class="mut">${nm} 시세를 불러오는 중입니다…</p></div>`);continue}
   const M=c.M,LPc=c.LP;const ck=c.k+'|'+day0+'|'+scalp+'|'+freq;if(!c.qp||c.qk!==ck){let v=[];try{v=WET.quotaPlans(M,day0,now,{allowB:scalp})}catch(e){}c.qp=v;c.qk=ck}const QP=c.qp;
@@ -1035,6 +1050,7 @@ function coCard(day0,now,scalp,freq){const out=[];for(const sym of CO_SYMS){if(s
    <div class="scroll" style="margin-top:10px"><table style="font-size:13px"><thead><tr><th>시간봉</th><th>이평 배열</th><th>대파동</th><th>진행 중 패턴</th></tr></thead><tbody>${bf}</tbody></table></div>
    ${w3?`<h3 style="margin:10px 0 4px">2H 3파 시나리오</h3><ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.7">${w3}</ul>`:''}
    ${rows?`<h3 style="margin:10px 0 4px">오늘의 ${nm} 관점 (A ${QP.filter(x=>x.tier==='A').length} · B ${QP.filter(x=>x.tier==='B').length})</h3><div class="scroll"><table style="font-size:13px"><thead><tr><th>시각</th><th>등급</th><th>방향</th><th>적중률</th><th>진입 / 손절 / 목표</th><th>결과</th></tr></thead><tbody>${rows}</tbody></table></div>`:''}
+   ${vtCard(M,LPc,now,nm)}
    <p class="mut" style="font-size:12px;margin:8px 0 0">적중률·성적표는 BTC 3년 백테스트 기준입니다. ${nm}에서는 따로 검증하지 않았으니 수량을 BTC보다 작게 잡으세요.</p></div>`);
   // 휴대폰 알림
   try{const n=ntfyTopic();if(n.on){const sent=LS.get('pushed',[]);for(const x of QP){const k1=nm+'|'+x.key+'|new';if(!sent.includes(k1)&&now-x.T<36e5){ntfyPush(`${nm} ${x.tier==='A'?'A 작전':'B 단타'} ${x.long?'롱':'숏'} · ${WET.NAME[x.tf]||x.tf}`,`${x.name}\n진입 ${f0(x.entry)} · 손절 ${f0(x.sl)} · 목표 ${f0(x.tp)}\n손익비 1:${(x.rr||0).toFixed(1)}`,x.tier==='A'?5:4,[x.long?'chart_with_upwards_trend':'chart_with_downwards_trend']);sent.push(k1)}}LS.set('pushed',sent.slice(-400))}}catch(e){}}
@@ -1194,6 +1210,7 @@ function renderBrief(){const box=$('#sumBox');if(!box||!window.WET)return;if(!D[
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center"><button class="pri" id="bfCopy">작전 복사</button><button id="bfBrief">브리핑에 기록</button><button id="bfCalc"${P?'':' disabled'}>계산기로 보내기</button>
    <span class="mut" style="font-size:12px;margin-left:auto">신호 범위</span><span class="tgw"><button id="bfA" class="tg${scalp?'':' on'}">작전만</button><button id="bfAB" class="tg${scalp?' on':''}">작전+단타</button></span><span class="mut" style="font-size:12px">기준</span><span class="tgw"><button id="bfS" class="tg${!freq?' on':''}">엄격</button><button id="bfF" class="tg${freq?' on':''}">빈도 우선</button></span><span id="bfMsg" class="mut" style="font-size:13px"></span></div></div>
  ${bcard}
+ ${(()=>{try{return vtCard(M,LP,now,'BTC')}catch(e){return ''}})()}
  ${(()=>{try{return coCard(day0,now,scalp,freq)}catch(e){return ''}})()}
  ${pcard}
  <div class="grid g2" style="margin-top:14px"><div class="card"><h2>${P?(isB?'단타':'작전'):'왜 관망인가'}</h2>${plan}</div><div class="card"><h2>근거 체크 <span class="mut" style="font-size:13px;font-weight:400">${P?'작전 근거':'가장 최근 신호 기준'}</span></h2>${evH}</div></div>

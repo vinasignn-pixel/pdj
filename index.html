@@ -144,7 +144,7 @@ main{max-width:1280px;margin:auto;padding:16px}
 <section id="t-alt" hidden>
  <div id="btcGate"></div>
  <div class="card"><h2>알트 급등 후보 스캐너</h2>
-  <p class="mut" style="margin-top:0">『세력패턴으로 급등 직전 종목 선정법』 기준 4가지(① 고점 대비 -70% 이상 하락 ② 200일 저점의 1.7배 이하 구간에서 일봉 매집봉 2개 이상 ③ 일봉 240MA 하락 둔화 ④ 현재가가 매집봉 시가 범위 안)를 주 점수로, 4H 대파동·라인 폭·손익비를 보조 점수로 매깁니다. 매집봉 = 거래대금이 직전 30일 중앙값의 3배 이상인 양봉이면서 (고가−시가)/시가 10% 이상. 판정은 직전 마감봉 기준입니다. Bybit는 시가총액을 제공하지 않아 '소형 우선'은 미결제약정 규모가 작은 순으로 대신합니다. 진입 구간은 항상 현재가 이하이며, 평단보다 15% 넘게 위에 있으면 '대기 지정가', 평단 아래로 이탈했거나 익절 목표가 없으면 제외합니다. 알트 권장 레버리지는 최대 5배, 일봉 ATR이 8% 이상이면 3배 이하입니다. 정렬: ④ 통과 → 총점 → 거래대금. 참고용 자동 판정입니다.</p>
+  <p class="mut" style="margin-top:0">『세력패턴으로 급등 직전 종목 선정법』 기준 4가지(① 고점 대비 -70% 이상 하락 ② 200일 저점의 1.7배 이하 구간에서 일봉 매집봉 2개 이상 ③ 일봉 240MA 하락 둔화 ④ 현재가가 매집봉 시가 범위 안)를 주 점수로, <b>파동에너지(4H 대파동 바닥패턴 완성 · 1D 대파동 연계 · 4H 상승 3파 도전가·손절·목표)</b>와 라인 폭·손익비를 보조 점수로 매깁니다. 매집봉 = 거래대금이 직전 30일 중앙값의 3배 이상인 양봉이면서 (고가−시가)/시가 10% 이상. 판정은 직전 마감봉 기준입니다. Bybit는 시가총액을 제공하지 않아 '소형 우선'은 미결제약정 규모가 작은 순으로 대신합니다. 진입 구간은 항상 현재가 이하이며, 평단보다 15% 넘게 위에 있으면 '대기 지정가', 평단 아래로 이탈했거나 익절 목표가 없으면 제외합니다. 알트 권장 레버리지는 최대 5배, 일봉 ATR이 8% 이상이면 3배 이하입니다. 정렬: ④ 통과 → 총점 → 거래대금. 참고용 자동 판정입니다.</p>
   <div class="grid g4"><div><label>최소 24시간 거래대금 (USDT)</label><input id="aTurn" type="number" value="3000000"></div><div><label>검사할 종목 수</label><select id="aN"><option>40</option><option selected>80</option><option>150</option></select><label style="margin-top:6px">스캔 대상</label><select id="aMode"><option value="top">거래대금 상위</option><option value="small">소형 우선 (미결제약정 작은 순)</option></select></div><div><label>제외 종목</label><input id="aEx" value="BTCUSDT,ETHUSDT,USDCUSDT"><label style="display:flex;gap:6px;align-items:center;margin-top:6px;color:var(--ink)"><input type="checkbox" id="aCo" checked style="width:16px;height:16px">코인만 (주식·ETF·원자재·외환 제외)</label></div><div style="align-self:end"><button class="pri" id="aRun" style="width:100%">스캔 시작</button></div></div>
   <p id="aMsg" class="mut"></p><div class="scroll" id="aOut"></div>
   <p class="mut" style="font-size:12px;margin:8px 0 0">자동 계산된 후보와 가격대이며 매수 권유가 아닙니다. 유동성이 얇은 종목은 지정가로만, 레버리지는 표시된 권장 최대치 이하로 쓰세요.</p></div>
@@ -790,6 +790,14 @@ function altEval(sym,t,b4,bD){const n=b4.length;if(n<130)return null;const A=ana
  const K=k=>CL(A.st[k].K),kb=K('201010'),bv=kb.at(-1),bu=bv>kb.at(-2);if(bu&&bv<50){sc+=1;R.push(`4H 대파동 바닥권 상승 (${bv.toFixed(0)})`)}else if(bu)R.push('4H 대파동 상승');
  const pm=[...pat(A,'1055'),...pat(A,'533')].filter(x=>x.includes('바닥'));if(pm.length){sc+=1;R.push('4H '+pm[0])}
  const ks=STS.map(x=>K(x[0]).at(-1)),w=Math.max(...ks)-Math.min(...ks);if(w<15){sc+=1;R.push(`4H 라인 폭 ${w.toFixed(0)} 수렴`)}
+ // 파동에너지: 4H 바닥패턴 → 상승 3파, 1D 대파동 연계(마감봉 기준)
+ let w3=null;try{const M={'240':WET.analyzeTF(b4.slice(0,-1),'240'),'D':bD&&bD.length>=270?WET.analyzeTF(bD.slice(0,-1),'D'):null};const A4=M['240'],i4=A4.n-1;
+  if(A4.n>=270){const ws=WET.waveState(WET.view(A4,i4),'big',i4,true),bk=A4.st.big.k[i4],bd=A4.st.big.d[i4];const ar=WET.arrangement(A4,i4);
+   if(ws.n>=2&&bk>bd){sc+=3;R.push(`파동 4H 바닥패턴 완성 — ${ws.txt}`)}else if(ws.n>=2){sc+=1;R.push(`파동 4H ${ws.txt} 형성 중 (골든크로스 대기)`)}else if(ar.dn>=4){sc-=1;R.push(`파동 4H ${ar.txt} — 바닥 패턴 전`)}else R.push(`파동 4H 대파동 ${bk>bd?'상승':'하락'} (${bk.toFixed(0)}) · ${ar.txt} · ${ws.txt||'패턴 없음'}`)
+   const AD=M['D'];if(AD){const j=AD.n-1,dk=AD.st.big.k[j],dd2=AD.st.big.d[j],wd=WET.waveState(WET.view(AD,j),'big',j,true);if(dk>dd2){sc+=2;R.push(`파동 연계 1D 대파동 상승 (${dk.toFixed(0)}) — 같은 방향`)}else if(wd.n>=2){sc+=1;R.push(`파동 연계 1D ${wd.txt} 형성 중`)}else R.push(`파동 연계 1D 대파동 하락 (${dk.toFixed(0)}) — 엇갈림`)}
+   const sc3=(AD?WET.w3State(M,'240',i4):[]).filter(x=>x.long&&['wait','wave1'].includes(x.stage)).slice(-1)[0];
+   if(sc3&&sc3.stage==='wait'){w3=sc3;if(sc3.upOK)sc+=3;R.push(`파동 4H 상승 3파 도전가 ${px(sc3.entry)} · 손절 ${px(sc3.sl)} · 3파 목표 ${px(sc3.tp)} · 손익비 1:${sc3.rr.toFixed(1)}${sc3.upOK?'':' (1D 반대 — 참고)'}`)}
+   else if(sc3&&sc3.stage==='wave1'){sc+=1;R.push(`파동 4H ${sc3.pat} 완성 → 상승 1파 진행 중 (2파 눌림 대기)`)}}}catch(e){}
  const ch=+t.price24hPcnt*100;if(ch>25){sc-=2;R.push(`24h +${ch.toFixed(0)}% 추격 주의`)}
  const base0={sym,P,ch,turn:+t.turnover24h,sc,ms,p4,R,G};if(ex)return{...base0,ex,none:true};
  let z1,e1l,z2=null,e2l=null,sl;

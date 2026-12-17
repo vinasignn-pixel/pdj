@@ -1013,6 +1013,32 @@ else if(cool&&set&&set.long===TRK.long){verdict=`관망 — 직전 ${TRK.long?'�
 
 /* ---------- 작전 브리핑 (파동에너지 엔진 v2 · 백테스트 통과 셋업만 노출) ---------- */
 let BRV=null,BRM=null,BRM_K='';
+/* 동반 종목(ETH): BTC 화면에서도 ETH 작전을 같이 계산 */
+const CO_SYMS=['ETHUSDT'];window.__CO=window.__CO||{};let CO_BUSY=false;
+async function loadCo(){if(CO_BUSY)return;CO_BUSY=true;try{for(const sym of CO_SYMS){if(sym===S.sym)continue;const now=Date.now();const tfs=['5','15','30','60','120','240','720','D'];const raw=await Promise.all(tfs.map(k=>kl(sym,k,1000)));const M={};
+  tfs.forEach((k,i)=>{const ms=WET.MS[k];const b=raw[i].filter(x=>x.t+ms<=now).map(x=>({t:x.t,o:x.o,h:x.h,l:x.l,c:x.c,v:x.v}));const r=WET.analyzeTF(b,k);if(r)M[k]=r});
+  if(M['5'])M['10']=WET.analyzeTF(WET.resample(M['5'].b,6e5),'10');const LPc=raw[0].length?raw[0][raw[0].length-1].c:null;window.__CO[sym]={M,LP:LPc,at:now,k:tfs.map((k,i)=>raw[i].length?raw[i][raw[i].length-1].t:0).join(',')}}}catch(e){}finally{CO_BUSY=false}try{renderBrief()}catch(e){}}
+function coCard(day0,now,scalp,freq){const out=[];for(const sym of CO_SYMS){if(sym===S.sym)continue;const c=window.__CO[sym];const nm=sym.replace('USDT','');
+  if(!c||!c.M||!c.M['240']||!c.M['D']){out.push(`<div class="card" style="margin-top:14px"><h2>${nm} 작전</h2><p class="mut">${nm} 시세를 불러오는 중입니다…</p></div>`);continue}
+  const M=c.M,LPc=c.LP;const ck=c.k+'|'+day0+'|'+scalp+'|'+freq;if(!c.qp||c.qk!==ck){let v=[];try{v=WET.quotaPlans(M,day0,now,{allowB:scalp})}catch(e){}c.qp=v;c.qk=ck}const QP=c.qp;
+  const act=QP.filter(x=>x.out==='wait'||x.out==='open');const pick=act.filter(x=>x.tier==='A').slice(-1)[0]||act.slice(-1)[0]||null;
+  const f0=v=>fmt(v,v<100?3:v<1000?2:1);const pc=(a,b)=>(Math.abs(a-b)/b*100).toFixed(2)+'%';
+  const stx={tp:'<b class="up">목표 도달</b>',sl:'<b class="dn">손절</b>',time:'<span class="mut">기한 종료</span>',open:'<b class="ac">진행 중</b>',wait:'<b class="ac">지정가 대기</b>',cancel:'<span class="mut">미체결 취소</span>'};
+  const head=pick?`<div class="vbig ${pick.long?'up':'dn'}" style="font-size:24px">${pick.long?'롱':'숏'} ${pick.out==='wait'?'지정가 대기':(pick.tier==='A'?'작전':'단타')+' 진행 중'} <span class="hitb">적중률 ${Math.round((hitOf(pick)||0)*100)}%</span></div>
+   <table class="lv" style="margin-top:6px"><tbody><tr><td>셋업</td><td><span class="tier ${pick.tier==='A'?'ta':'tb'}">${pick.tier==='A'?'A 작전':'B 단타'}</span>${pick.quota?'<span class="badge">할당 보충 · 수량 1/2</span>':'<span class="badge b-up">검증 통과</span>'} ${esc(pick.name)}</td></tr>
+   <tr><td>${pick.kind==='P'?'진입 (지정가)':'진입'}</td><td class="num"><b>${f0(pick.entry)}</b> <span class="mut" style="font-size:12px">${kstStr(pick.T)}</span></td></tr><tr><td>손절</td><td class="num dn"><b>${f0(pick.sl)}</b> <span class="mut" style="font-size:12px">${pc(pick.sl,pick.entry)}</span></td></tr><tr><td>목표</td><td class="num up"><b>${f0(pick.tp)}</b> <span class="mut" style="font-size:12px">${pc(pick.tp,pick.entry)} · 손익비 1:${(pick.rr||0).toFixed(1)}</span></td></tr>
+   <tr><td>지금</td><td class="num">현재가 ${f0(LPc)}</td></tr></tbody></table>`:`<div class="vbig mut" style="font-size:24px">관망</div><p style="font-size:13px;margin:4px 0 0">오늘 오전 9시 이후 ${nm}에서 진행 중인 작전이 없습니다.</p>`;
+  const rows=QP.slice().reverse().slice(0,8).map(x=>`<tr><td class="num">${kstStr(x.T).slice(-5)}</td><td><span class="tier ${x.tier==='A'?'ta':'tb'}">${x.tier}</span></td><td class="${x.long?'up':'dn'}" style="text-align:left"><b>${x.long?'롱':'숏'}</b> ${esc(WET.NAME[x.tf]||x.tf)}</td><td class="num"><b>${Math.round((hitOf(x)||0)*100)}%</b></td><td class="num" style="font-size:12px">${f0(x.entry)} / <span class="dn">${f0(x.sl)}</span> / <span class="up">${f0(x.tp)}</span></td><td>${stx[x.out]||x.out}</td></tr>`).join('');
+  const bf=WET.battlefield(M,['D','720','240','60']).map(x=>`<tr><td><b>${WET.NAME[x.tf]}</b></td><td style="text-align:left">${esc(x.ar.txt)}</td><td class="num ${x.bigUp?'up':'dn'}">${x.bigUp?'↑':'↓'} ${fmt(x.bigK,0)}</td><td style="text-align:left;font-size:12px">${esc(x.bigUp?x.topTxt:x.botTxt)}</td></tr>`).join('');
+  let w3='';try{const sc=WET.w3State(M,'120',M['120'].n-1).filter(x=>['wait','wave1','pattern'].includes(x.stage));w3=sc.map(x=>x.stage==='wait'?`<li><b class="${x.long?'up':'dn'}">${x.long?'롱':'숏'} 도전</b> 2H ${esc(x.pat)} → 도전가 ${f0(x.entry)} · 손절 ${f0(x.sl)} · 3파 목표 ${f0(x.tp)} · 손익비 1:${x.rr.toFixed(1)}${x.upOK?'':' <span class="mut">(12H 반대 — 도전 안 함)</span>'}</li>`:x.stage==='wave1'?`<li><b class="${x.long?'up':'dn'}">${x.long?'롱':'숏'} 준비</b> 2H ${esc(x.pat)} 완성 → 1파 진행 중</li>`:`<li><span class="mut">${x.long?'롱':'숏'} 관찰 · 2H 대파동 ${esc((x.pat||'').replace('(형성 중)',''))} 형성 중</span></li>`).join('')}catch(e){}
+  out.push(`<div class="card" style="margin-top:14px"><h2>${nm} 작전 <span class="mut" style="font-size:13px;font-weight:400">BTC와 같은 규칙 · 오전 9시 기준 · ${kstStr(c.at).slice(-5)} 갱신</span></h2>${head}
+   <div class="scroll" style="margin-top:10px"><table style="font-size:13px"><thead><tr><th>시간봉</th><th>이평 배열</th><th>대파동</th><th>진행 중 패턴</th></tr></thead><tbody>${bf}</tbody></table></div>
+   ${w3?`<h3 style="margin:10px 0 4px">2H 3파 시나리오</h3><ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.7">${w3}</ul>`:''}
+   ${rows?`<h3 style="margin:10px 0 4px">오늘의 ${nm} 관점 (A ${QP.filter(x=>x.tier==='A').length} · B ${QP.filter(x=>x.tier==='B').length})</h3><div class="scroll"><table style="font-size:13px"><thead><tr><th>시각</th><th>등급</th><th>방향</th><th>적중률</th><th>진입 / 손절 / 목표</th><th>결과</th></tr></thead><tbody>${rows}</tbody></table></div>`:''}
+   <p class="mut" style="font-size:12px;margin:8px 0 0">적중률·성적표는 BTC 3년 백테스트 기준입니다. ${nm}에서는 따로 검증하지 않았으니 수량을 BTC보다 작게 잡으세요.</p></div>`);
+  // 휴대폰 알림
+  try{const n=ntfyTopic();if(n.on){const sent=LS.get('pushed',[]);for(const x of QP){const k1=nm+'|'+x.key+'|new';if(!sent.includes(k1)&&now-x.T<36e5){ntfyPush(`${nm} ${x.tier==='A'?'A 작전':'B 단타'} ${x.long?'롱':'숏'} · ${WET.NAME[x.tf]||x.tf}`,`${x.name}\n진입 ${f0(x.entry)} · 손절 ${f0(x.sl)} · 목표 ${f0(x.tp)}\n손익비 1:${(x.rr||0).toFixed(1)}`,x.tier==='A'?5:4,[x.long?'chart_with_upwards_trend':'chart_with_downwards_trend']);sent.push(k1)}}LS.set('pushed',sent.slice(-400))}}catch(e){}}
+ return out.join('')}
 function brModel(){const now=Date.now();const ks=['5','10','15','30','60','120','240','720','D'];const key=ks.map(k=>D[k]&&D[k].b&&D[k].b.length?D[k].b[D[k].b.length-1].t:0).join(',');if(BRM&&BRM_K===key)return BRM;
  const M={};for(const k of ks){const A=D[k];if(!A||!A.b)continue;const ms=WET.MS[k];const b=A.b.filter(x=>x.t+ms<=now).map(x=>({t:x.t,o:x.o,h:x.h,l:x.l,c:x.c,v:x.v}));const r=WET.analyzeTF(b,k);if(r)M[k]=r}BRM=M;BRM_K=key;return M}
 function brPlanNow(P){/* 백테스트와 같은 기준: 셋업 시간봉 봉으로 진행(손절·목표가 같은 봉이면 손절 우선) */const A=D[P.tf]||D['15'];const Q=Object.assign({},P,{state:P.kind==='P'?'wait':'open'});if(!A||!A.b)return Q;if(A.b[0].t>P.T){Q.state='closed';Q.out='time';Q.R=0;Q.closeT=Date.now();return Q}for(const b of A.b){if(b.t<P.T)continue;WET.stepPlan(Q,b);if(Q.state==='closed')break}return Q}
@@ -1168,6 +1194,7 @@ function renderBrief(){const box=$('#sumBox');if(!box||!window.WET)return;if(!D[
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center"><button class="pri" id="bfCopy">작전 복사</button><button id="bfBrief">브리핑에 기록</button><button id="bfCalc"${P?'':' disabled'}>계산기로 보내기</button>
    <span class="mut" style="font-size:12px;margin-left:auto">신호 범위</span><span class="tgw"><button id="bfA" class="tg${scalp?'':' on'}">작전만</button><button id="bfAB" class="tg${scalp?' on':''}">작전+단타</button></span><span class="mut" style="font-size:12px">기준</span><span class="tgw"><button id="bfS" class="tg${!freq?' on':''}">엄격</button><button id="bfF" class="tg${freq?' on':''}">빈도 우선</button></span><span id="bfMsg" class="mut" style="font-size:13px"></span></div></div>
  ${bcard}
+ ${(()=>{try{return coCard(day0,now,scalp,freq)}catch(e){return ''}})()}
  ${pcard}
  <div class="grid g2" style="margin-top:14px"><div class="card"><h2>${P?(isB?'단타':'작전'):'왜 관망인가'}</h2>${plan}</div><div class="card"><h2>근거 체크 <span class="mut" style="font-size:13px;font-weight:400">${P?'작전 근거':'가장 최근 신호 기준'}</span></h2>${evH}</div></div>
  <div class="card" style="margin-top:14px"><h2>전장 상황판 <span class="mut" style="font-size:13px;font-weight:400">마감봉 기준 · 큰 흐름부터</span></h2><div class="scroll"><table style="font-size:13px"><thead><tr><th>시간봉</th><th>이평 배열</th><th>대파동</th><th>중파동</th><th>진행 중 패턴</th></tr></thead><tbody>${bf}</tbody></table></div></div>
@@ -1361,7 +1388,7 @@ let WST='',WBUSY=false;async function watchPx(){if(WBUSY||document.hidden||!TK)r
  Object.values(D).forEach(A=>{if(!A||!A.b||!A.b.length)return;const x=A.b[A.b.length-1];x.c=p;if(p>x.h)x.h=p;if(p<x.l)x.l=p;A.c[A.c.length-1]=p});renderTick();
  const s=SUM&&SUM.set,tr=LS.get('trk',null),lv=[s?.sl,s?.zl,s?.zh,s?.tps?.[0]?.tp,tr&&!tr.hit&&!tr.done?tr.sl:null,tr&&!tr.hit&&!tr.done?tr.tp1:null,...(()=>{const q=LS.get(brKey(),null);return q&&q.P?[q.P.sl,q.P.tp,q.P.entry]:[]})()].filter(v=>v!=null),st=lv.map(v=>p>v?1:0).join('');
  if(st!==WST){const first=WST==='';WST=st;if(!first)renderSum()}}catch(e){}finally{WBUSY=false}}
-setInterval(watchPx,5000);
+setInterval(watchPx,5000);setTimeout(loadCo,4000);setInterval(()=>{if(!document.hidden)loadCo()},120000);
 /* 안전장치: 시세는 들어왔는데 결론이 '불러오는 중'에 멈춰 있으면 다시 그린다 */setInterval(()=>{try{const b=$('#sumBox');if(b&&/불러오는 중입니다/.test(b.textContent)&&D['15']&&D['240']&&D['D'])renderSum()}catch(e){}},5000);
 setInterval(loadAll,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-LAST_OK>30e3)loadAll()});setInterval(()=>{if(LAST_OK&&Date.now()-LAST_OK>150e3&&!document.hidden)try{renderSum()}catch(e){}},30000);setInterval(loadAcct,60000);setInterval(syncTrades,15*60000);setInterval(()=>{renderEv();if(TK)renderTick()},30000);
 }

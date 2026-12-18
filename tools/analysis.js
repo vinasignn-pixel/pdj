@@ -28,6 +28,12 @@ const r1 = x => (isFinite(x) ? Math.round(x * 10) / 10 : null);
     if (!A) { out.tfs.push({ tf, name, note: '데이터 부족' }); continue; }
     const i = A.n - 1, s = Math.max(0, A.n - KEEP);
     const ol = W.outlookTF(A, tf) || [];
+    /* 반 단계 아래 짝 확인용: 4H 봉으로 12H를 만들어 1D 중파동(≈12H 대파동) 판정에 대조한다(화면에는 안 그림) */
+    if (tf === '240') {
+      const H = W.analyzeTF(W.resample(b, 432e5).filter(x => x.t + 432e5 <= now), '720');
+      if (H) { const j = H.n - 1; const kd12 = {}; for (const w of ['small', 'mid', 'big']) kd12[w] = { k: r1(H.st[w].k[j]), d: r1(H.st[w].d[j]) };
+        out.half12h = { note: '1D 중파동 ≈ 12H 대파동, 1D 소파동 ≈ 12H 중파동', kd: kd12, outlook: (W.outlookTF(H, '720') || []).map(x => ({ wave: x.wn, dir: x.L ? '롱' : '숏', pattern: x.name, stage: x.stage, chance: x.lv, cond: x.cond, bottoms: x.bottoms })) }; }
+    }
     const kd = {}; for (const w of ['small', 'mid', 'big', 'w40', 'w80']) kd[w] = { k: r1(A.st[w].k[i]), d: r1(A.st[w].d[i]) };
     const ma = {}; for (const p of MAS) ma[p] = A.ma[p].slice(s).map(r1);
     const st = {}; for (const w of ['small', 'mid', 'big', 'w40', 'w80']) st[w] = { k: A.st[w].k.slice(s).map(r1), d: A.st[w].d.slice(s).map(r1) };
@@ -43,7 +49,7 @@ const r1 = x => (isFinite(x) ? Math.round(x * 10) / 10 : null);
     }
     out.tfs.push({
       tf, name, price: r1(A.c[i]), arrangement: W.arrangement(A, i).txt, kd,
-      outlook: ol.map(x => ({ wave: x.wn, dir: x.L ? '롱' : '숏', pattern: x.name, stage: x.stage, chance: x.lv, cond: x.cond, confirmRate: x.cp != null ? Math.round(x.cp * 100) : null, minReach: x.reach ? { ma: x.reach.ma, price: r1(x.reach.price) } : null, patternPx: r1(x.px) })),
+      outlook: ol.map(x => ({ wave: x.wn, dir: x.L ? '롱' : '숏', pattern: x.name, stage: x.stage, chance: x.lv, cond: x.cond, confirmRate: x.cp != null ? Math.round(x.cp * 100) : null, minReach: x.reach ? { ma: x.reach.ma, price: r1(x.reach.price) } : null, patternPx: r1(x.px), bottoms: x.bottoms })),
       autoPath,
       bars: A.b.slice(s).map(x => [x.t, r1(x.o), r1(x.h), r1(x.l), r1(x.c)]), ma, st,
     });

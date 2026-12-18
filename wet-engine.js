@@ -556,16 +556,27 @@ function crossCheck(MB,X){/* X: {usdtd:M, ETH:M, SOL:M} → 종합 */const R=[];
    생기면 가는 최소 도달범위(패턴 크기별 이평: 소 10·중 20·대 60, 이미 지나쳤으면 그다음 이평)를 익절가로 낸다. */
 const OUT_MA=[5,10,20,40,60,80,120,240];
 function minReach(A,i,w,L){const p0=REACH[w][0];const px=A.c[i];const list=OUT_MA.filter(p=>p>=p0);for(const p of list){const v=A.ma[p]&&A.ma[p][i];if(isFinite(v)&&(L?v>px:v<px))return{ma:p,price:v}}return null}
+/* 실제 바닥(봉우리) 목록: K·D 구간 중 사이 봉우리(바닥)가 양옆보다 10 이상 움직이지 않은 잔물결은 한 바닥으로 합친다.
+   반대쪽 극단(바닥이면 과매수 80, 봉우리면 과매도 20)에 들어간 구간이 나오면 거기서 끊는다. 진행 중인 마지막 구간은 open 표시. */
+function realExt(A,w,i,L){const minW=w==='big'?3:w==='mid'?2:1;const S=segsAt(A.seg[w],i,minW).map(x=>Object.assign({},x));
+ for(let j=S.length-2;j>=1;j--){const a=S[j-1],x=S[j],c=S[j+1];if(!a||!c||a.dn!==c.dn)continue;const sh=a.dn?(x.ext<Math.min(a.ext,c.ext)+10):(x.ext>Math.max(a.ext,c.ext)-10);
+  if(sh){const m=Object.assign({},a);m.e=c.e;m.open=c.open;if(a.dn?c.ext<a.ext:c.ext>a.ext){m.ext=c.ext;m.iExt=c.iExt}if(a.dn?c.px<a.px:c.px>a.px){m.px=c.px;m.iPx=c.iPx}S.splice(j-1,3,m);j--}}
+ const out=[];for(let j=S.length-1;j>=0;j--){const x=S[j];if(x.dn===L)out.unshift(x);else if(L?x.ext>=80:x.ext<=20)break}const op=out.length&&out[out.length-1].open?1:0;return out.slice(-(3+op))}
+const SMALLER={big:'mid',mid:'small'};
 function outlookTF(A,tf){if(!A||A.n<260)return null;const i=A.n-1,out=[];const fs=FORM||{};
- for(const w of ['big','mid','small'])for(const L of [true,false]){let s;try{s=waveState(A,w,i,L)}catch(e){continue}if(!s)continue;const st=A.st[w],k=st.k[i],d=st.d[i];
-  const inSeg=L?k<d:k>d;/* 지금 바닥(천장) 구간 안인가 */let n=s.n,stage=null,cond='',lv='';
-  if(inSeg&&n>=2&&s.turning){stage='형성 중';lv='높음';cond=`%K가 ${L?'고개를 들었고':'꺾였고'} %D를 ${L?'상향 돌파(골든크로스)':'하향 돌파(데드크로스)'}하면 확정`}
-  else if(inSeg&&n>=2){stage='진행 중';lv='보통';cond=`%K가 %D 아래(위)에 있음 — 직전 ${L?'바닥':'봉우리'}(${s.base[n-2].ext.toFixed(0)})보다 ${L?'높은':'낮은'} 자리에서 돌아서 %D를 ${L?'상향':'하향'} 돌파해야 성립`}
-  else if(inSeg&&n===1){continue}
-  else if(!inSeg&&n>=1){const last=s.base[n-1];const age=i-last.e;if(age>(w==='big'?40:w==='mid'?25:15))continue;n=n+1;stage='다음 파동에서 가능';lv=(L?k<70:k>30)?'보통':'낮음';cond=`지금 ${L?'상승':'하락'} 파동이 %K·%D ${L?'데드':'골든'}크로스로 끝나고, 다시 ${L?'내려온':'올라온'} %K가 직전 ${L?'바닥':'봉우리'}(${last.ext.toFixed(0)})보다 ${L?'높게':'낮게'} 돌아서 %D를 ${L?'상향':'하향'} 돌파하면`}
-  if(!stage||n<2)continue;const name=L?(n>=3?'쓰리바닥':'쌍바닥'):(n>=3?'쓰리봉':'쌍봉');
+ for(const w of ['big','mid','small'])for(const L of [true,false]){let R;try{R=realExt(A,w,i,L)}catch(e){continue}const st=A.st[w],k=st.k[i],d=st.d[i],k1=st.k[i-1];
+  const inSeg=L?k<d:k>d;const cur=inSeg&&R.length&&R[R.length-1].open?R[R.length-1]:null;const done=cur?R.slice(0,-1):R;/* 완성된 바닥만 센다 */
+  if(!done.length)continue;const prev=done[done.length-1];const age=i-prev.e;if(!cur&&age>(w==='big'?40:w==='mid'?25:15))continue;
+  const n=done.length+1;const B=L?'바닥':'봉우리';let stage,lv,cond;
+  /* 같은 TF 한 단계 작은 파동의 바닥(천장) 패턴: 큰 파동의 새 바닥은 작은 파동이 쌍바닥을 만들며 생긴다(한 TF 안의 연계) */
+  const sw=SMALLER[w];let sOK=true;if(sw){const sr=realExt(A,sw,i,L);const sk=A.st[sw].k[i],sd=A.st[sw].d[i];const dn2=sr.filter(x=>!x.open),a2=dn2[dn2.length-2],b2=dn2[dn2.length-1];/* 첫 바닥이 두 번째보다 좁으면 쌍바닥으로 세지 않는다(책 4장 너비) */sOK=dn2.length>=2&&(a2.e-a2.s)>=(b2.e-b2.s)&&(L?sk>sd:sk<sd)}
+  const turned=cur&&(L?k>k1:k<k1)&&(L?cur.ext>prev.ext+2:cur.ext<prev.ext-2);
+  if(cur&&turned&&sOK){stage='형성 중';lv='높음';cond=`%K가 직전 ${B}(${prev.ext.toFixed(0)})보다 ${L?'높게':'낮게'} 돌아섰고${sw?' 한 단계 작은 '+WNM[sw]+' '+(L?'쌍바닥':'쌍봉')+'도 완성':''} — %K가 %D를 ${L?'상향':'하향'} 돌파하면 확정`}
+  else if(cur){stage='다음 파동에서 가능';lv='낮음';cond=`지금 %K가 ${B}${L?'을':'를'} 만들러 ${L?'내려가는':'올라가는'} 중(아직 안 돌아섬)${sw&&!sOK?', 한 단계 작은 '+WNM[sw]+'에 '+(L?'쌍바닥':'쌍봉')+' 없음':''} — 직전 ${B}(${prev.ext.toFixed(0)})보다 ${L?'높은':'낮은'} 자리에서 돌아서고${sw?' '+WNM[sw]+'이 '+(L?'쌍바닥':'쌍봉')+'을 만든 뒤':''} %D를 ${L?'상향':'하향'} 돌파해야 성립`}
+  else{stage='다음 파동에서 가능';lv=(L?k<70:k>30)?'보통':'낮음';cond=`지금 ${L?'상승':'하락'} 파동이 %K·%D ${L?'데드':'골든'}크로스로 끝나고, 다시 ${L?'내려온':'올라온'} %K가 직전 ${B}(${prev.ext.toFixed(0)})보다 ${L?'높게':'낮게'} 돌아서${sw?' 한 단계 작은 '+WNM[sw]+'이 '+(L?'쌍바닥':'쌍봉')+'을 만든 뒤':''} %D를 ${L?'상향':'하향'} 돌파하면`}
+  const name=L?(n>=3?'쓰리바닥':'쌍바닥'):(n>=3?'쓰리봉':'쌍봉');
   const kd=n>=3?'t':'d';const st2=fs[`X-${tf}-${w}-${L?'L':'S'}-${kd}`];const cp=st2&&st2[0]>=12?st2[1]:null;
-  const r=minReach(A,i,w,L);out.push({w,wn:WNM[w],L,name,stage,lv,cond,cp,reach:r,px:s.base[s.n-1]?s.base[s.n-1].px:null})}
+  const r=minReach(A,i,w,L);out.push({w,wn:WNM[w],L,name,stage,lv,cond,cp,reach:r,px:prev.px,bottoms:done.map(x=>+x.ext.toFixed(1))})}
  return out}
 G.WET={outlookTF,minReach,domProxy,crossHint,crossCheck,smt,tfLink,linkRow,LINK_TF,confluenceAt,macdOf,phaseAt,zonesAt,nearZones,inZone,PHASE_ST,formAt,formConfirm,formGrade,formNow,FORM_W,setForm:x=>{FORM=x||{}},getForm:()=>FORM,passes,FC,forecast,ENRG,energyAt,eOutcome,MSH,maShapeAt,VT,vturnAt,hitOfId,forceAt,QUOTA,Q20,predict20At,quotaPlans,W3,w3State,predictAt,pOutcome,pEvidence,PTF,PK,viewsSince,SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},setTune:x=>{TUNE=x||{};for(const id in TUNE)STATS[id]=TUNE[id].st},getTune:()=>TUNE,getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
 })(typeof window!=='undefined'?window:globalThis);

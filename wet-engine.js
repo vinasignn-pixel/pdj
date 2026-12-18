@@ -162,8 +162,8 @@ function grade(s){const st=statOf(s.id);if(!st)return{ok:false,why:'과거 표�
  return{ok:true,tier:sh?'B':'A',st}}
 
 /* 전장: 큰 시간봉 흐름 */
-function battlefield(M,tfs){const out=[];for(const tf of(tfs||['D','720','240','120','60'])){const A=M[tf];if(!A||A.n<250)continue;const i=A.n-1;const ar=arrangement(A,i);const bk=A.st.big.k[i],bd=A.st.big.d[i],mk=A.st.mid.k[i],md=A.st.mid.d[i];
-  const bl=waveState(A,'big',i,true),bs=waveState(A,'big',i,false);out.push({tf,ar,bigUp:bk>bd,bigK:bk,midUp:mk>md,midK:mk,botTxt:bl.txt,topTxt:bs.txt})}return out}
+function battlefield(M,tfs){const out=[];for(const tf of(tfs||['D','720','240','120','60'])){const A=M[tf];if(!A||A.n<250)continue;const i=A.n-1;const ar=arrangement(A,i);const bk=A.st.big.k[i],bd=A.st.big.d[i],mk=A.st.mid.k[i],md=A.st.mid.d[i],sk=A.st.small.k[i],sd=A.st.small.d[i];
+  const bl=waveState(A,'big',i,true),bs=waveState(A,'big',i,false);out.push({tf,ar,bigUp:bk>bd,bigK:bk,midUp:mk>md,midK:mk,smallUp:sk>sd,smallK:sk,botTxt:bl.txt,topTxt:bs.txt})}return out}
 
 /* 근거 체크리스트(문제9: 스토캐만이 아니라 이평·거래량·매물대·다중시간봉) */
 function evidence(M,s){const A=M[s.tf];const i=s.i;const L=s.long;const items=[];const ar=arrangement(A,i);const at=s.at;

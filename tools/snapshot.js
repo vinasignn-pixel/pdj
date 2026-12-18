@@ -6,10 +6,10 @@ const path = require('path');
 const W = require('../wet-engine.js');
 
 const SYM = 'BTCUSDT';
-const TFS = ['60', '120', '240', '360', '720', 'D', '2D', 'W'];
-const NAME = { '60': '1H', '120': '2H', '240': '4H', '360': '6H', '720': '12H', D: '1D', '2D': '2D', W: '1W' };
-const MS = { '60': 36e5, '120': 72e5, '240': 144e5, '360': 216e5, '720': 432e5, D: 864e5, '2D': 1728e5, W: 6048e5 };
-const BINANCE_IV = { '60': '1h', '120': '2h', '240': '4h', '360': '6h', '720': '12h', D: '1d', W: '1w' };
+const TFS = ['10', '60', '120', '240', '360', '720', 'D', '2D', 'W'];
+const NAME = { '10': '10분', '60': '1H', '120': '2H', '240': '4H', '360': '6H', '720': '12H', D: '1D', '2D': '2D', W: '1W' };
+const MS = { '5': 3e5, '10': 6e5, '60': 36e5, '120': 72e5, '240': 144e5, '360': 216e5, '720': 432e5, D: 864e5, '2D': 1728e5, W: 6048e5 };
+const BINANCE_IV = { '5': '5m', '60': '1h', '120': '2h', '240': '4h', '360': '6h', '720': '12h', D: '1d', W: '1w' };
 
 async function getJSON(url) {
   const r = await fetch(url, { headers: { 'user-agent': 'pdj-snapshot' } });
@@ -93,6 +93,7 @@ function summarize(tf, bars, live) {
   const raw = {};
   for (const tf of TFS) {
     if (tf === '2D') continue;
+    if (tf === '10') { raw[tf] = W.resample(await get('5'), MS['10']); continue; } /* 10분봉: 5분봉 두 개씩 묶음(사이트와 같은 방식) */
     raw[tf] = await get(tf);
   }
   raw['2D'] = to2D(raw.D);
@@ -102,6 +103,14 @@ function summarize(tf, bars, live) {
     const last = b[b.length - 1];
     out.tfs[NAME[tf]] = summarize(tf, b, last.t + MS[tf] > Date.now() ? last : null);
   }
+  /* 타임프레임 연계(1D→4H→1H→10분): 마감봉만으로 사이트 결론 탭과 같은 계산 */
+  try {
+    const M = {};
+    for (const tf of ['D', '240', '60', '10']) M[tf] = W.analyzeTF(raw[tf].filter(b => b.t + MS[tf] <= Date.now()), tf);
+    const L = W.tfLink(M);
+    out.link = { head: L.head, dir: L.dir, state: L.state, steps: L.steps, rel: L.rel,
+      rows: L.rows.map(x => ({ tf: x.name, role: x.role, flow: x.flow, big: x.big.txt, bigK: x.big.k, mid: x.mid.txt, small: x.small.txt, pattern: x.pat ? x.pat.txt : null, phase: x.phase })) };
+  } catch (e) { out.link = { error: e.message }; }
   try {
     const t = await getJSON(`https://api.bybit.com/v5/market/tickers?category=linear&symbol=${SYM}`);
     const x = t.result.list[0];

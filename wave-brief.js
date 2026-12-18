@@ -74,7 +74,7 @@
  <div class="wp-view ${cls}">${esc(b.view || '')}</div>
  <div class="wp-head">${esc(b.headline || '')}</div>${live}${stale}
  ${plans.map(scenario).join('')}
- <table>${row('국면', b.phase)}${row('매매 구간', b.zones)}${row('무효화', b.invalid)}${row('확신도', b.confidence)}${row('어제 예상 결과', b.review)}</table>
+ <table>${row('TF 연계', b.link)}${row('국면', b.phase)}${row('매매 구간', b.zones)}${row('무효화', b.invalid)}${row('확신도', b.confidence)}${row('어제 예상 결과', b.review)}</table>
  <details><summary>근거 보기 · 힘의 근원·파동 위치·도달 범위·시간봉 배열</summary><table>${row('힘의 근원', b.force)}${row('파동 위치', b.wave)}${row('도달 범위', b.reach)}${row('그 밖의 경우', b.alt)}${tfRows}</table></details>
  <div class="wp-foot">${esc(b.evidence || '')}${b.source ? ' · 시세: ' + esc(b.source) : ''}<br>참고용 분석이며 매수·매도 권유가 아닙니다.</div>
 </div>`;

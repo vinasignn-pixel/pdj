@@ -447,6 +447,54 @@ function label(id){const[k,tf,d,tag]=id.split('-');const L=d==='L';if(k==='Q')re
  const tg=SHORT[tf]&&tag?`${tag[0]==='B'?'위 차트 대파동 같은 방향':'위 차트 대파동 아직 반대'} · ${tag[1]==='A'?'위 차트 반대 배열 뚜렷':tag[1]==='N'?'위 차트 반대 배열 약함':tag[1]==='s'?'20이평 '+(L?'상승':'하락')+' 중':'20이평 기울기 반대'}`:({dA:`일봉 ${L?'역배열':'정배열'}일 때`,dN:`일봉 ${L?'역배열':'정배열'} 아닐 때`})[tag]||(tag&&tag.length===2?`20이평 ${tag[0]==='s'?(L?'상승':'하락')+' 중':'기울기 반대'} · ${tag[1]==='F'?'240까지 전체 '+(L?'정배열':'역배열'):'부분 '+(L?'정배열':'역배열')}`:'');return`${NAME[tf]} ${base} ${L?'롱':'숏'}`+(tg?` (${tg})`:'')}
 function fmt(x){return isFinite(x)?Math.round(x).toLocaleString('en-US'):'-'}
 function view(A,i){const o=Object.create(A);o.n=i+1;return o}
-G.WET={confluenceAt,macdOf,phaseAt,zonesAt,nearZones,inZone,PHASE_ST,formAt,formConfirm,formGrade,formNow,FORM_W,setForm:x=>{FORM=x||{}},getForm:()=>FORM,passes,FC,forecast,ENRG,energyAt,eOutcome,MSH,maShapeAt,VT,vturnAt,hitOfId,forceAt,QUOTA,Q20,predict20At,quotaPlans,W3,w3State,predictAt,pOutcome,pEvidence,PTF,PK,viewsSince,SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},setTune:x=>{TUNE=x||{};for(const id in TUNE)STATS[id]=TUNE[id].st},getTune:()=>TUNE,getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
+/* 타임프레임 연계분석: 큰 차트(1D·4H)의 흐름으로 방향을 정하고, 1H로 지금이 순방향인지 되돌림인지 보고,
+   10분 파동으로 진입 타이밍을 잡는다. 상위 차트의 소파동 모양은 하위 차트의 대파동으로 나타난다(4H 소파동 ≈ 1H 대파동, 1H 소파동 ≈ 10분 대파동). */
+const LINK_TF=['D','240','60','10'],LINK_ROLE={'D':'큰 그림','240':'기준 차트','60':'중간 흐름','10':'진입 타이밍'};
+function wdir(A,w,i){const s=A.st[w],k=s.k[i],d=s.d[i],k1=s.k[i-1];if(!isFinite(k)||!isFinite(d))return{v:0,k:null,txt:'–'};
+ const v=k>d&&k>=k1?1:k<d&&k<=k1?-1:k>k1?0.5:k<k1?-0.5:0;const z=k>=80?'과매수':k<=20?'과매도':'';
+ const txt=v===1?'상승':v===-1?'하락':v>0?'상승 전환 시도':v<0?'하락 전환 시도':'정체';return{v,k:+k.toFixed(0),txt:txt+(z?` (${z})`:'')}}
+function wpat(A,i){/* 형성 중·막 확정된 바닥/천장 패턴(대→중 순으로 하나) */
+ for(const w of ['big','mid'])for(const L of [true,false]){let s;try{s=waveState(A,w,i,L)}catch(e){continue}if(!s||s.n<2)continue;
+  const nm=L?(s.triple?(s.eagle?'독수리':'쓰리바닥'):'쌍바닥'):(s.triple?(s.eagle?'역독수리':'쓰리봉'):'쌍봉');const W=w==='big'?'대파동':'중파동';
+  if(s.open&&s.turning)return{long:L,w,txt:`${W} ${nm} 형성 중`,forming:true};
+  if(!s.open&&s.age<=3)return{long:L,w,txt:`${W} ${nm} 확정`,forming:false}}
+ return null}
+function linkRow(A,tf){if(!A||A.n<80)return null;const i=A.n-1;const big=wdir(A,'big',i),mid=wdir(A,'mid',i),sm=wdir(A,'small',i);
+ const m20=A.ma[20][i],m20b=A.ma[20][i-3],c=A.c[i];const ma=isFinite(m20)&&isFinite(m20b)?(m20>m20b?1:m20<m20b?-1:0):0;
+ const sc=2*Math.sign(big.v)+Math.sign(mid.v)+ma+(isFinite(m20)?(c>m20?0.5:-0.5):0);
+ const flow=sc>=2?'상승':sc<=-2?'하락':'혼조';const ph=(()=>{try{return phaseAt(A,i)}catch(e){return null}})();
+ return{tf,name:NAME[tf]||tf,role:LINK_ROLE[tf]||'',big,mid,small:sm,ma20:ma,above20:isFinite(m20)?c>m20:null,sc,flow,dir:sc>=2?1:sc<=-2?-1:0,pat:wpat(A,i),phase:ph&&ph.ph}}
+function tfLink(M){const R={};for(const tf of LINK_TF)R[tf]=linkRow(M[tf],tf);const d=R['D'],h4=R['240'],h1=R['60'],m10=R['10'];
+ if(!h4||!h1||!m10)return{rows:LINK_TF.map(t=>R[t]).filter(Boolean),dir:0,state:'none',head:'10분·1H·4H 데이터가 부족합니다.',steps:[]};
+ const s=(d?d.sc:0)+1.5*h4.sc;const dir=s>=4?1:s<=-4?-1:0;const big=dir>0?'상승':dir<0?'하락':'혼조';
+ const steps=[];steps.push(`큰 흐름(1D·4H): ${big}${d?` — 1D ${d.flow}, 4H ${h4.flow}`:` — 4H ${h4.flow}`}`);
+ /* 1H: 순방향인지 되돌림인지 */
+ const D1=dir||h1.dir;const h1With=D1&&h1.dir===D1,h1Back=D1&&h1.dir===-D1;
+ steps.push(dir?`1H: ${h1With?'큰 흐름과 같은 방향':h1Back?(dir>0?'눌림(조정) 진행 중':'반등(되돌림) 진행 중'):'방향 정리 중'} (대파동 ${h1.big.txt})`:`1H: ${h1.flow} — 큰 흐름이 혼조라 1H 방향을 따름`);
+ /* 4H 소파동 ≈ 1H 대파동, 1H 소파동 ≈ 10분 대파동: 같은 방향이면 연결이 살아 있음 */
+ const syncA=Math.sign(h4.small.v)===Math.sign(h1.big.v),syncB=Math.sign(h1.small.v)===Math.sign(m10.big.v);
+ /* 10분 타이밍 */
+ const L=D1>0;let state='none',t10='';const p=m10.pat;const kb=m10.big.k;
+ if(!D1){state='none';t10=`10분 ${m10.flow} — 방향이 없어 박스 양끝에서만 단타`}
+ else{const turnWith=L?m10.big.v>0||m10.mid.v>0&&m10.big.v>=0:m10.big.v<0||m10.mid.v<0&&m10.big.v<=0;
+  const patWith=p&&p.long===L;const patAgainst=p&&p.long!==L;const stretched=L?kb>=80:kb<=20;
+  const bigAgainst=L?m10.big.v>=1:m10.big.v<=-1;
+  if(patWith&&p.w==='mid'&&bigAgainst){state='wait';t10=`10분 ${p.txt}이지만 대파동은 아직 ${L?'하락':'상승'}(K ${kb}) — 대파동이 ${L?'고개를 들':'꺾일'} 때 진입`}
+  else if(patWith&&p.forming){state='go';t10=`10분 ${p.txt} — 확정 전 예측 진입 타이밍`}
+  else if(patWith){state='go';t10=`10분 ${p.txt} — 순방향 진입 가능, 손절은 패턴 ${L?'바닥':'천장'} 너머`}
+  else if(turnWith&&stretched){state='late';t10=`10분 대파동이 이미 ${L?'과매수':'과매도'}(K ${kb}) — 추격 금지, 다음 ${L?'눌림':'반등'} 대기`}
+  else if(turnWith&&(h1With||!h1Back)){state='go';t10=`10분 대파동 ${m10.big.txt} — ${L?'상승':'하락'} 흐름에 올라탄 상태`}
+  else if(turnWith){state='wait';t10=`10분은 ${L?'올라서':'꺾여 내려가'}기 시작했지만 1H가 아직 ${L?'눌림':'반등'} 중 — 1H ${L?'바닥':'천장'} 확인 전에는 비중 절반`}
+  else{state='wait';t10=`10분 ${m10.big.txt}${patAgainst?` · ${p.txt}`:''} — 아직 큰 흐름과 반대. 10분 ${L?'쌍바닥·쓰리바닥':'쌍봉·쓰리봉'}이 생길 때까지 대기`}}
+ steps.push(t10);
+ const side=D1>0?'롱':D1<0?'숏':'';
+ const pre=dir?'':'(1H 기준) ';const sig=m10.pat&&m10.pat.long===L?`10분 ${m10.pat.txt}`:`10분 대파동 ${L?'상승':'하락'} 동조`;
+ const head=!D1?'큰 흐름 혼조 — 박스권, 10분 패턴이 나오는 박스 양끝에서만 짧게':
+  state==='go'?`${pre}${side} 타이밍 — 큰 흐름 ${dir?big:h1.flow} · ${sig}`:
+  state==='late'?`${pre}${side} 방향이지만 지금은 추격 금지 — 10분 ${L?'과매수':'과매도'}, ${L?'눌림':'반등'} 기다림`:
+  `${pre}${side} 대기 — 큰 흐름 ${dir?big:h1.flow}, 10분이 아직 반대 방향`;
+ const relTxt=`4H 소파동↔1H 대파동 ${syncA?'같은 방향':'엇갈림'} · 1H 소파동↔10분 대파동 ${syncB?'같은 방향':'엇갈림'}`;
+ return{rows:LINK_TF.map(t=>R[t]).filter(Boolean),dir:D1,bigDir:dir,state,head,steps,rel:relTxt,sync:syncA&&syncB,h1Back}}
+G.WET={tfLink,linkRow,LINK_TF,confluenceAt,macdOf,phaseAt,zonesAt,nearZones,inZone,PHASE_ST,formAt,formConfirm,formGrade,formNow,FORM_W,setForm:x=>{FORM=x||{}},getForm:()=>FORM,passes,FC,forecast,ENRG,energyAt,eOutcome,MSH,maShapeAt,VT,vturnAt,hitOfId,forceAt,QUOTA,Q20,predict20At,quotaPlans,W3,w3State,predictAt,pOutcome,pEvidence,PTF,PK,viewsSince,SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},setTune:x=>{TUNE=x||{};for(const id in TUNE)STATS[id]=TUNE[id].st},getTune:()=>TUNE,getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
 })(typeof window!=='undefined'?window:globalThis);
 if(typeof module!=='undefined')module.exports=globalThis.WET;

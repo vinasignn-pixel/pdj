@@ -495,6 +495,32 @@ function tfLink(M){const R={};for(const tf of LINK_TF)R[tf]=linkRow(M[tf],tf);co
   `${pre}${side} 대기 — 큰 흐름 ${dir?big:h1.flow}, 10분이 아직 반대 방향`;
  const relTxt=`4H 소파동↔1H 대파동 ${syncA?'같은 방향':'엇갈림'} · 1H 소파동↔10분 대파동 ${syncB?'같은 방향':'엇갈림'}`;
  return{rows:LINK_TF.map(t=>R[t]).filter(Boolean),dir:D1,bigDir:dir,state,head,steps,rel:relTxt,sync:syncA&&syncB,h1Back}}
-G.WET={tfLink,linkRow,LINK_TF,confluenceAt,macdOf,phaseAt,zonesAt,nearZones,inZone,PHASE_ST,formAt,formConfirm,formGrade,formNow,FORM_W,setForm:x=>{FORM=x||{}},getForm:()=>FORM,passes,FC,forecast,ENRG,energyAt,eOutcome,MSH,maShapeAt,VT,vturnAt,hitOfId,forceAt,QUOTA,Q20,predict20At,quotaPlans,W3,w3State,predictAt,pOutcome,pEvidence,PTF,PK,viewsSince,SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},setTune:x=>{TUNE=x||{};for(const id in TUNE)STATS[id]=TUNE[id].st},getTune:()=>TUNE,getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
+/* 교차 확인: USDT.D(테더 도미넌스)는 BTC와 반대로 움직이고(디커플링), ETH·SOL은 BTC보다 먼저 패턴을 보여 주는 경우가 많다.
+   USDT.D 근사 = 주요 코인(BTC·ETH·SOL) 시총 가중 지수의 역수. 스테이블코인 발행량 변화는 담지 못하므로 실제 USDT.D 차트로 함께 확인한다. */
+function domProxy(list,scale){/* list: [{b:bars,w:weight}] 같은 시간봉. 시각이 모두 있는 봉만 사용 */
+ const maps=list.map(x=>{const m=new Map();for(const b of x.b)m.set(b.t,b);return m});const base=list[0].b.map(b=>b.t).filter(t=>maps.every(m=>m.has(t)));if(base.length<80)return[];
+ const t0=base[0],r0=maps.map(m=>m.get(t0).c);const out=[];
+ for(const t of base){let C=0,H=0,L=0,O=0,V=0;maps.forEach((m,i)=>{const b=m.get(t),w=list[i].w/r0[i];C+=w*b.c;H+=w*b.h;L+=w*b.l;O+=w*b.o;V+=b.v*b.c/r0[i]});out.push({t,o:1/O,h:1/L,l:1/H,c:1/C,v:V})}
+ const k=scale&&isFinite(scale)?scale/out[out.length-1].c:100;for(const b of out){b.o*=k;b.h*=k;b.l*=k;b.c*=k}return out}
+function swings(A,i,look,k=3){/* 최근 look봉의 프랙탈 고점·저점 */const b=A.b,H=[],L=[];for(let j=Math.max(k,i-look);j<=i-k;j++){let h=true,l=true;for(let q=1;q<=k;q++){if(b[j].h<b[j-q].h||b[j].h<b[j+q].h)h=false;if(b[j].l>b[j-q].l||b[j].l>b[j+q].l)l=false}if(h)H.push({j,t:b[j].t,p:b[j].h});if(l)L.push({j,t:b[j].t,p:b[j].l})}return{H,L}}
+function smt(AB,AX,look=60){/* 같은 구간의 마지막 두 저점(고점) 비교: BTC는 저점을 낮췄는데 X는 높였으면 상승 힌트 */
+ const iB=AB.n-1,iX=AX.n-1;const sB=swings(AB,iB,look),sX=swings(AX,iX,look);const out=[];
+ const pair=(a,b)=>a.length>=2&&b.length>=2?[a[a.length-2],a[a.length-1],b[b.length-2],b[b.length-1]]:null;
+ const lo=pair(sB.L,sX.L);if(lo){const[b1,b2,x1,x2]=lo;if(b2.p<b1.p&&x2.p>x1.p)out.push({v:1,txt:'BTC는 저점을 낮췄는데 이쪽은 저점을 높임(상승 다이버전스)'});if(b2.p>b1.p&&x2.p<x1.p)out.push({v:-1,txt:'BTC는 저점을 높였는데 이쪽은 저점을 낮춤(약세 신호)'})}
+ const hi=pair(sB.H,sX.H);if(hi){const[b1,b2,x1,x2]=hi;if(b2.p>b1.p&&x2.p<x1.p)out.push({v:-1,txt:'BTC는 고점을 높였는데 이쪽은 고점을 낮춤(하락 다이버전스)'});if(b2.p<b1.p&&x2.p>x1.p)out.push({v:1,txt:'BTC는 고점을 낮췄는데 이쪽은 고점을 높임(강세 신호)'})}
+ return out}
+function crossHint(MB,MX,name,inv){/* inv=true: USDT.D처럼 BTC와 반대로 읽는 차트 */const H=[];const sg=inv?-1:1;
+ for(const tf of ['240','60','10']){const AB=MB[tf],AX=MX[tf];if(!AB||!AX||AX.n<80)continue;const iX=AX.n-1,iB=AB.n-1;const nm=NAME[tf]||tf;
+  const pX=wpat(AX,iX),pB=wpat(AB,iB);
+  if(pX){const vX=(pX.long?1:-1)*sg;const btcSame=pB&&(pB.long?1:-1)===vX;
+   const what=inv?(pX.long?'바닥은':'천장은'):'';H.push({tf,v:vX*(pX.w==='big'?1:0.5),txt:`${nm} ${pX.txt}${inv?` → BTC ${vX>0?'상승':'하락'} 쪽 (USDT.D ${what} BTC 반대)`:''}${btcSame?'':` · BTC ${nm}에는 아직 없음 → 선행 힌트`}`})}
+  if(!inv){for(const s of smt(AB,AX,tf==='10'?72:60))H.push({tf,v:s.v,txt:`${nm} ${s.txt}`})}
+  else{/* USDT.D 디커플링 확인: BTC와 USDT.D가 같은 방향으로 가면(둘 다 상승·둘 다 하락) 그 움직임은 의심 */
+   const dB=Math.sign(AB.c[iB]-AB.c[iB-6]),dX=Math.sign(AX.c[iX]-AX.c[iX-6]);if(dB&&dB===dX)H.push({tf,v:0,txt:`${nm} BTC와 USDT.D가 같은 방향(${dB>0?'동반 상승':'동반 하락'}) — 디커플링이 깨진 구간, 그 방향 추격 주의`})}
+  if(!inv&&tf!=='10'){const ab=AX.c[iX]>AX.ma[20][iX],bb=AB.c[iB]>AB.ma[20][iB];if(ab&&!bb)H.push({tf,v:0.5,txt:`${nm} 20이평 위 유지(BTC는 아래) — 상대 강세`});if(!ab&&bb)H.push({tf,v:-0.5,txt:`${nm} 20이평 아래(BTC는 위) — 상대 약세`})}}
+ const net=H.reduce((a,h)=>a+h.v,0);return{name,hints:H,net:+net.toFixed(1),bias:net>=1?1:net<=-1?-1:0}}
+function crossCheck(MB,X){/* X: {usdtd:M, ETH:M, SOL:M} → 종합 */const R=[];if(X.usdtd)R.push(crossHint(MB,X.usdtd,'USDT.D',true));for(const k of ['ETH','SOL'])if(X[k])R.push(crossHint(MB,X[k],k,false));
+ const net=R.reduce((a,r)=>a+r.bias,0);return{items:R,net,bias:net>=1?1:net<=-1?-1:0}}
+G.WET={domProxy,crossHint,crossCheck,smt,tfLink,linkRow,LINK_TF,confluenceAt,macdOf,phaseAt,zonesAt,nearZones,inZone,PHASE_ST,formAt,formConfirm,formGrade,formNow,FORM_W,setForm:x=>{FORM=x||{}},getForm:()=>FORM,passes,FC,forecast,ENRG,energyAt,eOutcome,MSH,maShapeAt,VT,vturnAt,hitOfId,forceAt,QUOTA,Q20,predict20At,quotaPlans,W3,w3State,predictAt,pOutcome,pEvidence,PTF,PK,viewsSince,SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},setTune:x=>{TUNE=x||{};for(const id in TUNE)STATS[id]=TUNE[id].st},getTune:()=>TUNE,getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
 })(typeof window!=='undefined'?window:globalThis);
 if(typeof module!=='undefined')module.exports=globalThis.WET;

@@ -17,14 +17,14 @@ async function getJSON(url) {
   return r.json();
 }
 
-async function bybit(iv) {
-  const j = await getJSON(`https://api.bybit.com/v5/market/kline?category=linear&symbol=${SYM}&interval=${iv}&limit=1000`);
+async function bybit(iv, sym = SYM) {
+  const j = await getJSON(`https://api.bybit.com/v5/market/kline?category=linear&symbol=${sym}&interval=${iv}&limit=1000`);
   if (j.retCode !== 0) throw new Error('bybit ' + j.retMsg);
   return j.result.list.slice().reverse().map(a => ({ t: +a[0], o: +a[1], h: +a[2], l: +a[3], c: +a[4], v: +a[5] }));
 }
 
-async function binance(iv) {
-  const j = await getJSON(`https://data-api.binance.vision/api/v3/klines?symbol=${SYM}&interval=${BINANCE_IV[iv]}&limit=1000`);
+async function binance(iv, sym = SYM) {
+  const j = await getJSON(`https://data-api.binance.vision/api/v3/klines?symbol=${sym}&interval=${BINANCE_IV[iv]}&limit=1000`);
   return j.map(a => ({ t: +a[0], o: +a[1], h: +a[2], l: +a[3], c: +a[4], v: +a[5] }));
 }
 
@@ -111,6 +111,28 @@ function summarize(tf, bars, live) {
     out.link = { head: L.head, dir: L.dir, state: L.state, steps: L.steps, rel: L.rel,
       rows: L.rows.map(x => ({ tf: x.name, role: x.role, flow: x.flow, big: x.big.txt, bigK: x.big.k, mid: x.mid.txt, small: x.small.txt, pattern: x.pat ? x.pat.txt : null, phase: x.phase })) };
   } catch (e) { out.link = { error: e.message }; }
+  /* 교차 확인: USDT.D(근사, BTC와 반대로 읽음)와 ETH·SOL 선행 힌트. 사이트 결론 탭과 같은 계산 */
+  try {
+    let dom = null;
+    try { const g = await getJSON('https://api.coingecko.com/api/v3/global'); const p = g.data.market_cap_percentage; dom = { usdt: +p.usdt, btc: +p.btc, eth: +p.eth, sol: +(p.sol || 0) }; } catch (e) { dom = null; }
+    const closed = (b, tf) => b.filter(x => x.t + MS[tf] <= Date.now());
+    const MB = {}, X = { ETH: {}, SOL: {} }, U = {};
+    const alt = {};
+    for (const [nm, sym] of [['ETH', 'ETHUSDT'], ['SOL', 'SOLUSDT']]) {
+      alt[nm] = { '240': await get('240', sym), '60': await get('60', sym), '10': W.resample(await get('5', sym), MS['10']) };
+    }
+    const w = dom && dom.btc ? [dom.btc, dom.eth, dom.sol || 1] : [75, 17, 8];
+    for (const tf of ['240', '60', '10']) {
+      MB[tf] = W.analyzeTF(closed(raw[tf], tf), tf);
+      for (const nm of ['ETH', 'SOL']) X[nm][tf] = W.analyzeTF(closed(alt[nm][tf], tf), tf);
+      const pb = W.domProxy([{ b: closed(raw[tf], tf), w: w[0] }, { b: closed(alt.ETH[tf], tf), w: w[1] }, { b: closed(alt.SOL[tf], tf), w: w[2] }], dom && dom.usdt);
+      U[tf] = W.analyzeTF(pb, tf);
+    }
+    const C = W.crossCheck(MB, { usdtd: U, ETH: X.ETH, SOL: X.SOL });
+    out.cross = { note: 'USDT.D는 BTC·ETH·SOL 시총 가중 지수의 역수로 만든 근사값(스테이블코인 발행·소각 미반영). USDT.D 천장=BTC 상승 쪽, 바닥=BTC 하락 쪽.',
+      usdtdNow: dom ? r0(dom.usdt * 100) / 100 : null, weights: w, bias: C.bias,
+      items: C.items.map(it => ({ name: it.name, bias: it.bias, net: it.net, hints: it.hints.map(h => ({ tf: NAME[h.tf] || h.tf, v: h.v, txt: h.txt })) })) };
+  } catch (e) { out.cross = { error: e.message }; }
   try {
     const t = await getJSON(`https://api.bybit.com/v5/market/tickers?category=linear&symbol=${SYM}`);
     const x = t.result.list[0];

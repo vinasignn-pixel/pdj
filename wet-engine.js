@@ -467,37 +467,63 @@ function linkRow(A,tf){if(!A||A.n<80)return null;const i=A.n-1;const big=wdir(A,
  const sc=2*Math.sign(big.v)+Math.sign(mid.v)+ma+(isFinite(m20)?(c>m20?0.5:-0.5):0)+0.5*Math.sign(x40.v)+0.5*Math.sign(x80.v);
  const flow=sc>=2?'상승':sc<=-2?'하락':'혼조';const ph=(()=>{try{return phaseAt(A,i)}catch(e){return null}})();
  return{tf,name:NAME[tf]||tf,role:LINK_ROLE[tf]||'',big,mid,small:sm,x40,x80,ma20:ma,above20:isFinite(m20)?c>m20:null,sc,flow,dir:sc>=2?1:sc<=-2?-1:0,pat:wpat(A,i),phase:ph&&ph.ph}}
-function tfLink(M){const R={};for(const tf of LINK_TF)R[tf]=linkRow(M[tf],tf);const d=R['D'],h4=R['240'],h1=R['60'],m10=R['10'];
- if(!h4||!h1||!m10)return{rows:LINK_TF.map(t=>R[t]).filter(Boolean),dir:0,state:'none',head:'10분·1H·4H 데이터가 부족합니다.',steps:[]};
- const s=(d?d.sc:0)+1.5*h4.sc;const dir=s>=4?1:s<=-4?-1:0;const big=dir>0?'상승':dir<0?'하락':'혼조';
- const steps=[];steps.push(`큰 흐름(1D·4H): ${big}${d?` — 1D ${d.flow}, 4H ${h4.flow}`:` — 4H ${h4.flow}`}`);
- /* 1H: 순방향인지 되돌림인지 */
- const D1=dir||h1.dir;const h1With=D1&&h1.dir===D1,h1Back=D1&&h1.dir===-D1;
- steps.push(dir?`1H: ${h1With?'큰 흐름과 같은 방향':h1Back?(dir>0?'눌림(조정) 진행 중':'반등(되돌림) 진행 중'):'방향 정리 중'} (대파동 ${h1.big.txt})`:`1H: ${h1.flow} — 큰 흐름이 혼조라 1H 방향을 따름`);
- /* 4H 소파동 ≈ 1H 대파동, 1H 소파동 ≈ 10분 대파동: 같은 방향이면 연결이 살아 있음 */
- const syncA=Math.sign(h4.small.v)===Math.sign(h1.big.v),syncB=Math.sign(h1.small.v)===Math.sign(m10.big.v);
- /* 10분 타이밍 */
- const L=D1>0;let state='none',t10='';const p=m10.pat;const kb=m10.big.k;
- if(!D1){state='none';t10=`10분 ${m10.flow} — 방향이 없어 박스 양끝에서만 단타`}
- else{const turnWith=L?m10.big.v>0||m10.mid.v>0&&m10.big.v>=0:m10.big.v<0||m10.mid.v<0&&m10.big.v<=0;
-  const patWith=p&&p.long===L;const patAgainst=p&&p.long!==L;const stretched=L?kb>=80:kb<=20;
-  const bigAgainst=L?m10.big.v>=1:m10.big.v<=-1;
-  if(patWith&&p.w==='mid'&&bigAgainst){state='wait';t10=`10분 ${p.txt}이지만 대파동은 아직 ${L?'하락':'상승'}(K ${kb}) — 대파동이 ${L?'고개를 들':'꺾일'} 때 진입`}
-  else if(patWith&&p.forming){state='go';t10=`10분 ${p.txt} — 확정 전 예측 진입 타이밍`}
-  else if(patWith){state='go';t10=`10분 ${p.txt} — 순방향 진입 가능, 손절은 패턴 ${L?'바닥':'천장'} 너머`}
-  else if(turnWith&&stretched){state='late';t10=`10분 대파동이 이미 ${L?'과매수':'과매도'}(K ${kb}) — 추격 금지, 다음 ${L?'눌림':'반등'} 대기`}
-  else if(turnWith&&(h1With||!h1Back)){state='go';t10=`10분 대파동 ${m10.big.txt} — ${L?'상승':'하락'} 흐름에 올라탄 상태`}
-  else if(turnWith){state='wait';t10=`10분은 ${L?'올라서':'꺾여 내려가'}기 시작했지만 1H가 아직 ${L?'눌림':'반등'} 중 — 1H ${L?'바닥':'천장'} 확인 전에는 비중 절반`}
-  else{state='wait';t10=`10분 ${m10.big.txt}${patAgainst?` · ${p.txt}`:''} — 아직 큰 흐름과 반대. 10분 ${L?'쌍바닥·쓰리바닥':'쌍봉·쓰리봉'}이 생길 때까지 대기`}}
- steps.push(t10);
- const side=D1>0?'롱':D1<0?'숏':'';
- const pre=dir?'':'(1H 기준) ';const sig=m10.pat&&m10.pat.long===L?`10분 ${m10.pat.txt}`:`10분 대파동 ${L?'상승':'하락'} 동조`;
- const head=!D1?'큰 흐름 혼조 — 박스권, 10분 패턴이 나오는 박스 양끝에서만 짧게':
-  state==='go'?`${pre}${side} 타이밍 — 큰 흐름 ${dir?big:h1.flow} · ${sig}`:
-  state==='late'?`${pre}${side} 방향이지만 지금은 추격 금지 — 10분 ${L?'과매수':'과매도'}, ${L?'눌림':'반등'} 기다림`:
-  `${pre}${side} 대기 — 큰 흐름 ${dir?big:h1.flow}, 10분이 아직 반대 방향`;
- const relTxt=`4H 소파동↔1H 대파동 ${syncA?'같은 방향':'엇갈림'} · 1H 소파동↔10분 대파동 ${syncB?'같은 방향':'엇갈림'}`;
- return{rows:LINK_TF.map(t=>R[t]).filter(Boolean),dir:D1,bigDir:dir,state,head,steps,rel:relTxt,sync:syncA&&syncB,h1Back}}
+/* 타임프레임 연계(책 원문 기준): ① 힘의 근원(어느 TF·어느 파동·어떤 패턴)을 찾아 기준 차트로 삼고 ② 큰 TF 소파동 = 작은 TF 대파동으로 짝을 맞추고
+   ③ 한 단계 작은 스토의 반대 패턴 = 힘의 소멸 ④ 패턴 크기별 도달 이평(소 10~20·중 20~60·대 60~120)을 반 차트 위 중파동으로 좁히고
+   ⑤ 상위 힘이 초입이면 하위 역행은 눌림(반등), 이미 진행됐으면 상위를 끌어낼 수 있음 ⑥ 큰 힘 방향으로만, 한 차트 아래(단타 10분)에서 타점 */
+const LINK_HALF={'10':'30','60':'120','240':'720','D':null},WNM={big:'대파동',mid:'중파동',small:'소파동'},WNEXT={big:'mid',mid:'small'};
+const REACH={small:[10,20],mid:[20,60],big:[60,120]},AGE_MAX={big:60,mid:30},EARLY={big:12,mid:6};
+function patName(L,s){return L?(s.triple?(s.eagle?'독수리':'쓰리바닥'):'쌍바닥'):(s.triple?(s.eagle?'역독수리':'쓰리봉'):'쌍봉')}
+function originsAt(A,tf){/* 근원 후보: 대·중파동의 깔끔한(또는 다이버전스·쓰리) 쌍바닥/쌍봉, 확정됐거나 형성 중 */const i=A.n-1,out=[];
+ for(const w of ['big','mid'])for(const L of [true,false]){let s;try{s=waveState(A,w,i,L)}catch(e){continue}if(!s||s.n<2)continue;if(!(s.clean||s.triple||s.div||s.grade&&s.grade<=4))continue;
+  const last=s.base[s.n-1];const age=s.open?0:i-last.e;if(age>AGE_MAX[w])continue;if(s.open&&!s.turning)continue;
+  const moved=L?A.c[i]>last.px:A.c[i]<last.px;if(!moved)continue;
+  out.push({tf,w,L,s,name:patName(L,s),div:!!s.div,open:!!s.open,age,end:s.open?i:last.e,px:last.px})}
+ return out}
+function tfLink(M){const LAD=['D','240','60','10'].filter(t=>M[t]);const R={};for(const tf of LINK_TF)R[tf]=linkRow(M[tf],tf);const rows=LINK_TF.map(t=>R[t]).filter(Boolean);
+ if(LAD.length<3)return{rows,dir:0,state:'none',head:'데이터가 부족합니다.',steps:[],rel:''};
+ const steps=[],skip=[];const rk={'10':1,'60':2,'240':3,'D':4},wk={big:2,mid:1};
+ /* 1. 배열 진단 + 힘의 근원: 작은 TF → 큰 TF로 올라가며 찾고, 큰 TF의 힘을 우선 */
+ let C=[];for(const tf of LAD){const A=M[tf],ar=arrangement(A,A.n-1);if(ar.up<3&&ar.dn<3){skip.push(NAME[tf]);continue}C=C.concat(originsAt(A,tf).map(o=>({...o,ar})))}
+ C.sort((a,b)=>rk[b.tf]-rk[a.tf]||wk[b.w]-wk[a.w]||(b.div-a.div)||(a.age-b.age));const O=C[0];
+ if(skip.length)steps.push(`배열 혼조라 근원 분석에서 뺀 TF: ${skip.join('·')}`);
+ if(!O){steps.unshift('힘의 근원: 1D·4H·1H·10분 어디에도 깔끔한 쌍바닥·쌍봉·다이버전스가 없습니다');return{rows,dir:0,state:'none',head:'힘의 근원이 뚜렷하지 않음 — 진입 금지(관망)',steps,rel:''}}
+ const L=O.L,A=M[O.tf],i=A.n-1,nm=NAME[O.tf],up=L?'상승':'하락';
+ steps.unshift(`힘의 근원: ${nm} ${WNM[O.w]} ${O.name}${O.div?'·다이버전스':''} (${O.open?'형성 중':O.age+'봉 전 확정'}) → ${up} 힘 · 기준 차트 ${nm} (${O.ar.txt})`);
+ /* 2. 한 TF 안 연계: 대파동 두 번째 바닥 자리에서 중·소파동 바닥도 완성됐는지 */
+ if(O.w==='big'){const ok=['mid','small'].map(w=>{try{const s=waveState(A,w,i,L);return s.n>=2?`${WNM[w]} ${patName(L,s)}`:null}catch(e){return null}});steps.push(`${nm} 안 연계: ${ok.filter(Boolean).length?ok.filter(Boolean).join('·')+' 함께 완성 ✓':`중·소파동 ${L?'바닥':'천장'} 패턴 미완성 — 힘이 약할 수 있음`}`)}
+ /* 3. 파동 짝: 큰 TF 소파동 = 한 단계 작은 TF 대파동 */
+ const pairs=[];for(let k=0;k<LAD.length-1;k++){const U=M[LAD[k]],D2=M[LAD[k+1]];if(!U||!D2)continue;const us=wdir(U,'small',U.n-1),db=wdir(D2,'big',D2.n-1);let p=null;try{for(const LL of [true,false]){const s=waveState(D2,'big',D2.n-1,LL);if(s.n>=2&&(s.open?s.turning:s.age<=3)){p=`${patName(LL,s)}${s.open?' 형성 중':' 확정'}`;break}}}catch(e){}
+  const same=Math.sign(us.v)===Math.sign(db.v)&&us.v!==0;pairs.push({u:LAD[k],d:LAD[k+1],same,txt:`${NAME[LAD[k]]} 소파동 ${us.txt.replace(/ \(.*\)/,'')} ↔ ${NAME[LAD[k+1]]} 대파동 ${db.txt.replace(/ \(.*\)/,'')}${p?` · ${p}`:''} → ${same?'맞물림':'엇갈림'}`})}
+ const rel=pairs.map(p=>p.txt).join(' / ');const near=pairs.filter(p=>p.u===O.tf||p.d===O.tf);near.forEach(p=>steps.push('파동 짝: '+p.txt));
+ /* 4. 판정: 한 차트 아래가 상위 힘을 따르는지, 눌림·반등인지, 상위를 돌릴 만한지 */
+ const li=LAD.indexOf(O.tf),lo=LAD[li+1]?M[LAD[li+1]]:null,loN=lo?NAME[LAD[li+1]]:'';let block=false,judge='';
+ if(lo){const j=lo.n-1,lb=wdir(lo,'big',j);let counter=null;try{const s=waveState(lo,'mid',j,!L);if(s.n>=2&&(s.open?s.turning:s.age<=6))counter=`${loN} 중파동 ${patName(!L,s)}`}catch(e){}
+  const early=O.open||O.age<=EARLY[O.w];
+  if(counter&&!early){block=true;judge=`${counter} — 상위 ${up} 힘을 돌릴 수 있는 반대 패턴, 위아래가 맞물리지 않아 진입 금지`}
+  else if(Math.sign(lb.v)===(L?1:-1))judge=`${loN} 대파동도 ${up} 쪽 — 순방향 진행`;
+  else if(early)judge=`${nm} 힘이 초입 — ${loN}의 ${L?'하락은 눌림(20이평 1차·60이평 2차 매수)':'상승은 반등(20이평 1차·60이평 2차 매도)'}`;
+  else judge=`${nm} 힘이 이미 한 번 진행 — ${loN} ${L?'하락':'상승'}이 상위를 끌고 갈 수 있음. ${loN} 중파동 ${L?'쌍봉':'쌍바닥'}이 나오면 전환 경계`;
+  steps.push('판정: '+judge)}
+ /* 5. 도달 범위: 패턴 크기별 이평, 반 차트 위 중파동 방향으로 좁힘 */
+ const [r1,r2]=REACH[O.w];const m1=A.ma[r1]&&A.ma[r1][i],m2=A.ma[r2]&&A.ma[r2][i];const hk=LINK_HALF[O.tf],H=hk&&M[hk];let pick='';
+ if(H){const hm=wdir(H,'mid',H.n-1);pick=Math.sign(hm.v)===(L?1:-1)?` · ${NAME[hk]} 중파동이 같은 방향이라 ${r2}이평까지 열어 둠`:` · ${NAME[hk]} 중파동이 반대라 ${r1}이평까지만`}
+ const reach={lo:r1,hi:r2,p1:m1,p2:m2};steps.push(`도달 범위: ${nm} ${r1}~${r2}이평 (${fmt(m1,0)} ~ ${fmt(m2,0)})${pick}${O.tf==='D'?' · 1D 10이평 = 4H 60이평 = 1H 240이평':O.tf==='240'?' · 4H 20이평 = 1H 80이평':''}`);
+ /* 6. 힘의 소멸: 한 단계 작은 스토의 반대 패턴 */
+ const wn=WNEXT[O.w];let done=false,ex='';if(wn){try{const s=waveState(A,wn,i,!L);const last=s.base[s.n-1];if(s.n>=2&&last&&last.s>O.end){done=true;ex=`${nm} ${WNM[wn]} ${patName(!L,s)}${s.open?' 형성 중':' 확정'} — ${up} 힘 소멸, 익절·시나리오 종료`}}catch(e){}
+  if(!ex)ex=`${nm} ${WNM[wn]} ${L?'쌍봉':'쌍바닥'}이 나오는 자리 = 힘의 소멸(익절·시나리오 끝)`}steps.push('힘의 소멸: '+ex);
+ /* 7. 타점: 큰 힘 방향으로만, 한 차트 아래 → 10분 */
+ const m10=M['10'];let state='wait',t10='';if(m10){const p=wpat(m10,m10.n-1);const big=wdir(m10,'big',m10.n-1),mid=wdir(m10,'mid',m10.n-1);const k10=big.k;
+  const turnWith=L?big.v>0||mid.v>0&&big.v>=0:big.v<0||mid.v<0&&big.v<=0;const stretched=L?k10>=80:k10<=20;
+  if(p&&p.long===L&&!(p.w==='mid'&&(L?big.v<=-1:big.v>=1))){state='go';t10=`10분 ${p.txt} — ${L?'롱':'숏'} 타점, 손절은 그 ${L?'바닥':'천장'} 너머`}
+  else if(turnWith&&stretched){state='late';t10=`10분 대파동 이미 ${L?'과매수':'과매도'}(K ${k10}) — 추격 금지`}
+  else if(turnWith){state='go';t10=`10분 대파동 ${big.txt} — ${up} 방향 동조`}
+  else{state='wait';t10=`10분 ${big.txt} — 아직 반대, 10분 ${L?'바닥':'천장'} 패턴 대기`}}
+ steps.push(`타점(10분): ${t10} · 목표는 ${nm} 힘 범위까지만(시간 개념을 섞지 않음)`);
+ if(block)state='block';if(done)state='done';
+ const sd=L?'롱':'숏';const head=state==='done'?`${nm} ${up} 힘 소멸 — 시나리오 종료, 새 근원 대기`:state==='block'?`${nm} ${up} 근원이지만 아래 TF 반대 패턴 — 진입 금지`:
+  `${nm} ${WNM[O.w]} ${O.name} → ${sd} · 목표 ${r1}~${r2}이평 · ${state==='go'?'10분 타점':state==='late'?'추격 금지':'10분 대기'}`;
+ return{rows,dir:state==='done'?0:(L?1:-1),bigDir:L?1:-1,state,head,steps,rel,origin:{tf:O.tf,name:nm,wave:WNM[O.w],pattern:O.name,div:O.div,open:O.open,age:O.age},base:O.tf,pairs,judge,reach,exhaust:ex,exhausted:done,t10}}
+
 /* 교차 확인: USDT.D(테더 도미넌스)는 BTC와 반대로 움직이고(디커플링), ETH·SOL은 BTC보다 먼저 패턴을 보여 주는 경우가 많다.
    USDT.D 근사 = 주요 코인(BTC·ETH·SOL) 시총 가중 지수의 역수. 스테이블코인 발행량 변화는 담지 못하므로 실제 USDT.D 차트로 함께 확인한다. */
 function domProxy(list,scale){/* list: [{b:bars,w:weight}] 같은 시간봉. 시각이 모두 있는 봉만 사용 */

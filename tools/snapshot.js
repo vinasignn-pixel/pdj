@@ -106,9 +106,9 @@ function summarize(tf, bars, live) {
   /* 타임프레임 연계(1D→4H→1H→10분): 마감봉만으로 사이트 결론 탭과 같은 계산 */
   try {
     const M = {};
-    for (const tf of ['D', '240', '60', '10']) M[tf] = W.analyzeTF(raw[tf].filter(b => b.t + MS[tf] <= Date.now()), tf);
+    for (const tf of ['D', '720', '240', '120', '60', '10']) M[tf] = W.analyzeTF(raw[tf].filter(b => b.t + MS[tf] <= Date.now()), tf);
     const L = W.tfLink(M);
-    out.link = { head: L.head, dir: L.dir, state: L.state, steps: L.steps, rel: L.rel,
+    out.link = { head: L.head, dir: L.dir, state: L.state, steps: L.steps, rel: L.rel, origin: L.origin || null, judge: L.judge || null, reach: L.reach || null, exhaust: L.exhaust || null,
       rows: L.rows.map(x => ({ tf: x.name, role: x.role, flow: x.flow, big: x.big.txt, bigK: x.big.k, mid: x.mid.txt, small: x.small.txt, pattern: x.pat ? x.pat.txt : null, phase: x.phase })) };
   } catch (e) { out.link = { error: e.message }; }
   /* 교차 확인: USDT.D(근사, BTC와 반대로 읽음)와 ETH·SOL 선행 힌트. 사이트 결론 탭과 같은 계산 */

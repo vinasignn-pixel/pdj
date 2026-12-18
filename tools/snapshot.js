@@ -102,6 +102,7 @@ function summarize(tf, bars, live) {
     out.ticker = { last: +x.lastPrice, ch24: r0(+x.price24hPcnt * 100), funding: +x.fundingRate, oiValue: +x.openInterestValue };
   } catch (e) { out.ticker = null; }
   const f = path.join(__dirname, '..', 'data', 'btc-snapshot.json');
+  fs.mkdirSync(path.dirname(f), { recursive: true });
   fs.writeFileSync(f, JSON.stringify(out, null, 1));
   console.log('saved', f, out.source, out.price);
 })().catch(e => { console.error(e); process.exit(1); });

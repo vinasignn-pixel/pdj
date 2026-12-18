@@ -366,7 +366,7 @@ const TFX=[['5','5분'],['10','10분'],['15','15분'],...TFS];
 const API='https://api.bybit.com';
 
 /* ---------- 탭 ---------- */
-function tab(t){if(t==='sum')setTimeout(renderSum,0);try{window.scrollTo({top:0});const nb=document.querySelector(`#nav button[data-t="${t}"]`);nb&&nb.scrollIntoView({inline:'center',block:'nearest'})}catch(e){}$$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));$$('main>section').forEach(s=>s.hidden=s.id!=='t-'+t);LS.set('tab',t);if(t==='coach')renderCoach();if(t==='alt'){renderAlt();renderGate();updWatch()}if(t==='jr')renderCal();if(t==='br')renderBriefs();if(t==='mk')setTimeout(()=>{chart&&chart.timeScale().fitContent()},50)}
+function tab(t){if(t==='sum')setTimeout(renderSum,0);if(t==='mk')setTimeout(()=>{try{setRecent()}catch(e){}},250);try{window.scrollTo({top:0});const nb=document.querySelector(`#nav button[data-t="${t}"]`);nb&&nb.scrollIntoView({inline:'center',block:'nearest'})}catch(e){}$$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));$$('main>section').forEach(s=>s.hidden=s.id!=='t-'+t);LS.set('tab',t);if(t==='coach')renderCoach();if(t==='alt'){renderAlt();renderGate();updWatch()}if(t==='jr')renderCal();if(t==='br')renderBriefs();if(t==='mk')setTimeout(()=>{chart&&chart.timeScale().fitContent()},50)}
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)tab(b.dataset.t)});
 
 /* ---------- 지표 계산 ---------- */

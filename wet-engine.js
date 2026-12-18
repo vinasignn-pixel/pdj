@@ -153,18 +153,13 @@ let STATS={};
 function statOf(id){return STATS[id]||null}
 const POLICY={mode:'strict',minHit:0.6,minN:12,minNShort:30,minR:0.10,B:{minHit:0.65,minN:12,minR:0.02},F:{minHit:0.55,minR:0.2}};
 /* A등급: 작전(목표 도달 70%↑·기대값 플러스). B등급: 단타 신호(5~30분, 도달률 65%↑·검증 60%↑, 이익은 작음) */
-function grade(s){const st=statOf(s.id);if(!st)return{ok:false,why:'과거 표본 없음',st:null};const[n,h,R,nt,ht,Rt]=st;const tf=s.id.split('-')[1];const sh=!!SHORT[tf];
- /* 모든 등급은 수수료를 뺀 평균 손익이 플러스여야 노출(우상향 계좌 원칙) */
- if(s.id[0]==='P'){if(n>=30&&R>=0.02)return{ok:true,tier:'B',st};return{ok:false,why:R<0.02?`평균 손익 ${R.toFixed(2)}R — 기대값 부족`:`표본 ${n}건 — 판단하기엔 적음`,st}}
- if(s.id[0]==='E'){if(n>=30&&h>=0.6&&R>0)return{ok:true,tier:sh?'B':'A',st};return{ok:false,why:`1차 적중률 ${(h*100).toFixed(0)}% · 평균 ${R.toFixed(2)}R — 기준 미달`,st}}
- if(s.id[0]==='M'){if(n>=30&&h>=0.5&&R>=0.02)return{ok:true,tier:'B',st};return{ok:false,why:`적중률 ${(h*100).toFixed(0)}% · 평균 ${R.toFixed(2)}R — 기준 미달`,st}}
- if(sh)return{ok:false,why:'단기봉 반전·지속 셋업은 익절폭이 손절폭보다 작아 제외(단기는 예측 지정가만 사용)',st};
- const tok=!(nt>=4&&Rt<0);const fq=POLICY.mode==='freq';const hA=fq?POLICY.F.minHit:POLICY.minHit,rA=fq?POLICY.F.minR:POLICY.minR;
- if(n>=(sh?POLICY.minNShort:POLICY.minN)&&h>=hA&&R>=rA&&tok)return{ok:true,tier:'A',st};
- const P=POLICY.B;if(sh&&n>=P.minN&&h>=P.minHit&&R>=P.minR&&tok)return{ok:true,tier:'B',st};
- const mH=sh?P.minHit:hA;if(h<mH)return{ok:false,why:`과거 목표 도달 ${Math.round(h*100)}% — ${Math.round(mH*100)}% 미만`,st};
- if(R<(sh?P.minR:rA))return{ok:false,why:`수수료 뺀 평균 손익 ${R.toFixed(2)}R — 플러스가 아님`,st};
- if(!tok)return{ok:false,why:`최근 1년 평균 ${Rt.toFixed(2)}R — 성적 하락`,st};return{ok:false,why:`과거 표본 ${n}건 — 판단하기엔 적음`,st}}
+/* 최종 기준(2026-12-18 전 셋업 재검증): 수수료 뺀 평균 손익 플러스 + 목표 도달 50% 이상 + 표본(단기 30건·1H 이상 12건) + 최근 검증 구간(5건 이상)이 마이너스가 아님.
+   엄격 모드는 여기에 목표 도달 60%·평균 +0.1R 이상만 '검증 통과'로 표시 */
+function passes(id){const st=statOf(id);if(!st)return false;const[n,h,R,nt,ht,Rt]=st;const sh=!!SHORT[id.split('-')[1]];return n>=(sh?POLICY.minNShort:POLICY.minN)&&h>=0.5&&R>0&&!(nt>=5&&Rt<0)}
+function grade(s){const st=statOf(s.id);if(!st)return{ok:false,why:'과거 표본 없음',st:null};const[n,h,R,nt,ht,Rt]=st;const sh=!!SHORT[s.id.split('-')[1]];
+ if(!passes(s.id)){const why=n<(sh?POLICY.minNShort:POLICY.minN)?`과거 표본 ${n}건 — 판단하기엔 적음`:h<0.5?`과거 목표 도달 ${Math.round(h*100)}% — 50% 미만`:R<=0?`수수료 뺀 평균 손익 ${R.toFixed(2)}R — 플러스가 아님`:`최근 검증 구간 평균 ${Rt.toFixed(2)}R — 성적 하락`;return{ok:false,why,st}}
+ const fq=POLICY.mode==='freq';if(!fq&&!(h>=POLICY.minHit&&R>=POLICY.minR))return{ok:false,why:`엄격 기준(목표 도달 ${Math.round(POLICY.minHit*100)}%·평균 +${POLICY.minR}R) 미달 — 데일리 게시에서만 사용`,st};
+ return{ok:true,tier:sh?'B':'A',st}}
 
 /* 전장: 큰 시간봉 흐름 */
 function battlefield(M,tfs){const out=[];for(const tf of(tfs||['D','720','240','120','60'])){const A=M[tf];if(!A||A.n<250)continue;const i=A.n-1;const ar=arrangement(A,i);const bk=A.st.big.k[i],bd=A.st.big.d[i],mk=A.st.mid.k[i],md=A.st.mid.d[i];
@@ -314,9 +309,9 @@ function quotaPlans(M,day0,tEnd,opt={}){const C=[];
    for(const s of energyAt(M,tf,i))C.push({s,cls:SHORT[tf]?'B':'A',kd:'E'})}}
  const sc=x=>{const st=statOf(x.s.id);return st?st[2]:-0.1};C.sort((a,b)=>a.s.T-b.s.T||sc(b)-sc(a));
  const cnt={A:0,B:0},last={A:-1e15,B:-1e15},out=[],seen=new Set();
- for(const x of C){const s=x.s,T=s.T;const key=s.id+'@'+T;if(seen.has(key))continue;const hh=hitOfId(s.id);if(hh==null||hh<QUOTA.minHit)continue;/* 적중률 50% 미만은 절대 올리지 않음 */const e=(T-day0)/36e5;const g=grade(s);let tier=null,quota=false;
+ for(const x of C){const s=x.s,T=s.T;const key=s.id+'@'+T;if(seen.has(key))continue;if(!passes(s.id))continue;/* 적중률 50% 미만은 절대 올리지 않음 */const e=(T-day0)/36e5;const g=grade(s);let tier=null,quota=false;
   if(g.ok&&(g.tier==='A'||opt.allowB!==false))tier=g.tier==='A'?'A':'B';
-  else{const cls=x.cls;if(cls==='B'&&opt.allowB===false)continue;if(x.kd==='D'&&SHORT[s.tf])continue;/* 단기봉 반전·지속은 성적표가 현재 목표 규칙 이전 값이라 보충에서 제외 */const req=cls==='B'?Math.min(QUOTA.B,Math.floor(QUOTA.B*(e+QUOTA.bLead)/24)):(e>=QUOTA.aAt?QUOTA.A:0);const score=sc(x);const floor=cls==='B'?QUOTA.floorB:QUOTA.floorA;
+  else{const cls=x.cls;if(cls==='B'&&opt.allowB===false)continue;/* 단기봉 반전·지속은 성적표가 현재 목표 규칙 이전 값이라 보충에서 제외 */const req=cls==='B'?Math.min(QUOTA.B,Math.floor(QUOTA.B*(e+QUOTA.bLead)/24)):(e>=QUOTA.aAt?QUOTA.A:0);const score=sc(x);const floor=cls==='B'?QUOTA.floorB:QUOTA.floorA;
    if(cnt[cls]<req&&T-last[cls]>=QUOTA.gap&&(score>=floor||e>=QUOTA.force)){tier=cls;quota=true}}
   if(!tier)continue;seen.add(key);const A=M[s.tf];let o,fillT=null;
   if(s.kind==='P'){o=pOutcome(A,s);if(o.fj!=null)fillT=A.b[o.fj].t}else if(s.kind==='E')o=eOutcome(A,s);else o=outcome(A,s);
@@ -371,6 +366,6 @@ function label(id){const[k,tf,d,tag]=id.split('-');const L=d==='L';if(k==='Q')re
  const tg=SHORT[tf]&&tag?`${tag[0]==='B'?'위 차트 대파동 같은 방향':'위 차트 대파동 아직 반대'} · ${tag[1]==='A'?'위 차트 반대 배열 뚜렷':tag[1]==='N'?'위 차트 반대 배열 약함':tag[1]==='s'?'20이평 '+(L?'상승':'하락')+' 중':'20이평 기울기 반대'}`:({dA:`일봉 ${L?'역배열':'정배열'}일 때`,dN:`일봉 ${L?'역배열':'정배열'} 아닐 때`})[tag]||(tag&&tag.length===2?`20이평 ${tag[0]==='s'?(L?'상승':'하락')+' 중':'기울기 반대'} · ${tag[1]==='F'?'240까지 전체 '+(L?'정배열':'역배열'):'부분 '+(L?'정배열':'역배열')}`:'');return`${NAME[tf]} ${base} ${L?'롱':'숏'}`+(tg?` (${tg})`:'')}
 function fmt(x){return isFinite(x)?Math.round(x).toLocaleString('en-US'):'-'}
 function view(A,i){const o=Object.create(A);o.n=i+1;return o}
-G.WET={FC,forecast,ENRG,energyAt,eOutcome,MSH,maShapeAt,VT,vturnAt,hitOfId,forceAt,QUOTA,Q20,predict20At,quotaPlans,W3,w3State,predictAt,pOutcome,pEvidence,PTF,PK,viewsSince,SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
+G.WET={passes,FC,forecast,ENRG,energyAt,eOutcome,MSH,maShapeAt,VT,vturnAt,hitOfId,forceAt,QUOTA,Q20,predict20At,quotaPlans,W3,w3State,predictAt,pOutcome,pEvidence,PTF,PK,viewsSince,SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
 })(typeof window!=='undefined'?window:globalThis);
 if(typeof module!=='undefined')module.exports=globalThis.WET;

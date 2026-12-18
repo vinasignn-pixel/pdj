@@ -1,4 +1,4 @@
-/* BTC 파동 스냅샷: 마감된 캔들로 시간봉별 이평 배열·스토캐스틱 3단(소·중·대)·바닥/천장 패턴을 계산해
+/* BTC 파동 스냅샷: 마감된 캔들로 시간봉별 이평 배열·스토캐스틱 3단(소·중·대)·바닥/천장 패턴·시장 국면·매물대 구간을 계산해
    data/btc-snapshot.json 에 저장한다. GitHub Actions(매일 14:30 KST)에서 돌고, 오후 3시 브리핑이 이 값을 읽는다.
    시세: Bybit 선물(BTCUSDT) 우선, 막히면 Binance 공개 시세로 대체한다. */
 const fs = require('fs');
@@ -65,8 +65,13 @@ function summarize(tf, bars, live) {
     return { high: Math.max(...s.map(x => x.h)), low: Math.min(...s.map(x => x.l)) };
   };
   const pct = (a, b) => (isFinite(a) && isFinite(b) && b ? r0((a / b - 1) * 100) : null);
+  const ph = W.phaseAt(A, i);
+  const nz = W.nearZones(A, i, 3);
+  const zf = z => ({ lo: r0(z.lo), hi: r0(z.hi), role: z.role, grade: z.grade, touch: z.touch, vol: z.vol, age: z.age });
   return {
     tf: NAME[tf],
+    phase: ph ? { name: ph.ph, strategy: ph.st, box: { hi: r0(ph.box.hi), lo: r0(ph.box.lo) }, pos250: ph.pos, slope20: ph.slope } : null,
+    zones: { resistance: nz.up.map(zf), support: nz.dn.map(zf) },
     lastClose: { t: new Date(closed[i].t + MS[tf]).toISOString(), c },
     arrangement: { txt: arr.txt, up: arr.up, dn: arr.dn, rising: arr.rising },
     ma, slope,

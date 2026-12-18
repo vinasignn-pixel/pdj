@@ -293,6 +293,36 @@ function forecast(M,tf){const A=M[tf];if(!A||A.n<300||!FC.p2[tf])return null;con
   else if(s.n>=2&&s.open){const bs=s.base||[];const hl=bs.length>=2?(L?bs[bs.length-1].px>bs[bs.length-2].px:bs[bs.length-1].px<bs[bs.length-2].px):null;
    pat.push({w,long:L,stage:'form',prob:null,txt:`${W} ${s.txt||P2+' 형성 중'} — ${W} ${L?'골든':'데드'}크로스가 봉 마감으로 나오면 완성`,hl})}}
  return{tf,px,ma,cross,pat}}
+/* ───── 시장 국면 · 매물대 구간 (사용자 실전 원칙) ─────
+ 국면: 축적(상승 전 바닥권 횡보) · 재축적(상승 뒤 짧은 횡보) · 분배(상승 뒤 고점권 횡보) · 하락 단계(분배 이후 하락) + 추세 진행 중(상승).
+ 국면별 전략: 축적=박스권 매매, 재축적=돌파 매매, 분배=박스권·숏, 하락=반등 숏, 상승=눌림 롱. */
+const PHASE_ST={'축적':'박스권 매매 — 구간 하단 지지 확인 롱, 상단 저항 익절','재축적':'돌파 매매 — 박스 상단 돌파·지지 전환 확인 후 롱','분배':'박스권·숏 — 상단 저항 숏, 하단 이탈 시 추가 숏','하락 단계':'반등 숏 — 저항 구간까지 반등에서 숏, 롱은 짧게','하락 중 횡보':'반등 숏 우선 — 박스 상단 숏, 하단 이탈 추격 금지','상승 추세':'눌림 롱 — 지지 구간까지 눌림에서 롱','전환 중':'관망·짧게 — 국면이 정해질 때까지 구간 양끝만'};
+function phaseAt(A,i){if(!A||i<250)return null;const b=A.b,c=A.c,at=A.atr[i];if(!isFinite(at)||!at)return null;
+ let hi=-Infinity,lo=Infinity;for(let j=i-39;j<=i;j++){if(b[j].h>hi)hi=b[j].h;if(b[j].l<lo)lo=b[j].l}
+ let H=-Infinity,L=Infinity;for(let j=i-249;j<=i;j++){if(b[j].h>H)H=b[j].h;if(b[j].l<L)L=b[j].l}
+ const h40=(hi-lo)/at,sl=(A.ma[20][i]-A.ma[20][i-10])/at,pre=(c[i-40]-c[i-120])/at,pos=H>L?(c[i]-L)/(H-L):0.5;
+ const side=h40<=10&&Math.abs(sl)<1.5;let ph;
+ if(side){if(pre>0)ph=pos>=0.75?'분배':'재축적';else ph=pos<=0.45?'축적':'하락 중 횡보'}
+ else if(sl>0&&c[i]>A.ma[60][i])ph='상승 추세';else if(sl<0&&c[i]<A.ma[60][i])ph='하락 단계';else ph='전환 중';
+ return{ph,st:PHASE_ST[ph],box:{hi,lo},pos:+pos.toFixed(2),h40:+h40.toFixed(1),slope:+sl.toFixed(2),pre:+pre.toFixed(1)}}
+/* 매물대 구간: 최근 N봉의 스윙 고점·저점(꼬리~몸통 끝)을 가격대로 묶는다.
+   점수 = 터치 수 + 거래량(그 봉의 상대 거래량) + 최근성. 종가가 구간을 너무 자주 들락날락하면 제외. 구간은 선이 아니라 [하단, 상단] */
+function zonesAt(A,i,N=150){if(!A||i<N)return[];const b=A.b,at=A.atr[i],px=A.c[i];if(!isFinite(at)||!at)return[];const s=i-N+1,k=3;const C=[];
+ for(let j=s+k;j<=i-k;j++){let isH=true,isL=true;for(let q=1;q<=k;q++){if(b[j].h<b[j-q].h||b[j].h<b[j+q].h)isH=false;if(b[j].l>b[j-q].l||b[j].l>b[j+q].l)isL=false}
+  if(isH)C.push({lo:Math.max(b[j].o,b[j].c),hi:b[j].h,j,v:A.rv[j]||1});if(isL)C.push({lo:b[j].l,hi:Math.min(b[j].o,b[j].c),j,v:A.rv[j]||1})}
+ C.forEach(x=>{if(x.hi-x.lo<0.2*at){const m=(x.hi+x.lo)/2;x.lo=m-0.1*at;x.hi=m+0.1*at}if(x.hi-x.lo>1.2*at){const m=(x.hi+x.lo)/2;x.lo=m-0.6*at;x.hi=m+0.6*at}});
+ C.sort((a,b)=>(a.lo+a.hi)-(b.lo+b.hi));const Z=[];
+ for(const x of C){const z=Z[Z.length-1];if(z&&x.lo<=z.hi+0.3*at){z.m.push(x);z.lo=Math.min(z.lo,x.lo);z.hi=Math.max(z.hi,x.hi)}else Z.push({lo:x.lo,hi:x.hi,m:[x]})}
+ const out=[];for(const z of Z){if(z.hi-z.lo>1.6*at){const los=z.m.map(x=>x.lo).sort((a,b)=>a-b),his=z.m.map(x=>x.hi).sort((a,b)=>a-b);z.lo=los[Math.floor(los.length/2)];z.hi=his[Math.floor(his.length/2)];if(z.hi<=z.lo)z.hi=z.lo+0.4*at}
+  const first=Math.min(...z.m.map(x=>x.j)),last=Math.max(...z.m.map(x=>x.j));let cross=0,pin=null;for(let j=first+1;j<=i;j++){const side=c=>c>z.hi?1:c<z.lo?-1:0;const sd=side(b[j].c);if(sd!==0){if(pin!==null&&sd!==pin)cross++;pin=sd}}
+  if(cross>4)continue;/* 들락날락 — 신뢰도 낮아 제외 */
+  const touch=z.m.length,vol=Math.max(...z.m.map(x=>x.v)),age=i-last;const score=touch+Math.min(vol,3)+2*(1-age/N);
+  const role=z.lo>px?'저항':z.hi<px?'지지':'현재가 구간';out.push({lo:z.lo,hi:z.hi,touch,vol:+vol.toFixed(1),age,score:+score.toFixed(1),role,grade:score>=6?'상':score>=4?'중':'하'})}
+ return out}
+/* 지금가 기준 가까운 저항·지지 구간(신뢰도 하 제외, 각 n개) */
+function nearZones(A,i,n=2){const Z=zonesAt(A,i).filter(z=>z.grade!=='하');const px=A.c[i];const up=Z.filter(z=>z.role!=='지지'&&z.hi>=px).sort((a,b)=>a.lo-b.lo).slice(0,n),dn=Z.filter(z=>z.role!=='저항'&&z.lo<=px).sort((a,b)=>b.hi-a.hi).slice(0,n);return{up,dn}}
+/* 진입가가 매물대 구간 근처(±0.3 ATR)인지 */
+function inZone(A,i,price){const at=A.atr[i];return zonesAt(A,i).filter(z=>z.grade!=='하').find(z=>price>=z.lo-0.3*at&&price<=z.hi+0.3*at)||null}
 /* 형성 예측(X): 패턴이 확정(스토캐스틱 교차)되기 전, 두 번째·세 번째 바닥(봉우리)에서 K가 돌아서는 첫 봉에 미리 진입한다.
    종류 d=쌍바닥/쌍봉, t=쓰리바닥/쓰리봉, e=독수리/역독수리(세 번째 저점이 더 낮음·고점이 더 높음).
    확정 = maxWait봉 안에 같은 파동 K가 D를 넘고(롱) 그때까지 손절가를 안 깬 경우. 확정 확률은 FORM 성적표(tools/form-bt.js). */
@@ -393,6 +423,6 @@ function label(id){const[k,tf,d,tag]=id.split('-');const L=d==='L';if(k==='Q')re
  const tg=SHORT[tf]&&tag?`${tag[0]==='B'?'위 차트 대파동 같은 방향':'위 차트 대파동 아직 반대'} · ${tag[1]==='A'?'위 차트 반대 배열 뚜렷':tag[1]==='N'?'위 차트 반대 배열 약함':tag[1]==='s'?'20이평 '+(L?'상승':'하락')+' 중':'20이평 기울기 반대'}`:({dA:`일봉 ${L?'역배열':'정배열'}일 때`,dN:`일봉 ${L?'역배열':'정배열'} 아닐 때`})[tag]||(tag&&tag.length===2?`20이평 ${tag[0]==='s'?(L?'상승':'하락')+' 중':'기울기 반대'} · ${tag[1]==='F'?'240까지 전체 '+(L?'정배열':'역배열'):'부분 '+(L?'정배열':'역배열')}`:'');return`${NAME[tf]} ${base} ${L?'롱':'숏'}`+(tg?` (${tg})`:'')}
 function fmt(x){return isFinite(x)?Math.round(x).toLocaleString('en-US'):'-'}
 function view(A,i){const o=Object.create(A);o.n=i+1;return o}
-G.WET={formAt,formConfirm,formGrade,formNow,FORM_W,setForm:x=>{FORM=x||{}},getForm:()=>FORM,passes,FC,forecast,ENRG,energyAt,eOutcome,MSH,maShapeAt,VT,vturnAt,hitOfId,forceAt,QUOTA,Q20,predict20At,quotaPlans,W3,w3State,predictAt,pOutcome,pEvidence,PTF,PK,viewsSince,SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},setTune:x=>{TUNE=x||{};for(const id in TUNE)STATS[id]=TUNE[id].st},getTune:()=>TUNE,getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
+G.WET={phaseAt,zonesAt,nearZones,inZone,PHASE_ST,formAt,formConfirm,formGrade,formNow,FORM_W,setForm:x=>{FORM=x||{}},getForm:()=>FORM,passes,FC,forecast,ENRG,energyAt,eOutcome,MSH,maShapeAt,VT,vturnAt,hitOfId,forceAt,QUOTA,Q20,predict20At,quotaPlans,W3,w3State,predictAt,pOutcome,pEvidence,PTF,PK,viewsSince,SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},setTune:x=>{TUNE=x||{};for(const id in TUNE)STATS[id]=TUNE[id].st},getTune:()=>TUNE,getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
 })(typeof window!=='undefined'?window:globalThis);
 if(typeof module!=='undefined')module.exports=globalThis.WET;

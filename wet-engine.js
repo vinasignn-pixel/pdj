@@ -304,7 +304,15 @@ function phaseAt(A,i){if(!A||i<250)return null;const b=A.b,c=A.c,at=A.atr[i];if(
  const mv10=Math.abs(c[i]-c[i-10]);const side=h40<=10&&Math.abs(sl)<1.5&&mv10<0.5*(hi-lo);/* 최근 10봉이 박스 절반 이상 한 방향으로 움직였으면 횡보가 아님 */let ph;
  if(side){if(pre>0)ph=pos>=0.75?'분배':'재축적';else ph=pos<=0.45?'축적':'하락 중 횡보'}
  else if(sl>0&&c[i]>A.ma[60][i])ph='상승 추세';else if(sl<0&&c[i]<A.ma[60][i])ph='하락 단계';else ph='전환 중';
- return{ph,st:PHASE_ST[ph],box:{hi,lo},pos:+pos.toFixed(2),h40:+h40.toFixed(1),slope:+sl.toFixed(2),pre:+pre.toFixed(1)}}
+ /* AMD: 앞선 박스(i-45~i-6)를 최근 5봉이 한쪽으로 이탈했다가 종가가 다시 박스 안으로 돌아오면 '조작(가짜 이탈)' 후보 */
+ let bh=-Infinity,bl=Infinity;for(let j=i-45;j<=i-6;j++){if(b[j].h>bh)bh=b[j].h;if(b[j].l<bl)bl=b[j].l}let amd=null;
+ if((bh-bl)/at<=12){let dn=false,up=false;for(let j=i-5;j<=i;j++){if(b[j].l<bl-0.2*at)dn=true;if(b[j].h>bh+0.2*at)up=true}const inside=c[i]<=bh&&c[i]>=bl;
+  if(inside&&dn&&!up)amd={dir:'up',txt:`박스 하단(${Math.round(bl)}) 가짜 이탈 뒤 복귀 — 조작 단계 후보, 위쪽 진짜 파동 대비(하위 차트 바닥 패턴 확인)`};
+  else if(inside&&up&&!dn)amd={dir:'dn',txt:`박스 상단(${Math.round(bh)}) 가짜 돌파 뒤 복귀 — 조작 단계 후보, 아래쪽 진짜 파동 대비(하위 차트 천장 패턴 확인)`}}
+ /* 20-60 크로스 앞 과열: 골든크로스 직전 과매수(데드크로스 직전 과매도)면 추격 금지 */
+ const m20=A.ma[20][i],m60=A.ma[60][i],bk=A.st.big.k[i];let chase=null;
+ if(isFinite(m20)&&isFinite(m60)&&Math.abs(m20-m60)<0.6*at){if(m20<m60&&sl>0&&bk>=80)chase='20-60 골든크로스 직전인데 대파동 과매수 — 추격 금지, 눌림 뒤 반등을 공략';if(m20>m60&&sl<0&&bk<=20)chase='20-60 데드크로스 직전인데 대파동 과매도 — 추격 숏 금지, 반등 뒤 하락을 공략'}
+ return{ph,st:PHASE_ST[ph],box:{hi,lo},pos:+pos.toFixed(2),h40:+h40.toFixed(1),slope:+sl.toFixed(2),pre:+pre.toFixed(1),amd,chase}}
 /* 매물대 구간: 최근 N봉의 스윙 고점·저점(꼬리~몸통 끝)을 가격대로 묶는다.
    점수 = 터치 수 + 거래량(그 봉의 상대 거래량) + 최근성. 종가가 구간을 너무 자주 들락날락하면 제외. 구간은 선이 아니라 [하단, 상단] */
 function zonesAt(A,i,N=150){if(!A||i<N)return[];const b=A.b,at=A.atr[i],px=A.c[i];if(!isFinite(at)||!at)return[];const s=i-N+1,k=3;const C=[];
@@ -323,6 +331,22 @@ function zonesAt(A,i,N=150){if(!A||i<N)return[];const b=A.b,at=A.atr[i],px=A.c[i
 function nearZones(A,i,n=2){const Z=zonesAt(A,i).filter(z=>z.grade!=='하');const px=A.c[i];const up=Z.filter(z=>z.role==='저항').sort((a,b)=>a.lo-b.lo).slice(0,n),dn=Z.filter(z=>z.role==='지지').sort((a,b)=>b.hi-a.hi).slice(0,n),cur=Z.filter(z=>z.role==='현재가 구간').sort((a,b)=>b.score-a.score)[0]||null;return{up,dn,cur}}
 /* 진입가가 매물대 구간 근처(±0.3 ATR)인지 */
 function inZone(A,i,price){const at=A.atr[i];return zonesAt(A,i).filter(z=>z.grade!=='하').find(z=>price>=z.lo-0.3*at&&price<=z.hi+0.3*at)||null}
+/* 쌍봉·쌍바닥 합류 점검(카페 글 방식): MACD · 대파동 · 중파동 · 소파동 · 5이평에서 같은 방향 패턴이 몇 개 겹치는지 보고,
+   여럿이 겹치면 20이평을 돌려내는(변곡) 힘으로 본다. long=true면 바닥 합류, false면 천장 합류 */
+function ema(a,p){const o=new Array(a.length).fill(NaN);const k=2/(p+1);let e=NaN;for(let i=0;i<a.length;i++){const x=a[i];if(!isFinite(x))continue;e=isFinite(e)?x*k+e*(1-k):x;o[i]=e}return o}
+function macdOf(A){if(A._macd)return A._macd;const f=ema(A.c,12),sl=ema(A.c,26);const m=A.c.map((_,i)=>f[i]-sl[i]);const sg=ema(m,9);A._macd={m,sg,h:m.map((x,i)=>x-sg[i])};return A._macd}
+function macdPat(A,i,long,look=60){const{m,sg}=macdOf(A);const P=[];for(let j=Math.max(2,i-look);j<i;j++){const a=m[j-1],b=m[j],c=m[j+1];if(long?(b<a&&b<=c):(b>a&&b>=c))P.push({j,v:b})}
+ /* 작은 흔들림은 무시: 이웃 극값과 0.15σ 이상 차이 */
+ const last=P.slice(-2);if(last.length<2)return{ok:false,txt:'MACD '+(long?'바닥':'봉우리')+' 1개'};const[a,b]=last;const better=long?b.v>a.v:b.v<a.v;const turned=long?m[i]>sg[i]:m[i]<sg[i];
+ const z=(long?m[i]>0&&sg[i]<=0:m[i]<0&&sg[i]>=0)?` · MACD선만 0선 ${long?'위':'아래'}(시그널 미통과 — 미확정)`:(long?m[i]>0&&sg[i]>0:m[i]<0&&sg[i]<0)?` · 시그널까지 0선 ${long?'위':'아래'}(확정)`:'';
+ return{ok:better,txt:`MACD ${long?'쌍바닥':'쌍봉'}${better?'':'(두 번째가 더 '+(long?'낮음':'높음')+')'}${turned?' · 시그널 '+(long?'위':'아래'):''}${z}`}}
+function confluenceAt(A,i,long){if(!A||i<120)return null;const items=[];
+ const mp=macdPat(A,i,long);items.push({k:'MACD',ok:mp.ok,txt:mp.txt});
+ for(const[w,nm]of[['big','대파동'],['mid','중파동'],['small','소파동']]){const ws=waveState(A,w,i,long);const ok=ws.n>=2&&(ws.clean||ws.triple||ws.div);const amb=ws.n>=2&&!ok;items.push({k:nm,ok,amb,txt:ws.n>=2?`${nm} ${ws.txt}`:`${nm} ${long?'바닥':'봉우리'} ${ws.n||0}개`})}
+ const T5=maTurns(A.ma[5],i,40).filter(t=>t.dn===long);let ok5=false;if(T5.length>=2){const a=T5[T5.length-2],b=T5[T5.length-1];ok5=long?b.v>a.v:b.v<a.v}items.push({k:'5이평',ok:ok5,txt:`5이평 ${long?'쌍바닥':'쌍봉'}${ok5?'':' 아님'}`});
+ const m20=A.ma[20];const s0=m20[i]-m20[i-1],s3=m20[i-3]-m20[i-4];const turn=long?(s0>=0&&s3<0)||(s0>0&&s0>s3&&s3<=0):(s0<=0&&s3>0)||(s0<0&&s0<s3&&s3>=0);const bend=long?s0>s3:s0<s3;
+ const n=items.filter(x=>x.ok).length+0.5*items.filter(x=>x.amb).length;
+ return{long,n,items,ma20:turn?'20이평 방향 전환':bend?`20이평 ${long?'상향':'하향'}으로 꺾이는 중`:`20이평 아직 ${s0>0?'상승':'하락'}`,strong:n>=3&&(turn||bend)}}
 /* 형성 예측(X): 패턴이 확정(스토캐스틱 교차)되기 전, 두 번째·세 번째 바닥(봉우리)에서 K가 돌아서는 첫 봉에 미리 진입한다.
    종류 d=쌍바닥/쌍봉, t=쓰리바닥/쓰리봉, e=독수리/역독수리(세 번째 저점이 더 낮음·고점이 더 높음).
    확정 = maxWait봉 안에 같은 파동 K가 D를 넘고(롱) 그때까지 손절가를 안 깬 경우. 확정 확률은 FORM 성적표(tools/form-bt.js). */
@@ -423,6 +447,6 @@ function label(id){const[k,tf,d,tag]=id.split('-');const L=d==='L';if(k==='Q')re
  const tg=SHORT[tf]&&tag?`${tag[0]==='B'?'위 차트 대파동 같은 방향':'위 차트 대파동 아직 반대'} · ${tag[1]==='A'?'위 차트 반대 배열 뚜렷':tag[1]==='N'?'위 차트 반대 배열 약함':tag[1]==='s'?'20이평 '+(L?'상승':'하락')+' 중':'20이평 기울기 반대'}`:({dA:`일봉 ${L?'역배열':'정배열'}일 때`,dN:`일봉 ${L?'역배열':'정배열'} 아닐 때`})[tag]||(tag&&tag.length===2?`20이평 ${tag[0]==='s'?(L?'상승':'하락')+' 중':'기울기 반대'} · ${tag[1]==='F'?'240까지 전체 '+(L?'정배열':'역배열'):'부분 '+(L?'정배열':'역배열')}`:'');return`${NAME[tf]} ${base} ${L?'롱':'숏'}`+(tg?` (${tg})`:'')}
 function fmt(x){return isFinite(x)?Math.round(x).toLocaleString('en-US'):'-'}
 function view(A,i){const o=Object.create(A);o.n=i+1;return o}
-G.WET={phaseAt,zonesAt,nearZones,inZone,PHASE_ST,formAt,formConfirm,formGrade,formNow,FORM_W,setForm:x=>{FORM=x||{}},getForm:()=>FORM,passes,FC,forecast,ENRG,energyAt,eOutcome,MSH,maShapeAt,VT,vturnAt,hitOfId,forceAt,QUOTA,Q20,predict20At,quotaPlans,W3,w3State,predictAt,pOutcome,pEvidence,PTF,PK,viewsSince,SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},setTune:x=>{TUNE=x||{};for(const id in TUNE)STATS[id]=TUNE[id].st},getTune:()=>TUNE,getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
+G.WET={confluenceAt,macdOf,phaseAt,zonesAt,nearZones,inZone,PHASE_ST,formAt,formConfirm,formGrade,formNow,FORM_W,setForm:x=>{FORM=x||{}},getForm:()=>FORM,passes,FC,forecast,ENRG,energyAt,eOutcome,MSH,maShapeAt,VT,vturnAt,hitOfId,forceAt,QUOTA,Q20,predict20At,quotaPlans,W3,w3State,predictAt,pOutcome,pEvidence,PTF,PK,viewsSince,SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},setTune:x=>{TUNE=x||{};for(const id in TUNE)STATS[id]=TUNE[id].st},getTune:()=>TUNE,getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
 })(typeof window!=='undefined'?window:globalThis);
 if(typeof module!=='undefined')module.exports=globalThis.WET;

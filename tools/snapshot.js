@@ -70,8 +70,9 @@ function summarize(tf, bars, live) {
   const zf = z => ({ lo: r0(z.lo), hi: r0(z.hi), role: z.role, grade: z.grade, touch: z.touch, vol: z.vol, age: z.age });
   return {
     tf: NAME[tf],
-    phase: ph ? { name: ph.ph, strategy: ph.st, box: { hi: r0(ph.box.hi), lo: r0(ph.box.lo) }, pos250: ph.pos, slope20: ph.slope } : null,
+    phase: ph ? { name: ph.ph, strategy: ph.st, box: { hi: r0(ph.box.hi), lo: r0(ph.box.lo) }, pos250: ph.pos, slope20: ph.slope, amd: ph.amd ? ph.amd.txt : null, chase: ph.chase } : null,
     zones: { resistance: nz.up.map(zf), support: nz.dn.map(zf) },
+    confluence: ['top', 'bottom'].reduce((o, k) => { const c = W.confluenceAt(A, i, k === 'bottom'); o[k] = c ? { n: c.n, ma20: c.ma20, items: c.items.map(x => (x.ok ? '✓ ' : x.amb ? '△ ' : '· ') + x.txt) } : null; return o; }, {}),
     lastClose: { t: new Date(closed[i].t + MS[tf]).toISOString(), c },
     arrangement: { txt: arr.txt, up: arr.up, dn: arr.dn, rising: arr.rising },
     ma, slope,

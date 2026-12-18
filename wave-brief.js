@@ -48,8 +48,8 @@
     const long = /롱|long/i.test(pl.dir || '');
     const st = status(pl.lv, long);
     return `<div class="wp-sc ${long ? 'L' : 'S'}"><h3>${esc(pl.name || (i ? '대안 시나리오' : '기본 시나리오'))}${st ? `<span class="wp-st ${st.c}">${esc(st.t)}</span>` : ''}</h3>
- <div class="wp-plan"><div>방향<b>${esc(pl.dir || '')}</b></div><div>진입 조건<b>${esc(pl.entry || '')}</b></div><div>손절<b>${esc(pl.sl || '')}</b></div><div>1차 익절<b>${esc(pl.tp1 || '')}</b></div><div>2차 익절<b>${esc(pl.tp2 || '')}</b></div><div>손익비<b>${esc(pl.rr || '')}</b></div></div>
- ${pl.note ? `<div class="wp-dist">${esc(pl.note)}</div>` : ''}${st && st.d ? `<div class="wp-dist">${esc(st.d)}</div>` : ''}</div>`;
+ <div class="wp-plan"><div>방향<b>${esc(pl.dir || '')}</b></div><div>관심 구간 박스<b>${pl.lv && pl.lv.entry ? n(pl.lv.entry[0]) + ' ~ ' + n(pl.lv.entry[1]) : esc(pl.entry || '')}</b></div><div>진입 조건<b>${esc(pl.entry || '')}</b></div><div>손절<b>${esc(pl.sl || '')}</b></div><div>1차 익절<b>${esc(pl.tp1 || '')}</b></div><div>2차 익절<b>${esc(pl.tp2 || '')}</b></div><div>손익비<b>${esc(pl.rr || '')}</b></div></div>
+ ${pl.trigger ? `<div class="wp-dist"><b>진입 신호</b> ${esc(pl.trigger)}</div>` : ''}${pl.invalid ? `<div class="wp-dist"><b>무효화</b> ${esc(pl.invalid)}</div>` : ''}${pl.note ? `<div class="wp-dist">${esc(pl.note)}</div>` : ''}${st && st.d ? `<div class="wp-dist">${esc(st.d)}</div>` : ''}</div>`;
   }
   async function tick() {
     if (!B || document.hidden) return;

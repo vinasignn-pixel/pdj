@@ -89,7 +89,7 @@ main{max-width:1280px;margin:auto;padding:16px}
 
 <!-- 시황 -->
 <style>
-#chartWrap{height:430px;position:relative}#volWrap{height:110px;position:relative;margin-top:4px}#stWrap{height:170px;position:relative;margin-top:6px}
+#chartWrap{height:430px;position:relative}#volWrap{height:110px;position:relative;margin-top:4px}#stWrap{height:300px;position:relative;margin-top:6px}
 #boxOv{position:absolute;left:0;pointer-events:none;background:rgba(214,173,98,.15);border-top:1px dashed #d6ad62;border-bottom:1px dashed #d6ad62;z-index:3;display:none}#boxOv span{position:absolute;left:6px;top:2px;font-size:11px;color:#d6ad62}
 .ovb button{padding:4px 10px;min-height:30px;font-size:13px}.ovb button.on{border-color:var(--ac);color:var(--ac)}
 .tfb button{padding:6px 12px;min-height:34px}.tfb button.on{border-color:var(--ac);color:var(--ac)}
@@ -296,7 +296,7 @@ main{max-width:1280px;margin:auto;padding:16px}
  nav::-webkit-scrollbar{display:none}nav button{padding:10px 12px;min-height:48px;font-size:14px;border-bottom:0;border-top:2px solid transparent}nav button.on{border-top-color:var(--ac);color:var(--ac);font-weight:700}
  main{padding:10px}.card{padding:12px;border-radius:12px}h2{font-size:17px}
  .wt{display:none}.wc{display:block}
- #chartWrap{height:300px}#volWrap{height:80px}#stWrap{height:130px}
+ #chartWrap{height:300px}#volWrap{height:80px}#stWrap{height:240px}
  .tfb{display:flex;overflow-x:auto;gap:6px;scrollbar-width:none}.tfb::-webkit-scrollbar{display:none}.tfb button{flex:none}
  .ovb button{flex:none;white-space:nowrap}
  .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}.chip{flex:none}
@@ -325,22 +325,22 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px;flex:none;accent-c
  .sct th:nth-child(5),.sct td:nth-child(5){display:none}
  .ck div{font-size:13.5px}
 }
-@media(min-width:400px) and (max-width:600px){#chartWrap{height:340px}#stWrap{height:140px}}
+@media(min-width:400px) and (max-width:600px){#chartWrap{height:340px}#stWrap{height:250px}}
 @media(max-width:374px){
  .hd{padding:6px 10px}.logo{font-size:15px}.logo svg{width:30px;height:18px}#sym{font-size:13px;padding:5px 6px}
  nav button{padding:10px 1px;font-size:12.5px}
  main{padding:8px}.card{padding:10px}.verdict{padding:12px}
  table{font-size:12px}th,td{padding:5px 4px}
- #chartWrap{height:260px}#volWrap{height:70px}#stWrap{height:115px}
+ #chartWrap{height:260px}#volWrap{height:70px}#stWrap{height:220px}
  .kv{font-size:12.5px}
 }
 @media(max-width:900px) and (max-height:500px) and (orientation:landscape){
- #chartWrap{height:230px}#volWrap{height:60px}#stWrap{height:100px}
+ #chartWrap{height:230px}#volWrap{height:60px}#stWrap{height:200px}
  nav button{min-height:40px;padding:6px 10px}
 }
 </style>
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js" integrity="sha384-JZigAjwiaZtkUbA44CWkPaT3iBb/mU5pO6QOANp+OqHd4q+1+7MG1kzp2OOP9ZfP" crossorigin="anonymous"></script>
-<script src="wet-engine.js?v=20261218r"></script>
+<script src="wet-engine.js?v=20261218s"></script>
 <script src="wet-stats.js?v=20261218f"></script>
 <script src="usdtd.js?v=1"></script><script src="wave-brief.js?v=20261218e"></script>
 <script>
@@ -482,11 +482,11 @@ function renderChart(){const A=D[curTf];if(!A)return;const LC=window.Lightweight
   MAS.forEach(p=>ser[p]=chart.addLineSeries({color:MAC[p],lineWidth:p===60?2:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,...(p>=240?{autoscaleInfoProvider:()=>null}:{})}));/* 긴 이평은 화면 범위 계산에서 빼서 캔들이 눌리지 않게 */
   ['H','L','M'].forEach(k=>stLines[k]=chart.addLineSeries({color:k==='M'?'#5aa9ff66':'#5aa9ff',lineWidth:k==='M'?1:2,lineStyle:k==='M'?3:2,priceLineVisible:false,lastValueVisible:k!=='M',crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null}));
   volSer.h=volChart.addHistogramSeries({priceFormat:{type:'volume'},priceLineVisible:false,lastValueVisible:false});volSer.m=volChart.addLineSeries({color:'#d6ad62',lineWidth:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
-  STS.forEach(([k,,,,col])=>{stSer[k]=stChart.addLineSeries({color:col,lineWidth:1.5,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>({priceRange:{minValue:0,maxValue:100}})})});
-  stSer.zOB=stChart.addBaselineSeries({baseValue:{type:'price',price:80},topLineColor:'rgba(0,0,0,0)',topFillColor1:'rgba(240,84,95,0.16)',topFillColor2:'rgba(240,84,95,0.16)',bottomLineColor:'rgba(0,0,0,0)',bottomFillColor1:'rgba(0,0,0,0)',bottomFillColor2:'rgba(0,0,0,0)',lineWidth:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>({priceRange:{minValue:0,maxValue:100}})});
-  stSer.zOS=stChart.addBaselineSeries({baseValue:{type:'price',price:20},topLineColor:'rgba(0,0,0,0)',topFillColor1:'rgba(0,0,0,0)',topFillColor2:'rgba(0,0,0,0)',bottomLineColor:'rgba(0,0,0,0)',bottomFillColor1:'rgba(34,195,166,0.16)',bottomFillColor2:'rgba(34,195,166,0.16)',lineWidth:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>({priceRange:{minValue:0,maxValue:100}})});
-  stSer.l80=stChart.addLineSeries({color:'#f0545fcc',lineWidth:1,lineStyle:0,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});stSer.l20=stChart.addLineSeries({color:'#22c3a6cc',lineWidth:1,lineStyle:0,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});stSer.l50=stChart.addLineSeries({color:'#8b93a055',lineWidth:1,lineStyle:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
-  stSer.l80.createPriceLine({price:80,color:'#f0545f',lineWidth:1,lineStyle:0,axisLabelVisible:true,title:'과매수'});stSer.l20.createPriceLine({price:20,color:'#22c3a6',lineWidth:1,lineStyle:0,axisLabelVisible:true,title:'과매도'});
+  /* 스토캐스틱 5단: 사용자 TradingView처럼 0~500에 쌓고 %K(실선)·%D(점선)를 함께 표시 — K·D 크로스로 파동을 읽는다(책 3장) */STS.forEach(([k,,,,col],ti)=>{stSer[k]=stChart.addLineSeries({color:col,lineWidth:1.5,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>({priceRange:{minValue:0,maxValue:500}})});stSer['D'+k]=stChart.addLineSeries({color:col,lineWidth:1,lineStyle:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>({priceRange:{minValue:0,maxValue:500}})})});
+  stSer.g=stChart.addLineSeries({color:'rgba(0,0,0,0)',priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>({priceRange:{minValue:0,maxValue:500}})});STS.forEach((x,ti)=>{[20,80].forEach(v=>stSer.g.createPriceLine({price:ti*100+v,color:'#2196F3',lineWidth:1,lineStyle:2,axisLabelVisible:false}));if(ti)stSer.g.createPriceLine({price:ti*100,color:'#5d6680',lineWidth:1,lineStyle:0,axisLabelVisible:false})});
+
+
+
   const all=[chart,volChart,stChart];let lock=false;all.forEach(a=>a.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(lock||!r)return;lock=true;all.forEach(b=>{if(b!==a)b.timeScale().setVisibleLogicalRange(r)});lock=false;updBox()}));
   chart.subscribeCrosshairMove(updBox);
   const lockM=()=>{const m=innerWidth<=600;if(m&&$('#chartWrap').clientWidth>0){setTimeout(setRecent,0);setTimeout(setRecent,300)}[chart,volChart,stChart].forEach(c=>{c.applyOptions({handleScroll:!m,handleScale:!m,kineticScroll:{touch:!m,mouse:false}});c.priceScale('right').applyOptions({autoScale:true})})};lockM();const fit=()=>{lockM();chart.applyOptions({width:$('#chartWrap').clientWidth,height:$('#chartWrap').clientHeight});volChart.applyOptions({width:$('#volWrap').clientWidth,height:$('#volWrap').clientHeight});stChart.applyOptions({width:$('#stWrap').clientWidth,height:$('#stWrap').clientHeight});updBox()};new ResizeObserver(fit).observe($('#chartWrap'));
@@ -507,8 +507,8 @@ function renderChart(){const A=D[curTf];if(!A)return;const LC=window.Lightweight
     window.__PATH={up,n:Math.max(cT.n,cB.n)}}ser.path.setData(path)}catch(e){}
 
  volSer.h.setData(b.map(x=>({time:T(x),value:x.v,color:x.c>=x.o?'rgba(255,212,0,.6)':'rgba(242,54,69,.6)'})));{const vs=b.map(x=>x.v).sort((a,c)=>a-c),cap=(vs[Math.floor(vs.length*0.97)]||0)*1.3;volSer.h.applyOptions({autoscaleInfoProvider:o=>{const r=o();if(r&&cap>0)r.priceRange.maxValue=Math.min(r.priceRange.maxValue,cap);return r}})}const vm=maSer(b.map(x=>x.v),20);volSer.m.setData(b.map((x,i)=>vm[i]==null?null:{time:T(x),value:vm[i]}).filter(Boolean));
- STS.forEach(([k])=>stSer[k].setData(b.map((x,i)=>A.st[k].K[i]==null?null:{time:T(x),value:A.st[k].K[i]}).filter(Boolean)));
- stSer.l80.setData(b.map(x=>({time:T(x),value:80})));stSer.l20.setData(b.map(x=>({time:T(x),value:20})));stSer.l50.setData(b.map(x=>({time:T(x),value:50})));stSer.zOB.setData(b.map(x=>({time:T(x),value:100})));stSer.zOS.setData(b.map(x=>({time:T(x),value:0})));
+ STS.forEach(([k],ti)=>{stSer[k].setData(b.map((x,i)=>A.st[k].K[i]==null?null:{time:T(x),value:A.st[k].K[i]+ti*100}).filter(Boolean));stSer['D'+k].setData(b.map((x,i)=>A.st[k].D[i]==null?null:{time:T(x),value:A.st[k].D[i]+ti*100}).filter(Boolean))});
+ stSer.g.setData(b.map(x=>({time:T(x),value:250})));
  const E=getExt(curTf),ev=E?E.ev:[];let lastTxt=Infinity,cnt=0;const mk=[],mob=innerWidth<=600;
  for(let q=ev.length-1;q>=0;q--){const e=ev[q],show=lastTxt-e.i>=(mob?30:8)&&cnt<(mob?3:12);if(show){lastTxt=e.i;cnt++}
   const txt=mob?(e.type==='acc'?`매집 ${e.r.toFixed(1)}x`:e.type==='cap'?`투매 ${e.r.toFixed(1)}x`:`${e.r.toFixed(1)}x`):e.type==='acc'?`매집 V${e.r.toFixed(1)}x 윗꼬리${Math.round(e.uw*100)}%`:e.type==='cap'?`투매·흡수 V${e.r.toFixed(1)}x`:`V${e.r.toFixed(1)}x`;
@@ -1256,7 +1256,7 @@ function renderBrief(){const box=$('#sumBox');if(!box||!window.WET)return;if(!D[
  const lkPlan=LK&&P&&LK.dir?(P.long===(LK.dir>0)?(LK.state==='go'?'지금 셋업과 같은 방향이고 10분 타이밍도 맞습니다.':LK.state==='late'?'지금 셋업과 같은 방향이지만 10분이 과열이라 추격하지 말고 되돌림에서 들어갑니다.':'지금 셋업과 같은 방향입니다. 10분이 돌아설 때 들어갑니다.'):'지금 셋업은 힘의 근원과 반대 방향입니다. 비중 절반, 목표는 짧게 잡습니다.'):'';
  const lkLine=LK?`<div style="margin-top:8px;padding:8px 10px;border-radius:8px;border:1px solid var(--ln);font-size:14px"><span class="mut" style="font-size:12px">타임프레임 연계 — 힘의 근원 · 기준 차트 · 소멸 · 10분 타점</span><br><b class="${lkCls}">${esc(LK.head)}</b>${lkPlan?`<br><span style="font-size:13px">${esc(lkPlan)}</span>`:''}${xTxt?`<br><span style="font-size:13px" class="${XC&&LK&&LK.dir&&XC.bias===-LK.dir?'ac':''}">${esc(xTxt)}</span>`:''}</div>`:'';
  const linkCard=LK&&LK.rows.length?(()=>{const fc=f=>f==='상승'?'up':f==='하락'?'dn':'mut';const wc=v=>v>0?'up':v<0?'dn':'mut';
-  const rows=LK.rows.map(x=>`<tr><td style="text-align:left"><b>${esc(x.name)}</b> <span class="mut" style="font-size:12px">${esc(x.role)}</span></td><td class="${fc(x.flow)}" style="text-align:left">${esc(x.flow)}</td><td class="${wc(x.big.v)}" style="text-align:left">${esc(x.big.txt)} <span class="mut num" style="font-size:12px">K ${x.big.k??'–'}</span></td><td class="${wc(x.mid.v)}" style="text-align:left">${esc(x.mid.txt)}</td><td style="text-align:left"><span class="${wc(x.x40.v)}">40 ${esc(x.x40.txt.replace(/ \(.*\)/,''))}</span> · <span class="${wc(x.x80.v)}">80 ${esc(x.x80.txt.replace(/ \(.*\)/,''))}</span></td><td style="text-align:left">${x.pat?`<span class="${x.pat.long?'up':'dn'}">${esc(x.pat.txt)}</span>`:'<span class="mut">–</span>'}</td></tr>`).join('');
+  const rows=LK.rows.map(x=>`<tr><td style="text-align:left"><b>${esc(x.name)}</b> <span class="mut" style="font-size:12px">${esc(x.role)}</span></td><td class="${fc(x.flow)}" style="text-align:left">${esc(x.flow)}</td><td class="${wc(x.big.v)}" style="text-align:left">${esc(x.big.txt)} <span class="mut num" style="font-size:12px">K ${x.big.k??'–'} / D ${x.big.d??'–'}</span></td><td class="${wc(x.mid.v)}" style="text-align:left">${esc(x.mid.txt)}</td><td style="text-align:left"><span class="${wc(x.x40.v)}">40 ${esc(x.x40.txt.replace(/ \(.*\)/,''))}</span> · <span class="${wc(x.x80.v)}">80 ${esc(x.x80.txt.replace(/ \(.*\)/,''))}</span></td><td style="text-align:left">${x.pat?`<span class="${x.pat.long?'up':'dn'}">${esc(x.pat.txt)}</span>`:'<span class="mut">–</span>'}</td></tr>`).join('');
   return `<div class="card" id="tfLink" style="margin-top:14px"><h2>타임프레임 연계 <span class="mut" style="font-size:13px;font-weight:400">힘의 근원 → 기준 차트 → 파동 짝 → 도달 범위·힘의 소멸 → 10분 타점</span></h2><p style="font-size:15px;margin:0 0 8px"><b class="${lkCls}">${esc(LK.head)}</b></p><ol style="margin:0 0 8px;padding-left:20px;font-size:14px;line-height:1.7">${LK.steps.map(t=>`<li>${esc(t)}</li>`).join('')}</ol><details style="margin-top:4px"><summary class="mut" style="cursor:pointer;font-size:13px">시간봉별 파동 (1D·4H·1H·10분)</summary><div class="scroll" style="margin-top:6px"><table style="font-size:13px"><thead><tr><th style="text-align:left">시간봉</th><th style="text-align:left">흐름</th><th style="text-align:left">대파동</th><th style="text-align:left">중파동</th><th style="text-align:left">큰 배경 (40·80)</th><th style="text-align:left">패턴</th></tr></thead><tbody>${rows}</tbody></table></div><p class="mut" style="font-size:12px;margin:6px 0 0">파동 짝 전체: ${esc(LK.rel)} · 큰 TF 소파동 = 한 단계 작은 TF 대파동</p></details>${XC?`<details style="margin-top:12px"><summary style="cursor:pointer;font-size:14px"><b>교차 확인 (USDT.D · ETH · SOL)</b> — ${esc(xTxt)}</summary><div class="scroll" style="margin-top:6px"><table style="font-size:13px"><thead><tr><th style="text-align:left">차트</th><th style="text-align:left">힌트</th></tr></thead><tbody>${XC.items.map(it=>`<tr><td style="text-align:left;white-space:nowrap"><b>${esc(it.name)}</b> <span class="${it.bias>0?'up':it.bias<0?'dn':'mut'}" style="font-size:12px">${it.bias>0?'BTC 상승 쪽':it.bias<0?'BTC 하락 쪽':'중립'}</span></td><td style="text-align:left">${it.hints.length?it.hints.map(h=>`<div class="${h.v>0?'up':h.v<0?'dn':'ac'}">${esc(h.txt)}</div>`).join(''):'<span class="mut">특이 신호 없음</span>'}</td></tr>`).join('')}</tbody></table></div><p class="mut" style="font-size:12px;margin:6px 0 0">USDT.D는 CoinGecko 실제 USDT 시총(발행·소각 반영) ÷ 주요 코인 가격으로 되돌린 전체 시총으로 계산합니다(못 불러오면 BTC·ETH·SOL 근사). 이 페이지 아래 'USDT.D 차트'로 쌍봉·쌍바닥을 같이 확인하세요. USDT.D 천장(쌍봉) = BTC 상승 쪽, USDT.D 바닥(쌍바닥) = BTC 하락 쪽입니다.</p></details>`:''}</div>`})():'';
  const phaseCard=(()=>{try{const A4=M['240'],AD=M['D'];const p4=WET.phaseAt(A4,A4.n-1),pD=WET.phaseAt(AD,AD.n-1);if(!p4)return'';const nz=WET.nearZones(A4,A4.n-1,2);const zl=z=>`<b class="num">${fmt(z.lo,0)}~${fmt(z.hi,0)}</b> <span class="mut" style="font-size:12px">신뢰도 ${z.grade} · 터치 ${z.touch} · ${z.age}봉 전</span>`;
   const pc=ph=>/상승|축적|재축적/.test(ph)&&!/하락/.test(ph)?'up':/하락|분배/.test(ph)?'dn':'ac';

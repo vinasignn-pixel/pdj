@@ -454,7 +454,7 @@ function view(A,i){const o=Object.create(A);o.n=i+1;return o}
 const LINK_TF=['D','240','60','10'],LINK_ROLE={};
 function wdir(A,w,i){const s=A.st[w],k=s.k[i],d=s.d[i],k1=s.k[i-1];if(!isFinite(k)||!isFinite(d))return{v:0,k:null,txt:'–'};
  const v=k>d&&k>=k1?1:k<d&&k<=k1?-1:k>k1?0.5:k<k1?-0.5:0;const z=k>=80?'과매수':k<=20?'과매도':'';
- const txt=v===1?'상승':v===-1?'하락':v>0?'상승 전환 시도':v<0?'하락 전환 시도':'정체';return{v,k:+k.toFixed(0),txt:txt+(z?` (${z})`:'')}}
+ const txt=v===1?'상승':v===-1?'하락':v>0?'상승 전환 시도':v<0?'하락 전환 시도':'정체';return{v,k:+k.toFixed(0),d:+d.toFixed(0),txt:txt+(z?` (${z})`:'')}}
 function wpat(A,i){/* 형성 중·막 확정된 바닥/천장 패턴(대→중 순으로 하나) */
  for(const w of ['big','mid'])for(const L of [true,false]){let s;try{s=waveState(A,w,i,L)}catch(e){continue}if(!s||s.n<2)continue;
   const nm=patName(L,s,A,w,i);const W=w==='big'?'대파동':'중파동';
@@ -552,6 +552,21 @@ function crossHint(MB,MX,name,inv){/* inv=true: USDT.D처럼 BTC와 반대로 �
  const net=H.reduce((a,h)=>a+h.v,0);return{name,hints:H,net:+net.toFixed(1),bias:net>=1?1:net<=-1?-1:0}}
 function crossCheck(MB,X){/* X: {usdtd:M, ETH:M, SOL:M} → 종합 */const R=[];if(X.usdtd)R.push(crossHint(MB,X.usdtd,'USDT.D',true));for(const k of ['ETH','SOL'])if(X[k])R.push(crossHint(MB,X[k],k,false));
  /* 엇갈리면 USDT.D를 우선(가중 2) */const net=R.reduce((a,r)=>a+r.bias*(r.name==='USDT.D'?2:1),0);return{items:R,net,bias:net>=2?1:net<=-2?-1:0}}
-G.WET={domProxy,crossHint,crossCheck,smt,tfLink,linkRow,LINK_TF,confluenceAt,macdOf,phaseAt,zonesAt,nearZones,inZone,PHASE_ST,formAt,formConfirm,formGrade,formNow,FORM_W,setForm:x=>{FORM=x||{}},getForm:()=>FORM,passes,FC,forecast,ENRG,energyAt,eOutcome,MSH,maShapeAt,VT,vturnAt,hitOfId,forceAt,QUOTA,Q20,predict20At,quotaPlans,W3,w3State,predictAt,pOutcome,pEvidence,PTF,PK,viewsSince,SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},setTune:x=>{TUNE=x||{};for(const id in TUNE)STATS[id]=TUNE[id].st},getTune:()=>TUNE,getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
+/* 파동 형성 가능성(BTC 차트분석 탭): TF마다 대·중·소파동에서 쌍바닥·쓰리바닥·쌍봉·쓰리봉이 생길 가능성과,
+   생기면 가는 최소 도달범위(패턴 크기별 이평: 소 10·중 20·대 60, 이미 지나쳤으면 그다음 이평)를 익절가로 낸다. */
+const OUT_MA=[5,10,20,40,60,80,120,240];
+function minReach(A,i,w,L){const p0=REACH[w][0];const px=A.c[i];const list=OUT_MA.filter(p=>p>=p0);for(const p of list){const v=A.ma[p]&&A.ma[p][i];if(isFinite(v)&&(L?v>px:v<px))return{ma:p,price:v}}return null}
+function outlookTF(A,tf){if(!A||A.n<260)return null;const i=A.n-1,out=[];const fs=FORM||{};
+ for(const w of ['big','mid','small'])for(const L of [true,false]){let s;try{s=waveState(A,w,i,L)}catch(e){continue}if(!s)continue;const st=A.st[w],k=st.k[i],d=st.d[i];
+  const inSeg=L?k<d:k>d;/* 지금 바닥(천장) 구간 안인가 */let n=s.n,stage=null,cond='',lv='';
+  if(inSeg&&n>=2&&s.turning){stage='형성 중';lv='높음';cond=`%K가 ${L?'고개를 들었고':'꺾였고'} %D를 ${L?'상향 돌파(골든크로스)':'하향 돌파(데드크로스)'}하면 확정`}
+  else if(inSeg&&n>=2){stage='진행 중';lv='보통';cond=`%K가 %D 아래(위)에 있음 — 직전 ${L?'바닥':'봉우리'}(${s.base[n-2].ext.toFixed(0)})보다 ${L?'높은':'낮은'} 자리에서 돌아서 %D를 ${L?'상향':'하향'} 돌파해야 성립`}
+  else if(inSeg&&n===1){continue}
+  else if(!inSeg&&n>=1){const last=s.base[n-1];const age=i-last.e;if(age>(w==='big'?40:w==='mid'?25:15))continue;n=n+1;stage='다음 파동에서 가능';lv=(L?k<70:k>30)?'보통':'낮음';cond=`지금 ${L?'상승':'하락'} 파동이 %K·%D ${L?'데드':'골든'}크로스로 끝나고, 다시 ${L?'내려온':'올라온'} %K가 직전 ${L?'바닥':'봉우리'}(${last.ext.toFixed(0)})보다 ${L?'높게':'낮게'} 돌아서 %D를 ${L?'상향':'하향'} 돌파하면`}
+  if(!stage||n<2)continue;const name=L?(n>=3?'쓰리바닥':'쌍바닥'):(n>=3?'쓰리봉':'쌍봉');
+  const kd=n>=3?'t':'d';const st2=fs[`X-${tf}-${w}-${L?'L':'S'}-${kd}`];const cp=st2&&st2[0]>=12?st2[1]:null;
+  const r=minReach(A,i,w,L);out.push({w,wn:WNM[w],L,name,stage,lv,cond,cp,reach:r,px:s.base[s.n-1]?s.base[s.n-1].px:null})}
+ return out}
+G.WET={outlookTF,minReach,domProxy,crossHint,crossCheck,smt,tfLink,linkRow,LINK_TF,confluenceAt,macdOf,phaseAt,zonesAt,nearZones,inZone,PHASE_ST,formAt,formConfirm,formGrade,formNow,FORM_W,setForm:x=>{FORM=x||{}},getForm:()=>FORM,passes,FC,forecast,ENRG,energyAt,eOutcome,MSH,maShapeAt,VT,vturnAt,hitOfId,forceAt,QUOTA,Q20,predict20At,quotaPlans,W3,w3State,predictAt,pOutcome,pEvidence,PTF,PK,viewsSince,SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},setTune:x=>{TUNE=x||{};for(const id in TUNE)STATS[id]=TUNE[id].st},getTune:()=>TUNE,getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
 })(typeof window!=='undefined'?window:globalThis);
 if(typeof module!=='undefined')module.exports=globalThis.WET;

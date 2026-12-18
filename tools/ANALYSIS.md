@@ -5,6 +5,9 @@
 그 밖의 내용(국면, 매물대, 거래량, 교차 확인, 뉴스 등)은 쓰지 않습니다. 모든 판단 근거는 「파동에너지 이론의 모든것」 원문입니다
 (정리본: /mnt/project-files/dictionary/TF_연계분석_원문정리.md, OCR 전문: /mnt/project-files/study/book_ocr.txt).
 
+## 0. 이미 써 둔 오늘 분석이 있으면
+- `data/analysis/<오늘 KST 날짜>.json` 의 `createdAt` 이 40분 이내면 새로 쓰지 않습니다(다른 스레드가 방금 새 봉으로 쓴 것). 내용이 이 절차와 복기 노트 규칙을 지켰는지만 점검하고, 고칠 점이 있을 때만 고칩니다.
+
 ## 1. 초안 받기
 - `data/analysis/draft.json` 의 `createdAt` 이 1시간 이내인지 확인합니다. 오래됐으면
   `gh api -X POST repos/vinasignn-pixel/pdj/actions/workflows/btc-analysis.yml/dispatches -f ref=main` 로 돌리고 1~2분 뒤 `git pull` 합니다.

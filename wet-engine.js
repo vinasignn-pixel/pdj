@@ -552,7 +552,7 @@ function scalpLong(M){const A=M['10'],H=M['60'];if(!A||!H||A.n<260)return null;c
  const lst=mode==='trend'?(pat.w==='mid'?[20,40,60]:[10,20,40]):[10,20,40];/* 목표는 패턴 크기 범위 안의 이평까지만(멀리 있는 큰 이평으로 건너뛰지 않음) */let tp=null,tpMa=null;for(const p of lst){const v=A.ma[p][i];if(isFinite(v)&&v>c+0.3*at){tp=v;tpMa=p;break}}
  if(!tp){why.push('위쪽에 목표 이평이 가까이 없음');return wait('대기 — 목표 이평이 현재가 바로 위에 없습니다')}
  const rr=(tp-c)/risk;if(rp<0.2||rp>1.0||rr<1.2){why.push(`손절폭 ${rp.toFixed(2)}% · 손익비 ${rr.toFixed(2)} — 기준(0.2~1.0%, 1.2 이상) 밖`);return wait('대기 — 손절폭·손익비가 기준 밖입니다')}
- return{state:'go',mode,head:`단기 롱 — ${name}${mode==='rebound'?' (반등)':''}`,entry:c,sl,tp,tpMa,rr,riskPct:rp,why,hb,hs,w:pat.w}}
+ return{state:'go',mode,head:`매수 관찰 신호 — ${name}${mode==='rebound'?' (반등)':''}`,entry:c,sl,tp,tpMa,rr,riskPct:rp,why,hb,hs,w:pat.w}}
 
 /* 교차 확인: USDT.D(테더 도미넌스)는 BTC와 반대로 움직이고(디커플링), ETH·SOL은 BTC보다 먼저 패턴을 보여 주는 경우가 많다.
    USDT.D 근사 = 주요 코인(BTC·ETH·SOL) 시총 가중 지수의 역수. 스테이블코인 발행량 변화는 담지 못하므로 실제 USDT.D 차트로 함께 확인한다. */

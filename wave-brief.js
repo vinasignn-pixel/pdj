@@ -9,12 +9,13 @@
 #wavePlan .wp-view.up{color:var(--up)}#wavePlan .wp-view.dn{color:var(--dn)}#wavePlan .wp-view.wt{color:var(--mut)}
 #wavePlan .wp-head{font-size:16px;margin:6px 0 10px;line-height:1.5}
 #wavePlan table{width:100%;border-collapse:collapse;font-size:14px}
-#wavePlan td{padding:7px 8px;border-top:1px solid var(--ln);vertical-align:top;line-height:1.5}
+#wavePlan td{padding:7px 8px;border-top:1px solid var(--ln);vertical-align:top;line-height:1.5;text-align:left}
 #wavePlan td:first-child{color:var(--mut);white-space:nowrap;width:1%}
 #wavePlan .wp-plan{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:10px 0}
 #wavePlan .wp-plan div{border:1px solid var(--ln);border-radius:10px;padding:8px 10px;font-size:12px;color:var(--mut)}
 #wavePlan .wp-plan b{display:block;font-size:15px;color:var(--ink);margin-top:2px}
 #wavePlan .wp-foot{font-size:12px;color:var(--mut);margin-top:10px;line-height:1.5}
+@media(max-width:640px){#wavePlan tr{display:block;border-top:1px solid var(--ln)}#wavePlan td{display:block;border-top:0;padding:4px 2px}#wavePlan td:first-child{width:auto;padding-top:8px;font-size:12px}#wavePlan .wp-view{font-size:23px}}
 #wavePlan details summary{cursor:pointer;color:var(--mut);font-size:13px;margin-top:8px}`;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 

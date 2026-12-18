@@ -347,7 +347,7 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px;flex:none;accent-c
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js" integrity="sha384-JZigAjwiaZtkUbA44CWkPaT3iBb/mU5pO6QOANp+OqHd4q+1+7MG1kzp2OOP9ZfP" crossorigin="anonymous"></script>
 <script src="wet-engine.js?v=20261218u"></script>
 <script src="wet-stats.js?v=20261218f"></script>
-<script src="usdtd.js?v=1"></script><script src="analysis-tab.js?v=2"></script><script src="wave-brief.js?v=20261218e"></script>
+<script src="usdtd.js?v=1"></script><script src="analysis-tab.js?v=3"></script><script src="wave-brief.js?v=20261218e"></script>
 <script>
 {
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -1251,6 +1251,13 @@ function renderBrief(){const box=$('#sumBox');if(!box||!window.WET)return;if(!D[
  const LIVE=(QP||[]).filter(x=>['wait','open','tp1'].includes(x.out)).slice().reverse();const PEND=(r.pend||[]).map(p=>({p,g:WET.grade({id:p.id})})).filter(x=>x.g.ok&&(scalp||x.g.tier==='A'));
  const zB=(tf,e)=>{try{const A=M[tf];if(!A)return'';const z=WET.inZone(A,A.n-1,e);return z?` <span class="badge b-up" style="font-size:11px" title="${fmt(z.lo,0)}~${fmt(z.hi,0)} ${z.role} 구간">구간 ✓</span>`:' <span class="badge" style="font-size:11px">구간 밖</span>'}catch(e){return''}};
  const LK=(()=>{try{return WET.tfLink(M)}catch(e){return null}})();
+ /* 단기 매수 기회(10분 기준): 메인 방향은 1H 대파동, 10분 바닥 패턴은 반등 크기·타이밍에만(2026-12-18 공부 반영) */
+ const SC=(()=>{try{return WET.scalpLong(M)}catch(e){return null}})();
+ const scalpCard=SC?`<div class="card" id="scalpBox" style="margin-top:14px;border-color:${SC.state==='go'?'var(--up)':'var(--ln)'}"><h2>단기 매수 기회 <span class="mut" style="font-size:13px;font-weight:400">10분 기준 · 방향은 1H 대파동 · ${SC.mode==='trend'?'순방향(눌림 매수)':'반등만(목표 10~40이평)'}</span></h2>
+  <p style="font-size:15px;margin:0 0 6px"><b class="${SC.state==='go'?'up':'ac'}">${esc(SC.head)}</b></p>
+  ${SC.state==='go'?`<table class="lv" style="font-size:14px"><tbody><tr><td>진입</td><td class="num"><b>${fmt(SC.entry,0)}</b></td></tr><tr><td>손절</td><td class="num dn"><b>${fmt(SC.sl,0)}</b> <span class="mut" style="font-size:12px">${SC.riskPct.toFixed(2)}% · 패턴 저점(꼬리) 아래</span></td></tr><tr><td>익절</td><td class="num up"><b>${fmt(SC.tp,0)}</b> <span class="mut" style="font-size:12px">10분 ${SC.tpMa}이평 · 손익비 ${SC.rr.toFixed(2)}</span></td></tr></tbody></table>`:''}
+  <ul style="margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.6">${SC.why.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
+  <p class="mut" style="font-size:12px;margin:6px 0 0">무효선(손절)이 깨지면 바로 접고 반대 시나리오로 갑니다. 1분 차트는 타이밍만 봅니다(1분 120이평 아래에서 고점이 낮아지면 하락 지속).</p></div>`:'';
  const XC=(()=>{try{if(sym!=='BTCUSDT')return null;const E=window.__CO['ETHUSDT'],So=window.__CO['SOLUSDT'];if(!E||!So)return null;const w=DOM&&DOM.btc?[DOM.btc,DOM.eth,DOM.sol||1]:[75,17,8];const U={};
   for(const tf of ['240','60','10']){if(!M[tf]||!E.M[tf]||!So.M[tf])continue;const pb=WET.domProxy([{b:M[tf].b,w:w[0]},{b:E.M[tf].b,w:w[1]},{b:So.M[tf].b,w:w[2]}],DOM&&DOM.usdt);const A=WET.analyzeTF(pb,tf);if(A)U[tf]=A}
   if(window.USDTD){const now0=Date.now();for(const tf of ['240','60','10']){const ub=USDTD.bars(tf).filter(x=>x.t+USDTD.TFMS[tf]<=now0);if(ub.length>=80){const A=WET.analyzeTF(ub,tf);if(A)U[tf]=A}}}const r=WET.crossCheck(M,{usdtd:Object.keys(U).length?U:null,ETH:E.M,SOL:So.M});r.U=U;return r}catch(e){return null}})();
@@ -1283,6 +1290,7 @@ function renderBrief(){const box=$('#sumBox');if(!box||!window.WET)return;if(!D[
   ${justClosed?`<div style="margin-top:6px;font-size:13px">직전 작전 종료: ${esc(justClosed.name)} → <b class="${justClosed.out==='tp'?'up':'dn'}">${{tp:'목표 도달',sl:'손절',time:'기한 만료',cancel:'미체결 취소'}[justClosed.out]}</b></div>`:''}
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center"><button class="pri" id="bfCopy">작전 복사</button><button id="bfBrief" hidden>브리핑에 기록</button><button id="bfCalc"${P?'':' disabled'}>계산기로 보내기</button>
    <span style="display:none;gap:6px;align-items:center;margin-left:auto;white-space:nowrap"><span class="mut" style="font-size:12px">신호 범위</span><span class="tgw"><button id="bfA" class="tg${scalp?'':' on'}">작전만</button><button id="bfAB" class="tg${scalp?' on':''}">작전+단타</button></span></span><span class="badge" style="font-size:12px;white-space:nowrap" title="모든 셋업은 과거 목표 도달 65% 이상·수수료 뺀 평균 손익 플러스만 올립니다">정확도 65%↑ 통일</span><span id="bfMsg" class="mut" style="font-size:13px"></span></div></div>
+ ${scalpCard}
  ${linkCard}
  ${phaseCard}
  ${liveCard}

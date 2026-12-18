@@ -20,12 +20,14 @@ const r1 = x => (isFinite(x) ? Math.round(x * 10) / 10 : null);
   let get = bybit, src = 'Bybit 선물 BTCUSDT';
   try { await bybit('D'); } catch (e) { get = binance; src = 'Binance 현물 BTCUSDT (Bybit 접속 불가로 대체)'; }
   const now = Date.now();
+  const AS = {};
   const out = { symbol: SYM, source: src, createdAt: new Date(now).toISOString(), tfs: [] };
   for (const [tf, name, ms] of TFS) {
     let b = tf === '10' ? W.resample(await get('5'), ms) : await get(tf);
     b = b.filter(x => x.t + ms <= now); /* 마감봉만 */
     const A = W.analyzeTF(b, tf);
     if (!A) { out.tfs.push({ tf, name, note: '데이터 부족' }); continue; }
+    AS[tf] = A;
     const i = A.n - 1, s = Math.max(0, A.n - KEEP);
     const ol = W.outlookTF(A, tf) || [];
     /* 반 단계 아래 짝 확인용: 4H 봉으로 12H를 만들어 1D 중파동(≈12H 대파동) 판정에 대조한다(화면에는 안 그림) */
@@ -57,6 +59,8 @@ const r1 = x => (isFinite(x) ? Math.round(x * 10) / 10 : null);
   out.price = out.tfs.find(x => x.tf === '10')?.price ?? out.tfs[0].price;
   const f = path.join(__dirname, '..', 'data', 'analysis', 'draft.json');
   fs.mkdirSync(path.dirname(f), { recursive: true });
+  /* 단기 매수 기회(10분 기준, 방향은 1H 대파동) */
+  try { const sc = W.scalpLong({ '10': AS['10'], '60': AS['60'] }); if (sc) { const r0 = x => (isFinite(x) ? Math.round(x) : null); out.scalp = { state: sc.state, mode: sc.mode, head: sc.head, why: sc.why, entry: r0(sc.entry), sl: r0(sc.sl), tp: r0(sc.tp), tpMa: sc.tpMa || null, rr: sc.rr ? +sc.rr.toFixed(2) : null, riskPct: sc.riskPct ? +sc.riskPct.toFixed(2) : null }; } } catch (e) { out.scalp = { state: 'wait', head: '계산 실패: ' + e.message }; }
   fs.writeFileSync(f, JSON.stringify(out));
   console.log('saved', f, out.price, out.tfs.map(x => `${x.name}:${(x.outlook || []).length}`).join(' '));
 })().catch(e => { console.error(e); process.exit(1); });

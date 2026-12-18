@@ -1,0 +1,35 @@
+name: BTC 차트분석 초안
+
+# 매일 19:40 KST(10:40 UTC)에 1D·4H·1H·10분 마감봉으로 파동 형성 가능성·최소 도달범위 초안을 만든다.
+# 오후 8시 예약 작업이 data/analysis/draft.json 을 읽어 관점·최종 결론·복기를 쓴다.
+on:
+  schedule:
+    - cron: '40 10 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: btc-analysis
+  cancel-in-progress: false
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: 초안 계산
+        run: node tools/analysis.js
+      - name: 커밋
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/analysis/draft.json
+          git diff --cached --quiet && exit 0
+          git commit -m "BTC 차트분석 초안 ($(date -u +%Y-%m-%dT%H:%MZ))"
+          for i in 1 2 3; do git pull --rebase origin "${GITHUB_REF_NAME}" && git push && exit 0; sleep 5; done
+          exit 1

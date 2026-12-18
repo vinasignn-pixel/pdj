@@ -156,6 +156,7 @@ const POLICY={mode:'strict',minHit:0.6,minN:12,minNShort:30,minR:0.10,B:{minHit:
 function grade(s){const st=statOf(s.id);if(!st)return{ok:false,why:'과거 표본 없음',st:null};const[n,h,R,nt,ht,Rt]=st;const tf=s.id.split('-')[1];const sh=!!SHORT[tf];
  /* 모든 등급은 수수료를 뺀 평균 손익이 플러스여야 노출(우상향 계좌 원칙) */
  if(s.id[0]==='P'){if(n>=30&&R>=0.02)return{ok:true,tier:'B',st};return{ok:false,why:R<0.02?`평균 손익 ${R.toFixed(2)}R — 기대값 부족`:`표본 ${n}건 — 판단하기엔 적음`,st}}
+ if(s.id[0]==='E'){if(n>=30&&h>=0.6&&R>0)return{ok:true,tier:sh?'B':'A',st};return{ok:false,why:`1차 적중률 ${(h*100).toFixed(0)}% · 평균 ${R.toFixed(2)}R — 기준 미달`,st}}
  if(s.id[0]==='M'){if(n>=30&&h>=0.5&&R>=0.02)return{ok:true,tier:'B',st};return{ok:false,why:`적중률 ${(h*100).toFixed(0)}% · 평균 ${R.toFixed(2)}R — 기준 미달`,st}}
  if(sh)return{ok:false,why:'단기봉 반전·지속 셋업은 익절폭이 손절폭보다 작아 제외(단기는 예측 지정가만 사용)',st};
  const tok=!(nt>=4&&Rt<0);const fq=POLICY.mode==='freq';const hA=fq?POLICY.F.minHit:POLICY.minHit,rA=fq?POLICY.F.minR:POLICY.minR;
@@ -193,7 +194,7 @@ function evidence(M,s){const A=M[s.tf];const i=s.i;const L=s.long;const items=[]
  return items}
 
 /* 진행 중 계획의 힘 소진 경고: 하나 작은 파동이 반대 패턴(롱이면 고점 낮아지는 쌍봉)을 만들었는가 */
-function exhaustion(M,P){const A=M[P.tf];if(!A)return null;const w={R1:'mid',R2:'small',C1:'mid',C2:'small',C3:'small',C4:'mid',P:'small',Q:'small',F:'small',M:'mid'}[(P.setup||'').split('-')[0]]||'small';const st=A.st[w];if(!st)return null;const L=P.long;let j0=lcIdx(A,P.T,MS[P.tf]);if(j0<0)return null;
+function exhaustion(M,P){const A=M[P.tf];if(!A)return null;const w={R1:'mid',R2:'small',C1:'mid',C2:'small',C3:'small',C4:'mid',P:'small',Q:'small',F:'small',M:'mid',E:'mid'}[(P.setup||'').split('-')[0]]||'small';const st=A.st[w];if(!st)return null;const L=P.long;let j0=lcIdx(A,P.T,MS[P.tf]);if(j0<0)return null;
  const pk=[];let inP=false,m=-1;for(let j=j0+1;j<A.n;j++){const k=st.k[j],d=st.d[j];const up=L?k>d:k<d;if(up){inP=true;m=Math.max(m,L?k:100-k)}else if(inP){pk.push(m);inP=false;m=-1}}
  if(pk.length>=2&&pk[pk.length-1]<pk[pk.length-2]-2)return`${NAME[P.tf]} ${w==='mid'?'중파동':'소파동'}에 ${L?'고점 낮아지는 쌍봉':'저점 높아지는 쌍바닥'} — 책 기준 이번 힘의 끝 신호(일부 익절 검토)`;return null}
 /* 예측 지정가(B 단타): 배열이 선 10·15분봉에서 중파동이 추세 반대로 꺾이는 순간,
@@ -251,6 +252,25 @@ function maShapeAt(M,tf,i){const A=M[tf];if(!A||i<300||MSH.tfs.indexOf(tf)<0)ret
   for(let k=e;k<=i;k++){if(dir*(A.c[k]-A.ma[MSH.tgt][k])>=0){fire=-2;break}if(dir*(m20[k]-m20[k-1])>0&&dir*(A.c[k]-m20[k])>0){fire=k;break}}
   if(fire!==i)continue;const ext=L?Math.min(...s.base.map(b=>b.px)):Math.max(...s.base.map(b=>b.px));const en=A.c[i],at=A.atr[i],sl=ext-dir*MSH.buf*at,tp=A.ma[MSH.tgt][i];const risk=dir*(en-sl),rr=dir*(tp-en)/risk;if(risk<=0||rr<1)continue;
   out.push({kind:'D',tf,long:L,id:`M-${tf}-${L?'L':'S'}`,i,T:A.b[i].t+MS[tf],entry:en,sl,tp,risk,rr,at,H:MSH.H,top:ext,tpLab:`대파동 도달 범위 60이평 (손익비 1:${rr.toFixed(1)})`,name:`${NAME[tf]} 대파동 ${L?'바닥':'천장'} 완성 + 20이평 ${L?'상향':'하향'} 꺾임 → 60이평 ${L?'롱':'숏'}`})}return out}
+/* 파동 에너지 도달(E): 정확도 우선. 대파동 천장 패턴이 완성되는 교차 봉 마감에 진입, 목표는 책의 도달 이평, 손절은 패턴 고점 너머.
+   p1<1이면 목표까지 거리의 p1 지점에서 절반 익절하고 남은 절반은 손절을 진입가(본전)로 옮긴다.
+   2년 검증(수수료 반영, 앞·뒤 1년 모두 적중 50%↑·기대값 플러스, 손절폭 0.2% 미만 제외):
+   30분 대파동 '깔끔한' 천장 → 60이평: 39건 79% +0.06R (최근 1년 15건 80%)
+   1H 천장→120이평 절반 익절 조합은 작은 손절 3건을 빼면 -0.08R이라 제외. 롱은 어떤 조합도 통과하지 못함 */
+const ENRG={cfg:[{tf:'30',w:'big',tg:60,buf:0.6,clean:true,p1:1,dirs:[false]}],H:400,minRisk:0.002};
+function energyAt(M,tf,i){const A=M[tf];if(!A||i<300)return[];const out=[];
+ for(const c of ENRG.cfg){if(c.tf!==tf)continue;for(const L of c.dirs){const a=waveState(view(A,i),c.w,i,L);if(!(a.n>=2&&a.cross))continue;const b=waveState(view(A,i-1),c.w,i-1,L);if(b.n>=2&&b.cross)continue;
+  if(c.clean&&!/깔끔/.test(a.txt||''))continue;
+  if(c.up){const U=M[c.up];if(!U)continue;const u=lcIdx(U,A.b[i].t+MS[tf],MS[c.up]);if(u<1)continue;if((U.st.big.k[u]>U.st.big.d[u])!==L)continue}
+  const d=L?1:-1,en=A.c[i],tp=A.ma[c.tg][i];if(!isFinite(tp)||d*(tp-en)<=0)continue;const ext=L?Math.min(...a.base.map(x=>x.px)):Math.max(...a.base.map(x=>x.px));const at=A.atr[i],sl=ext-d*c.buf*at,risk=d*(en-sl);if(risk<=0||risk/en<ENRG.minRisk)continue;
+  const rr=d*(tp-en)/risk,p1=c.p1,tp1=p1<1?en+p1*(tp-en):null;const W=c.w==='big'?'대파동':'중파동';
+  out.push({kind:'E',tf,long:L,id:`E-${tf}-${L?'L':'S'}-${c.w==='big'?'B':'M'}`,i,T:A.b[i].t+MS[tf],entry:en,sl,tp,tp1,p1,risk,rr,at,H:ENRG.H,wave:c.w,
+   name:`${NAME[tf]} ${W} ${a.txt||(L?'바닥':'천장')} 완성 → ${c.tg}이평 ${L?'롱':'숏'}`,tpLab:`${W} 도달 범위 ${c.tg}이평`+(tp1?` · 1차 ${Math.round(p1*100)}% 지점 절반 익절 후 본전`:'')})}}return out}
+function eOutcome(A,s){const L=s.long,d=L?1:-1;const fee=FEE*s.entry/s.risk;if(!s.tp1)return outcome(A,s);const r1=s.p1*s.rr;let st=0,j;
+ for(j=s.i+1;j<Math.min(A.n,s.i+s.H);j++){const b=A.b[j];
+  if(st===0){if(L?b.l<=s.sl:b.h>=s.sl)return{out:'sl',j,R:-1-fee};if(L?b.h>=s.tp1:b.l<=s.tp1){st=1;if(L?b.h>=s.tp:b.l<=s.tp)return{out:'tp',j,R:0.5*r1+0.5*s.rr-fee};continue}}
+  else{if(L?b.l<=s.entry:b.h>=s.entry)return{out:'be',j,R:0.5*r1-fee};if(L?b.h>=s.tp:b.l<=s.tp)return{out:'tp',j,R:0.5*r1+0.5*s.rr-fee}}}
+ if(j>=A.n)return{out:st?'tp1':'open',j:A.n-1};const x=d*(A.c[j-1]-s.entry)/s.risk;return{out:'time',j,R:(st?0.5*r1+0.5*x:x)-fee}}
 /* 하루 할당: 오전 9시 시작 하루 동안 B 최소 4회 · A 최소 1회.
    검증 통과 신호를 먼저 쓰고, 진도가 늦으면(B는 6시간마다 1회, A는 18시간 지나도록 0회) 손익비 1 이상 파동 셋업 중에서 보충한다 */
 const QUOTA={B:4,A:1,bLead:6,aAt:0,floorB:-0.15,floorA:-0.2,force:3,gap:30*6e4,ckB:[],ckA:[],fB:'15',fA:'60',minHit:0.5};
@@ -266,7 +286,8 @@ function quotaPlans(M,day0,tEnd,opt={}){const C=[];
    for(const s of detectAt(M,tf,i))C.push({s,cls,kd:'D'});
    if(PTF[tf])for(const s of predictAt(M,tf,i))C.push({s,cls:'B',kd:'P'});
    if(Q20.tfs.indexOf(tf)>=0)for(const s of predict20At(M,tf,i))C.push({s,cls:'B',kd:'P'});
-   if(MSH.tfs.indexOf(tf)>=0)for(const s of maShapeAt(M,tf,i))C.push({s,cls:'B',kd:'M'})}}
+   if(MSH.tfs.indexOf(tf)>=0)for(const s of maShapeAt(M,tf,i))C.push({s,cls:'B',kd:'M'});
+   for(const s of energyAt(M,tf,i))C.push({s,cls:SHORT[tf]?'B':'A',kd:'E'})}}
  const sc=x=>{const st=statOf(x.s.id);return st?st[2]:-0.1};C.sort((a,b)=>a.s.T-b.s.T||sc(b)-sc(a));
  const cnt={A:0,B:0},last={A:-1e15,B:-1e15},out=[],seen=new Set();
  for(const x of C){const s=x.s,T=s.T;const key=s.id+'@'+T;if(seen.has(key))continue;const hh=hitOfId(s.id);if(hh==null||hh<QUOTA.minHit)continue;/* 적중률 50% 미만은 절대 올리지 않음 */const e=(T-day0)/36e5;const g=grade(s);let tier=null,quota=false;
@@ -274,9 +295,9 @@ function quotaPlans(M,day0,tEnd,opt={}){const C=[];
   else{const cls=x.cls;if(cls==='B'&&opt.allowB===false)continue;if(x.kd==='D'&&SHORT[s.tf])continue;/* 단기봉 반전·지속은 성적표가 현재 목표 규칙 이전 값이라 보충에서 제외 */const req=cls==='B'?Math.min(QUOTA.B,Math.floor(QUOTA.B*(e+QUOTA.bLead)/24)):(e>=QUOTA.aAt?QUOTA.A:0);const score=sc(x);const floor=cls==='B'?QUOTA.floorB:QUOTA.floorA;
    if(cnt[cls]<req&&T-last[cls]>=QUOTA.gap&&(score>=floor||e>=QUOTA.force)){tier=cls;quota=true}}
   if(!tier)continue;seen.add(key);const A=M[s.tf];let o,fillT=null;
-  if(s.kind==='P'){o=pOutcome(A,s);if(o.fj!=null)fillT=A.b[o.fj].t}else o=outcome(A,s);
+  if(s.kind==='P'){o=pOutcome(A,s);if(o.fj!=null)fillT=A.b[o.fj].t}else if(s.kind==='E')o=eOutcome(A,s);else o=outcome(A,s);
   cnt[tier]++;last[tier]=T;const st=statOf(s.id);
-  out.push({tier,quota,kind:s.kind==='P'?'P':'D',id:s.id,key,s,tf:s.tf,long:s.long,T,entry:s.entry,sl:s.sl,tp:s.tp,rr:Math.abs(s.tp-s.entry)/Math.abs(s.entry-s.sl),name:s.name||label(s.id),tpLab:s.tpLab,st,hit:st?st[1]:null,R:st?st[2]:null,out:o.out,oR:o.R,fillT,
+  out.push({tier,quota,kind:s.kind==='P'?'P':s.kind==='E'?'E':'D',id:s.id,key,s,tf:s.tf,long:s.long,T,entry:s.entry,sl:s.sl,tp:s.tp,tp1:s.tp1,rr:Math.abs(s.tp-s.entry)/Math.abs(s.entry-s.sl),name:s.name||label(s.id),tpLab:s.tpLab,st,hit:st?st[1]:null,R:st?st[2]:null,out:o.out,oR:o.R,fillT,
    fillBy:s.kind==='P'?T+s.wait*MS[s.tf]:null,expire:s.kind==='P'?(fillT?fillT+(s.H-1)*MS[s.tf]:T+(s.wait+s.H)*MS[s.tf]):T+((s.H||40)-2)*MS[s.tf]})}
   // 마지막 보충: 체크포인트(B 10·16·22·04시, A 15시)마다 그때까지 몫이 모자라면 바로 채운다
  for(const cls of['B','A']){const cks=cls==='B'?QUOTA.ckB:QUOTA.ckA;const tf=cls==='B'?QUOTA.fB:QUOTA.fA;const A=M[tf];if(!A)continue;
@@ -322,10 +343,10 @@ function cooldownAfter(P){if(P.out==='cancel')return P.closeT;return P.closeT+(P
 /* 바 배열 → 상위 시간봉 묶기 */
 function resample(b,ms){const out=[];let cur=null;for(const x of b){const t=Math.floor(x.t/ms)*ms;if(!cur||cur.t!==t){cur={t,o:x.o,h:x.h,l:x.l,c:x.c,v:x.v};out.push(cur)}else{if(x.h>cur.h)cur.h=x.h;if(x.l<cur.l)cur.l=x.l;cur.c=x.c;cur.v+=x.v}}return out}
 
-function label(id){const[k,tf,d,tag]=id.split('-');const L=d==='L';if(k==='Q')return`${NAME[tf]} ${L?'정배열 눌림':'역배열 반등'} → 20이평 ${L?'롱':'숏'} 지정가 (60이평 자리가 무효일 만큼 추세가 강할 때 · 손절 60이평 너머 · 목표 손절폭의 ${Q20.tk}배)`;if(k==='M')return`${NAME[tf]} 대파동 ${L?'바닥':'천장'} 패턴 완성 → 중파동 2파를 기다리지 않고 20이평 ${L?'상향':'하향'} 꺾임에 ${L?'롱':'숏'} (손절 패턴 ${L?'저점':'고점'} 너머 0.6 ATR · 목표 60이평)`;if(k==='F')return`${NAME[tf]} 위 차트 대파동 방향 · 지금 구조 기준 ${L?'롱':'숏'} (최근 20봉 ${L?'저점':'고점'} 너머 손절 · 목표 손절폭의 1.2배)`;if(k==='P')return`${NAME[tf]} ${L?'정배열 눌림':'역배열 반등'} → 60이평 ${L?'롱':'숏'} 지정가 (예측 진입 · 손절 120이평 너머 · 목표 손절폭의 ${PK.tk}배)`;const base={R1:`대파동 ${L?'바닥':'천장'} → 중파동 2파 끝`,R2:`중파동 ${L?'바닥':'천장'} → 소파동 2파 끝`,C1:`${L?'정배열 눌림':'역배열 반등'} · 중파동 교차`,C2:`${L?'정배열 눌림':'역배열 반등'} · 소파동 교차`,C3:`${L?'정배열':'역배열'} 20~60이평 사이 · 소파동 ${L?'저점상승 쌍바닥':'고점하락 쌍봉'}`,C4:`${L?'정배열':'역배열'} 20~60이평 사이 · 중파동 ${L?'쌍바닥':'쌍봉'}`}[k];
+function label(id){const[k,tf,d,tag]=id.split('-');const L=d==='L';if(k==='Q')return`${NAME[tf]} ${L?'정배열 눌림':'역배열 반등'} → 20이평 ${L?'롱':'숏'} 지정가 (60이평 자리가 무효일 만큼 추세가 강할 때 · 손절 60이평 너머 · 목표 손절폭의 ${Q20.tk}배)`;if(k==='E')return`${NAME[tf]} 대파동 깔끔한 천장 완성 → 60이평 숏 (정확도 우선 · 손절 패턴 고점 너머 0.6 ATR)`;if(k==='M')return`${NAME[tf]} 대파동 ${L?'바닥':'천장'} 패턴 완성 → 중파동 2파를 기다리지 않고 20이평 ${L?'상향':'하향'} 꺾임에 ${L?'롱':'숏'} (손절 패턴 ${L?'저점':'고점'} 너머 0.6 ATR · 목표 60이평)`;if(k==='F')return`${NAME[tf]} 위 차트 대파동 방향 · 지금 구조 기준 ${L?'롱':'숏'} (최근 20봉 ${L?'저점':'고점'} 너머 손절 · 목표 손절폭의 1.2배)`;if(k==='P')return`${NAME[tf]} ${L?'정배열 눌림':'역배열 반등'} → 60이평 ${L?'롱':'숏'} 지정가 (예측 진입 · 손절 120이평 너머 · 목표 손절폭의 ${PK.tk}배)`;const base={R1:`대파동 ${L?'바닥':'천장'} → 중파동 2파 끝`,R2:`중파동 ${L?'바닥':'천장'} → 소파동 2파 끝`,C1:`${L?'정배열 눌림':'역배열 반등'} · 중파동 교차`,C2:`${L?'정배열 눌림':'역배열 반등'} · 소파동 교차`,C3:`${L?'정배열':'역배열'} 20~60이평 사이 · 소파동 ${L?'저점상승 쌍바닥':'고점하락 쌍봉'}`,C4:`${L?'정배열':'역배열'} 20~60이평 사이 · 중파동 ${L?'쌍바닥':'쌍봉'}`}[k];
  const tg=SHORT[tf]&&tag?`${tag[0]==='B'?'위 차트 대파동 같은 방향':'위 차트 대파동 아직 반대'} · ${tag[1]==='A'?'위 차트 반대 배열 뚜렷':tag[1]==='N'?'위 차트 반대 배열 약함':tag[1]==='s'?'20이평 '+(L?'상승':'하락')+' 중':'20이평 기울기 반대'}`:({dA:`일봉 ${L?'역배열':'정배열'}일 때`,dN:`일봉 ${L?'역배열':'정배열'} 아닐 때`})[tag]||(tag&&tag.length===2?`20이평 ${tag[0]==='s'?(L?'상승':'하락')+' 중':'기울기 반대'} · ${tag[1]==='F'?'240까지 전체 '+(L?'정배열':'역배열'):'부분 '+(L?'정배열':'역배열')}`:'');return`${NAME[tf]} ${base} ${L?'롱':'숏'}`+(tg?` (${tg})`:'')}
 function fmt(x){return isFinite(x)?Math.round(x).toLocaleString('en-US'):'-'}
 function view(A,i){const o=Object.create(A);o.n=i+1;return o}
-G.WET={MSH,maShapeAt,VT,vturnAt,hitOfId,forceAt,QUOTA,Q20,predict20At,quotaPlans,W3,w3State,predictAt,pOutcome,pEvidence,PTF,PK,viewsSince,SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
+G.WET={ENRG,energyAt,eOutcome,MSH,maShapeAt,VT,vturnAt,hitOfId,forceAt,QUOTA,Q20,predict20At,quotaPlans,W3,w3State,predictAt,pOutcome,pEvidence,PTF,PK,viewsSince,SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
 })(typeof window!=='undefined'?window:globalThis);
 if(typeof module!=='undefined')module.exports=globalThis.WET;

@@ -333,8 +333,8 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px;flex:none;accent-c
 }
 </style>
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js" integrity="sha384-JZigAjwiaZtkUbA44CWkPaT3iBb/mU5pO6QOANp+OqHd4q+1+7MG1kzp2OOP9ZfP" crossorigin="anonymous"></script>
-<script src="wet-engine.js?v=20261218a"></script>
-<script src="wet-stats.js?v=20261218a"></script>
+<script src="wet-engine.js?v=20261218b"></script>
+<script src="wet-stats.js?v=20261218b"></script>
 <script>
 {
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -1036,7 +1036,7 @@ function vtCard(M,LPx,now,tag){const f0=v=>fmt(v,v<100?3:v<1000?2:1);const pc=(a
 function coCard(day0,now,scalp,freq){const out=[];for(const sym of CO_SYMS){if(sym===S.sym)continue;const c=window.__CO[sym];const nm=sym.replace('USDT','');
   if(!c||!c.M||!c.M['240']||!c.M['D']){out.push(`<div class="card" style="margin-top:14px"><h2>${nm} 작전</h2><p class="mut">${nm} 시세를 불러오는 중입니다…</p></div>`);continue}
   const M=c.M,LPc=c.LP;const ck=c.k+'|'+day0+'|'+scalp+'|'+freq;if(!c.qp||c.qk!==ck){let v=[];try{v=WET.quotaPlans(M,day0,now,{allowB:scalp})}catch(e){}c.qp=v;c.qk=ck}const QP=c.qp;
-  const act=QP.filter(x=>x.out==='wait'||x.out==='open');const pick=act.filter(x=>x.tier==='A').slice(-1)[0]||act.slice(-1)[0]||null;
+  const act=QP.filter(x=>x.out==='wait'||x.out==='open'||x.out==='tp1');const pick=act.filter(x=>x.tier==='A').slice(-1)[0]||act.slice(-1)[0]||null;
   const f0=v=>fmt(v,v<100?3:v<1000?2:1);const pc=(a,b)=>(Math.abs(a-b)/b*100).toFixed(2)+'%';
   const stx={tp:'<b class="up">목표 도달</b>',sl:'<b class="dn">손절</b>',time:'<span class="mut">기한 종료</span>',open:'<b class="ac">진행 중</b>',wait:'<b class="ac">지정가 대기</b>',cancel:'<span class="mut">미체결 취소</span>'};
   const head=pick?`<div class="vbig ${pick.long?'up':'dn'}" style="font-size:24px">${pick.long?'롱':'숏'} ${pick.out==='wait'?'지정가 대기':(pick.tier==='A'?'작전':'단타')+' 진행 중'} <span class="hitb">적중률 ${Math.round((hitOf(pick)||0)*100)}%</span></div>
@@ -1101,8 +1101,8 @@ function renderBrief(){const box=$('#sumBox');if(!box||!window.WET)return;if(!D[
   plan=`<table class="lv"><tbody>
   <tr><td>셋업</td><td><span class="tier ${isB?'tb':'ta'}">${isB?'B 단타':'A 작전'}</span>${P.quota?`<span class="badge" style="margin-right:4px">${P.force?'마지막 보충':'할당 보충'} · 수량 ${P.force?'1/4':'1/2'}</span>`:'<span class="badge b-up" style="margin-right:4px">검증 통과</span>'} <b>${esc(P.name)}</b><div class="mut" style="font-size:12px">${esc(WET.label(P.setup))}</div>${isB&&P.kind==='P'?'<div class="ac" style="font-size:12px;margin-top:4px">예측 지정가 단타: 되돌림이 '+(P.setup[0]==='Q'?'20':'60')+'이평까지 올 때만 체결됩니다. 익절폭이 손절폭의 1.2배이고, 적중률이 50~60%대라 손절이 연속으로 나올 수 있습니다. 손절은 반드시 지킵니다.</div>':''}</td></tr>
   <tr><td>진입 (지정가)</td><td class="num ac"><b>${fmt(P.entry,1)}</b> <span class="mut" style="font-size:12px">${P.kind==='P'?(P.setup[0]==='Q'?'20':'60')+'이평 예측 진입 · 주문 '+kstStr(P.T)+(P.state==='wait'?' · <b class="ac">체결 대기</b>':' · 체결됨'):'신호 봉 마감가 · '+kstStr(P.T)}</span>${adv>0.6?`<div class="dn" style="font-size:12px">현재가가 이미 ${adv.toFixed(1)} ATR 유리하게 움직임 — 추격하지 말고 지정가만</div>`:''}</td></tr>
-  <tr><td>손절 (무효화)</td><td class="num dn"><b>${fmt(P.sl,1)}</b> (${pct((P.sl/P.entry-1)*100)}) <div class="mut" style="font-size:12px">${P.kind==='P'?(P.setup[0]==='Q'?'60이평 너머 0.35 ATR — 20·60이평을 모두 넘으면 예측 실패':'120이평 너머 0.35 ATR — 60·120이평을 모두 넘으면 예측 실패'):P.setup&&P.setup[0]==='M'?`대파동 패턴 ${L?'저점':'고점'} 너머 0.6 ATR — 패턴 ${L?'저점':'고점'}을 다시 넘으면 패턴 실패`:P.setup&&P.setup[0]==='F'?`최근 20봉 ${L?'저점':'고점'} 너머 0.35 ATR`:`작은 파동 2파 ${L?'저점':'고점'} 너머 0.35 ATR — 직전 ${L?'저점':'고점'} 바로 ${L?'아래':'위'} 손절 사냥(피날레 파동) 회피`}</div></td></tr>
-  <tr><td>목표</td><td class="num up"><b>${fmt(P.tp,1)}</b> (${pct((P.tp/P.entry-1)*100)}) · 손익비 ${P.rr.toFixed(2)} <div class="mut" style="font-size:12px">${esc(P.tpLab)}${P.kind==='P'?' — 익절폭이 손절폭보다 큼':/^[RM]/.test(P.setup)?' — 책의 도달 범위':' — 추세 지속 공식의 직전 고·저점'}</div></td></tr>
+  <tr><td>손절 (무효화)</td><td class="num dn"><b>${fmt(P.sl,1)}</b> (${pct((P.sl/P.entry-1)*100)}) <div class="mut" style="font-size:12px">${P.kind==='P'?(P.setup[0]==='Q'?'60이평 너머 0.35 ATR — 20·60이평을 모두 넘으면 예측 실패':'120이평 너머 0.35 ATR — 60·120이평을 모두 넘으면 예측 실패'):P.setup&&P.setup[0]==='E'?`대파동 깔끔한 패턴 ${L?'저점':'고점'} 너머 0.6 ATR — 패턴이 깨지면 무효`:P.setup&&P.setup[0]==='M'?`대파동 패턴 ${L?'저점':'고점'} 너머 0.6 ATR — 패턴 ${L?'저점':'고점'}을 다시 넘으면 패턴 실패`:P.setup&&P.setup[0]==='F'?`최근 20봉 ${L?'저점':'고점'} 너머 0.35 ATR`:`작은 파동 2파 ${L?'저점':'고점'} 너머 0.35 ATR — 직전 ${L?'저점':'고점'} 바로 ${L?'아래':'위'} 손절 사냥(피날레 파동) 회피`}</div></td></tr>
+  <tr><td>목표</td><td class="num up"><b>${fmt(P.tp,1)}</b> (${pct((P.tp/P.entry-1)*100)}) · 손익비 ${P.rr.toFixed(2)} <div class="mut" style="font-size:12px">${esc(P.tpLab)}${P.kind==='P'?' — 익절폭이 손절폭보다 큼':/^[RME]/.test(P.setup)?' — 책의 도달 범위':' — 추세 지속 공식의 직전 고·저점'}</div></td></tr>
   <tr><td>기한</td><td class="num">${P.state==='wait'?`${kstStr(P.fillBy)}까지 지정가에 안 닿거나, 먼저 목표가를 찍으면 주문 취소`:`${kstStr(P.expire)}까지 목표·손절 어느 쪽도 안 닿으면 종료`}</td></tr>
   <tr><td>수량 (1회 손실 ${+(S.risk*sizeW).toFixed(2)}%${sizeW<1?' · 보충 비중':''})</td><td class="num"><b>${fmt(qty,4)} ${esc(sym.replace('USDT',''))}</b> · 규모 ${fmt(notional,0)} USDT · 필요 레버리지 ${levNeed.toFixed(1)}배${levNeed>S.lev?` <span class="dn">(설정 ${S.lev}배 초과 — 수량 줄이기)</span>`:''}</td></tr>
   <tr><td>지금</td><td class="num">현재가 ${fmt(LP,1)}${P.state==='wait'?` · 지정가까지 <b class="ac">${(Math.abs(P.entry-LP)/LP*100).toFixed(2)}%</b>`:''} · 목표까지 ${toT>0?(toT/LP*100).toFixed(2)+'% 남음':'<b class="up">도달</b>'} · 손절까지 ${toS>0?(toS/LP*100).toFixed(2)+'% 여유':'<b class="dn">이탈</b>'}</td></tr>
@@ -1121,7 +1121,7 @@ function renderBrief(){const box=$('#sumBox');if(!box||!window.WET)return;if(!D[
  // 오늘의 관점
  let day0=Math.floor((now+9*36e5)/864e5)*864e5;/* 한국시간 오늘 오전 9시 */if(day0>now)day0-=864e5;const vk=BRM_K+'|'+freq+'|'+scalp+'|'+quotaOn+'|'+(QP?QP.length:0);if(!BRV||BRV.k!==vk){let v=[];try{v=quotaOn&&QP?QP.map(x=>({...x,hit:hitOf(x)==null?NaN:hitOf(x)})):WET.viewsSince(M,day0,{allowB:scalp})}catch(e){}BRV={k:vk,v}}
  const VS=BRV.v,nA=VS.filter(x=>x.tier==='A').length,nB=VS.filter(x=>x.tier==='B').length;
- const oTx=x=>({tp:'<b class="up">목표 도달</b>',sl:'<b class="dn">손절</b>',time:'<span class="mut">기한 종료</span>',open:'<b class="ac">진행 중</b>',wait:'<b class="ac">지정가 대기</b>',cancel:'<span class="mut">미체결 취소</span>'})[x.out]+(x.oR!=null&&x.out!=='open'?` <span class="mut">${Rs(x.oR)}</span>`:'');
+ const oTx=x=>({tp:'<b class="up">목표 도달</b>',sl:'<b class="dn">손절</b>',time:'<span class="mut">기한 종료</span>',open:'<b class="ac">진행 중</b>',wait:'<b class="ac">지정가 대기</b>',cancel:'<span class="mut">미체결 취소</span>',tp1:'<b class="up">1차 익절 · 진행 중</b>',be:'<b class="up">1차 익절 후 본전</b>'})[x.out]+(x.oR!=null&&x.out!=='open'?` <span class="mut">${Rs(x.oR)}</span>`:'');
  const vrow=VS.slice().reverse().slice(0,12).map(x=>`<tr><td class="num">${kstStr(x.T).slice(-5)}</td><td><span class="tier ${x.tier==='A'?'ta':'tb'}">${x.tier}</span></td><td class="${x.long?'up':'dn'}" style="text-align:left"><b>${x.long?'롱':'숏'}</b> ${esc(NM[x.tf])}</td><td class="num">${x.quota?`<span class="badge" style="font-size:11px">${x.force?'마지막':'보충'}</span> `:''}<b>${isFinite(x.hit)?Math.round(x.hit*100)+'%':'-'}</b> <span class="mut" style="font-size:12px">1:${(Math.abs(x.tp-x.entry)/Math.abs(x.entry-x.sl)).toFixed(1)}</span></td><td class="num" style="font-size:12px">${fmt(x.entry,0)} / <span class="dn">${fmt(x.sl,0)}</span> / <span class="up">${fmt(x.tp,0)}</span></td><td>${oTx(x)}</td></tr>`).join('');
  const vpl=r.pend.map(p=>({p,g:WET.grade({id:p.id})})).filter(x=>x.g.ok&&x.g.st&&x.g.st[1]>=0.5&&(scalp||x.g.tier==='A')).slice(0,6);
  const vpend=vpl.map(({p,g})=>`<li><span class="tier ${g.tier==='A'?'ta':'tb'}">${g.tier}</span><b class="${p.long?'up':'dn'}">${p.long?'롱':'숏'}</b> <b>${Math.round(g.st[1]*100)}%</b> · ${esc(p.txt)}</li>`).join('');

@@ -526,6 +526,34 @@ function tfLink(M){const LAD=['D','240','60','10'].filter(t=>M[t]);const R={};fo
   `${nm} ${WNM[O.w]} ${O.name} → ${sd}${ctr?(L?' (역배열 속 반등)':' (정배열 속 눌림)'):''} · 목표 ${r1}~${r2}이평 · ${state==='go'?'10분 타점':state==='late'?'추격 금지':'10분 대기'}`;
  return{rows,dir:state==='done'?0:(L?1:-1),bigDir:L?1:-1,state,head,steps,rel,origin:{tf:O.tf,name:nm,wave:WNM[O.w],pattern:O.name,div:O.div,open:O.open,age:O.age},base:O.tf,pairs,judge,reach,exhaust:ex,exhausted:done,t10}}
 
+/* 단기 매수 기회(10분 기준, 2026-12-18 공부 반영): 메인 방향은 1H 대파동이 정하고, 10분 바닥 패턴은 반등 크기·타이밍에만 쓴다.
+   - 1H 대파동 상승(순방향): 10분 중·소파동 저점 상승 바닥 패턴 확정(골든크로스 3봉 이내) → 최소 도달범위 이평까지
+   - 1H 대파동 하락(반등): 하락 3파 끝 신호(대량 장대음봉 + 아래꼬리, 8봉 이내) + 10분 소·중파동 바닥 패턴 확정일 때만,
+     목표는 10이평~40이평(반등 크기 제한), 60이평이 막 꺾인 직후(12봉 이내)의 첫 다이버전스 바닥은 거른다
+   손절 = 패턴 저점(꼬리) 아래 0.1ATR, 손절폭 0.2% 미만(수수료에 먹힘)·1.0% 초과(단타로 멂)는 제외, 손익비 1.2 미만 제외 */
+function scalpLong(M){const A=M['10'],H=M['60'];if(!A||!H||A.n<260)return null;const i=A.n-1,c=A.c[i],at=A.atr[i];const hb=wdir(H,'big',H.n-1),hs=wdir(H,'small',H.n-1);
+ const mode=hb.v>0?'trend':'rebound';const why=[];why.push(`1H 대파동 ${hb.txt} (K ${hb.k} / D ${hb.d}) → ${mode==='trend'?'순방향 롱(눌림 매수)':'롱은 반등만, 목표 10~40이평'}`);
+ /* 10분 바닥 패턴: 최근 3봉 안에 골든크로스로 확정된 소·중파동 바닥(완성 바닥 2개 이상) */
+ let pat=null;for(const w of ['mid','small']){const st=A.st[w];let x=-1;for(let j=i;j>=i-2;j--){if(st.k[j]>st.d[j]&&st.k[j-1]<=st.d[j-1]){x=j;break}}if(x<0)continue;
+  const R=realExt(A,w,i,true).filter(q=>!q.open);if(R.length<2)continue;const b2=R[R.length-1],b1=R[R.length-2];if(b2.e<x-3)continue;
+  pat={w,b1,b2,up:b2.ext>b1.ext+2,flat:Math.abs(b2.ext-b1.ext)<=2,n:R.length>=3?3:2};break}
+ /* 하락 3파 끝: 대량(거래량 3배 이상) 음봉 + 이후 아래꼬리(몸통보다 긴 꼬리) 봉, 8봉 이내 */
+ let w3=null;for(let j=i;j>=i-8;j--){const b=A.b[j];if(A.rv[j]>=3&&b.c<b.o&&(b.o-b.c)>=1.2*at){for(let q=j;q<=Math.min(i,j+3);q++){const z=A.b[q];const tail=Math.min(z.o,z.c)-z.l,body=Math.abs(z.c-z.o);if(tail>=Math.max(body,0.4*at)){w3={j,q,low:Math.min(...A.b.slice(j,q+1).map(x=>x.l))};break}}if(w3)break}}
+ /* 60이평 꺾인 직후 */let turned60=-1;for(let j=i;j>=i-12;j--){const m=A.ma[60];if(m[j]<m[j-1]&&m[j-1]>=m[j-2]){turned60=j;break}}
+ const name=pat?`10분 ${WNM[pat.w]} ${pat.n>=3?'쓰리바닥':'쌍바닥'}(${pat.up?'저점 상승':pat.flat?'비슷':'저점 하락'})`:'';
+ const wait=(t)=>({state:'wait',mode,head:t,why,hb,hs});
+ if(!pat){why.push('10분 소·중파동 바닥 패턴 확정 없음');const Z=(nearZones(A,i,1).dn||[])[0];return wait(mode==='trend'?`대기 — 10분 소·중파동 바닥 패턴(골든크로스)을 기다립니다${Z?` · 지지 구간 ${fmt(Z.lo)}~${fmt(Z.hi)}`:''}`:`대기 — 1H 대파동 하락 중, 하락 3파 끝(대량 장대음봉+아래꼬리)과 10분 바닥 패턴이 함께 나올 때만${Z?` · 지켜볼 지지 구간 ${fmt(Z.lo)}~${fmt(Z.hi)}`:''}`)}
+ why.push(`${name} 골든크로스 확정`);
+ if(mode==='trend'&&!pat.up&&!pat.flat){why.push('순방향인데 저점 하락 바닥 — 약함');return wait('대기 — 저점 하락 바닥이라 다음 저점 상승 바닥을 기다립니다')}
+ if(mode==='rebound'){if(!w3){why.push('하락 3파 끝 신호(대량 장대음봉+아래꼬리) 없음');return wait('대기 — 1H 대파동 하락 중이라 하락 3파 끝 신호 없이는 롱 금지')}
+  why.push(`하락 3파 끝: 거래량 ${A.rv[w3.j].toFixed(1)}배 장대음봉 + 아래꼬리(저점 ${fmt(w3.low)})`);
+  if(turned60>=0&&pat.b2.e>=turned60-2&&pat.up&&!w3){why.push('60이평이 막 꺾인 직후의 다이버전스 바닥 — 거름');return wait('대기 — 역배열 진입 직후 다이버전스 바닥은 거릅니다')}}
+ const low=Math.min(pat.b2.px,w3?w3.low:Infinity);const sl=low-0.1*at;const risk=c-sl,rp=risk/c*100;
+ const lst=mode==='trend'?(pat.w==='mid'?[20,40,60]:[10,20,40]):[10,20,40];/* 목표는 패턴 크기 범위 안의 이평까지만(멀리 있는 큰 이평으로 건너뛰지 않음) */let tp=null,tpMa=null;for(const p of lst){const v=A.ma[p][i];if(isFinite(v)&&v>c+0.3*at){tp=v;tpMa=p;break}}
+ if(!tp){why.push('위쪽에 목표 이평이 가까이 없음');return wait('대기 — 목표 이평이 현재가 바로 위에 없습니다')}
+ const rr=(tp-c)/risk;if(rp<0.2||rp>1.0||rr<1.2){why.push(`손절폭 ${rp.toFixed(2)}% · 손익비 ${rr.toFixed(2)} — 기준(0.2~1.0%, 1.2 이상) 밖`);return wait('대기 — 손절폭·손익비가 기준 밖입니다')}
+ return{state:'go',mode,head:`단기 롱 — ${name}${mode==='rebound'?' (반등)':''}`,entry:c,sl,tp,tpMa,rr,riskPct:rp,why,hb,hs,w:pat.w}}
+
 /* 교차 확인: USDT.D(테더 도미넌스)는 BTC와 반대로 움직이고(디커플링), ETH·SOL은 BTC보다 먼저 패턴을 보여 주는 경우가 많다.
    USDT.D 근사 = 주요 코인(BTC·ETH·SOL) 시총 가중 지수의 역수. 스테이블코인 발행량 변화는 담지 못하므로 실제 USDT.D 차트로 함께 확인한다. */
 function domProxy(list,scale){/* list: [{b:bars,w:weight}] 같은 시간봉. 시각이 모두 있는 봉만 사용 */
@@ -578,6 +606,6 @@ function outlookTF(A,tf){if(!A||A.n<260)return null;const i=A.n-1,out=[];const f
   const kd=n>=3?'t':'d';const st2=fs[`X-${tf}-${w}-${L?'L':'S'}-${kd}`];const cp=st2&&st2[0]>=12?st2[1]:null;
   const r=minReach(A,i,w,L);out.push({w,wn:WNM[w],L,name,stage,lv,cond,cp,reach:r,px:prev.px,bottoms:done.map(x=>+x.ext.toFixed(1))})}
  return out}
-G.WET={outlookTF,minReach,domProxy,crossHint,crossCheck,smt,tfLink,linkRow,LINK_TF,confluenceAt,macdOf,phaseAt,zonesAt,nearZones,inZone,PHASE_ST,formAt,formConfirm,formGrade,formNow,FORM_W,setForm:x=>{FORM=x||{}},getForm:()=>FORM,passes,FC,forecast,ENRG,energyAt,eOutcome,MSH,maShapeAt,VT,vturnAt,hitOfId,forceAt,QUOTA,Q20,predict20At,quotaPlans,W3,w3State,predictAt,pOutcome,pEvidence,PTF,PK,viewsSince,SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},setTune:x=>{TUNE=x||{};for(const id in TUNE)STATS[id]=TUNE[id].st},getTune:()=>TUNE,getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
+G.WET={scalpLong,realExt,outlookTF,minReach,domProxy,crossHint,crossCheck,smt,tfLink,linkRow,LINK_TF,confluenceAt,macdOf,phaseAt,zonesAt,nearZones,inZone,PHASE_ST,formAt,formConfirm,formGrade,formNow,FORM_W,setForm:x=>{FORM=x||{}},getForm:()=>FORM,passes,FC,forecast,ENRG,energyAt,eOutcome,MSH,maShapeAt,VT,vturnAt,hitOfId,forceAt,QUOTA,Q20,predict20At,quotaPlans,W3,w3State,predictAt,pOutcome,pEvidence,PTF,PK,viewsSince,SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},setTune:x=>{TUNE=x||{};for(const id in TUNE)STATS[id]=TUNE[id].st},getTune:()=>TUNE,getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
 })(typeof window!=='undefined'?window:globalThis);
 if(typeof module!=='undefined')module.exports=globalThis.WET;

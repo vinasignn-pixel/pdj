@@ -110,7 +110,10 @@ function tagOf(kd,tf,f,cx,u){if(!SHORT[tf]){if(kd[0]==='R')return(cx.dCtr>=2)?'d
 /* 시간봉 tf의 i번째 봉 마감에서 새로 발생한 셋업들 */
 /* 익절폭 ≥ 손절폭 원칙: 목표가 손절폭보다 가까우면 손절폭 1배까지 넓힌다 */
 function minRR(s){if(Math.abs(s.tp-s.entry)<s.risk){s.tp=s.long?s.entry+s.risk:s.entry-s.risk;s.rr=1;s.tpLab=`${s.tpLab} 대신 손절폭 1배`}return s}
-function detectAt(M,tf,i){return detectAt0(M,tf,i).map(minRR)}
+/* 목표 재조정: 목표 도달 65%를 넘기도록 셋업별로 목표가를 원래 거리의 f배로 당긴다(tools/retune.js 백테스트 결과) */
+let TUNE={};
+function tune(s){const t=TUNE[s.id];if(!t||!(t.f<1))return s;s.tp=s.entry+(s.tp-s.entry)*t.f;s.rr=Math.abs(s.tp-s.entry)/s.risk;s.tpLab=`${s.tpLab}까지 거리의 ${Math.round(t.f*100)}%`;s.tuned=t.f;return s}
+function detectAt(M,tf,i){return detectAt0(M,tf,i).map(minRR).map(tune)}
 function detectAt0(M,tf,i){const A=M[tf];if(!A||i<260)return[];const out=[];const at=A.atr[i],px=A.c[i];if(!isFinite(at))return out;const T=A.b[i].t+MS[tf];
  for(const long of[true,false]){const S=long?1:-1;const cx=ctxOf(M,T,long);const u=SHORT[tf]?upCtx(M,tf,T,long):{};const mr=(MINRISK[tf]||0)*px;
   // R1/R2
@@ -151,14 +154,14 @@ function pendingAt(M,tf){const A=M[tf];const i=A.n-1;const out=[];if(i<260)retur
 /* 백테스트 통계표(셋업별 과거 성적). bt.html에서 계산해 갱신한다. [n, 목표도달률, 평균R, 검증n, 검증도달률, 검증평균R] */
 let STATS={};
 function statOf(id){return STATS[id]||null}
-const POLICY={mode:'strict',minHit:0.6,minN:12,minNShort:30,minR:0.10,B:{minHit:0.65,minN:12,minR:0.02},F:{minHit:0.55,minR:0.2}};
+const POLICY={mode:'strict',minHit:0.65,minN:12,minNShort:30,minR:0.05,B:{minHit:0.65,minN:12,minR:0.02},F:{minHit:0.55,minR:0.2}};
 /* A등급: 작전(목표 도달 70%↑·기대값 플러스). B등급: 단타 신호(5~30분, 도달률 65%↑·검증 60%↑, 이익은 작음) */
-/* 최종 기준(2026-12-18 전 셋업 재검증): 수수료 뺀 평균 손익 플러스 + 목표 도달 50% 이상 + 표본(단기 30건·1H 이상 12건) + 최근 검증 구간(5건 이상)이 마이너스가 아님.
+/* 2026-12-18 통일 기준: 목표 도달 65% 이상 + 수수료 뺀 평균 +0.05R 이상 + 표본(단기 30건·1H 이상 12건) + 최근 검증 구간(5건 이상)이 마이너스 아님. 엄격·빈도 우선 구분 없음.
+   (이전 기준) 최종 기준(2026-12-18 전 셋업 재검증): 수수료 뺀 평균 손익 플러스 + 목표 도달 50% 이상 + 표본(단기 30건·1H 이상 12건) + 최근 검증 구간(5건 이상)이 마이너스가 아님.
    엄격 모드는 여기에 목표 도달 60%·평균 +0.1R 이상만 '검증 통과'로 표시 */
-function passes(id){const st=statOf(id);if(!st)return false;const[n,h,R,nt,ht,Rt]=st;const sh=!!SHORT[id.split('-')[1]];return n>=(sh?POLICY.minNShort:POLICY.minN)&&h>=0.5&&R>0&&!(nt>=5&&Rt<0)}
+function passes(id){const st=statOf(id);if(!st)return false;const[n,h,R,nt,ht,Rt]=st;const sh=!!SHORT[id.split('-')[1]];return n>=(sh?POLICY.minNShort:POLICY.minN)&&h>=POLICY.minHit&&R>=POLICY.minR&&!(nt>=5&&Rt<0)}
 function grade(s){const st=statOf(s.id);if(!st)return{ok:false,why:'과거 표본 없음',st:null};const[n,h,R,nt,ht,Rt]=st;const sh=!!SHORT[s.id.split('-')[1]];
- if(!passes(s.id)){const why=n<(sh?POLICY.minNShort:POLICY.minN)?`과거 표본 ${n}건 — 판단하기엔 적음`:h<0.5?`과거 목표 도달 ${Math.round(h*100)}% — 50% 미만`:R<=0?`수수료 뺀 평균 손익 ${R.toFixed(2)}R — 플러스가 아님`:`최근 검증 구간 평균 ${Rt.toFixed(2)}R — 성적 하락`;return{ok:false,why,st}}
- const fq=POLICY.mode==='freq';if(!fq&&!(h>=POLICY.minHit&&R>=POLICY.minR))return{ok:false,why:`엄격 기준(목표 도달 ${Math.round(POLICY.minHit*100)}%·평균 +${POLICY.minR}R) 미달 — 데일리 게시에서만 사용`,st};
+ if(!passes(s.id)){const why=n<(sh?POLICY.minNShort:POLICY.minN)?`과거 표본 ${n}건 — 판단하기엔 적음`:h<POLICY.minHit?`과거 목표 도달 ${Math.round(h*100)}% — ${Math.round(POLICY.minHit*100)}% 미만`:R<POLICY.minR?`수수료 뺀 평균 손익 ${R.toFixed(2)}R — +${POLICY.minR}R 미만`:`최근 검증 구간 평균 ${Rt.toFixed(2)}R — 성적 하락`;return{ok:false,why,st}}
  return{ok:true,tier:sh?'B':'A',st}}
 
 /* 전장: 큰 시간봉 흐름 */
@@ -366,6 +369,6 @@ function label(id){const[k,tf,d,tag]=id.split('-');const L=d==='L';if(k==='Q')re
  const tg=SHORT[tf]&&tag?`${tag[0]==='B'?'위 차트 대파동 같은 방향':'위 차트 대파동 아직 반대'} · ${tag[1]==='A'?'위 차트 반대 배열 뚜렷':tag[1]==='N'?'위 차트 반대 배열 약함':tag[1]==='s'?'20이평 '+(L?'상승':'하락')+' 중':'20이평 기울기 반대'}`:({dA:`일봉 ${L?'역배열':'정배열'}일 때`,dN:`일봉 ${L?'역배열':'정배열'} 아닐 때`})[tag]||(tag&&tag.length===2?`20이평 ${tag[0]==='s'?(L?'상승':'하락')+' 중':'기울기 반대'} · ${tag[1]==='F'?'240까지 전체 '+(L?'정배열':'역배열'):'부분 '+(L?'정배열':'역배열')}`:'');return`${NAME[tf]} ${base} ${L?'롱':'숏'}`+(tg?` (${tg})`:'')}
 function fmt(x){return isFinite(x)?Math.round(x).toLocaleString('en-US'):'-'}
 function view(A,i){const o=Object.create(A);o.n=i+1;return o}
-G.WET={passes,FC,forecast,ENRG,energyAt,eOutcome,MSH,maShapeAt,VT,vturnAt,hitOfId,forceAt,QUOTA,Q20,predict20At,quotaPlans,W3,w3State,predictAt,pOutcome,pEvidence,PTF,PK,viewsSince,SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
+G.WET={passes,FC,forecast,ENRG,energyAt,eOutcome,MSH,maShapeAt,VT,vturnAt,hitOfId,forceAt,QUOTA,Q20,predict20At,quotaPlans,W3,w3State,predictAt,pOutcome,pEvidence,PTF,PK,viewsSince,SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},setTune:x=>{TUNE=x||{};for(const id in TUNE)STATS[id]=TUNE[id].st},getTune:()=>TUNE,getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
 })(typeof window!=='undefined'?window:globalThis);
 if(typeof module!=='undefined')module.exports=globalThis.WET;

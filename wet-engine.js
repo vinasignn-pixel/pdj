@@ -520,7 +520,7 @@ function crossHint(MB,MX,name,inv){/* inv=true: USDT.D처럼 BTC와 반대로 �
   if(!inv&&tf!=='10'){const ab=AX.c[iX]>AX.ma[20][iX],bb=AB.c[iB]>AB.ma[20][iB];if(ab&&!bb)H.push({tf,v:0.5,txt:`${nm} 20이평 위 유지(BTC는 아래) — 상대 강세`});if(!ab&&bb)H.push({tf,v:-0.5,txt:`${nm} 20이평 아래(BTC는 위) — 상대 약세`})}}
  const net=H.reduce((a,h)=>a+h.v,0);return{name,hints:H,net:+net.toFixed(1),bias:net>=1?1:net<=-1?-1:0}}
 function crossCheck(MB,X){/* X: {usdtd:M, ETH:M, SOL:M} → 종합 */const R=[];if(X.usdtd)R.push(crossHint(MB,X.usdtd,'USDT.D',true));for(const k of ['ETH','SOL'])if(X[k])R.push(crossHint(MB,X[k],k,false));
- const net=R.reduce((a,r)=>a+r.bias,0);return{items:R,net,bias:net>=1?1:net<=-1?-1:0}}
+ /* 엇갈리면 USDT.D를 우선(가중 2) */const net=R.reduce((a,r)=>a+r.bias*(r.name==='USDT.D'?2:1),0);return{items:R,net,bias:net>=2?1:net<=-2?-1:0}}
 G.WET={domProxy,crossHint,crossCheck,smt,tfLink,linkRow,LINK_TF,confluenceAt,macdOf,phaseAt,zonesAt,nearZones,inZone,PHASE_ST,formAt,formConfirm,formGrade,formNow,FORM_W,setForm:x=>{FORM=x||{}},getForm:()=>FORM,passes,FC,forecast,ENRG,energyAt,eOutcome,MSH,maShapeAt,VT,vturnAt,hitOfId,forceAt,QUOTA,Q20,predict20At,quotaPlans,W3,w3State,predictAt,pOutcome,pEvidence,PTF,PK,viewsSince,SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},setTune:x=>{TUNE=x||{};for(const id in TUNE)STATS[id]=TUNE[id].st},getTune:()=>TUNE,getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
 })(typeof window!=='undefined'?window:globalThis);
 if(typeof module!=='undefined')module.exports=globalThis.WET;

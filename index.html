@@ -107,6 +107,7 @@ main{max-width:1280px;margin:auto;padding:16px}
 .lv td:first-child{color:var(--mut)}.lv td{padding:8px}
 </style>
 <section id="t-sum">
+ <div id="wavePlan"></div>
  <div id="sumBox"><div class="card"><p class="mut">시세를 불러와 종합 판단을 계산하는 중입니다…</p></div></div>
  <div id="sumOld" hidden></div>
 </section>
@@ -336,6 +337,7 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px;flex:none;accent-c
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js" integrity="sha384-JZigAjwiaZtkUbA44CWkPaT3iBb/mU5pO6QOANp+OqHd4q+1+7MG1kzp2OOP9ZfP" crossorigin="anonymous"></script>
 <script src="wet-engine.js?v=20261218e"></script>
 <script src="wet-stats.js?v=20261218d"></script>
+<script src="wave-brief.js?v=20261218a"></script>
 <script>
 {
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];

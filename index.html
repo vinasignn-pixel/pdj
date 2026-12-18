@@ -337,7 +337,7 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px;flex:none;accent-c
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js" integrity="sha384-JZigAjwiaZtkUbA44CWkPaT3iBb/mU5pO6QOANp+OqHd4q+1+7MG1kzp2OOP9ZfP" crossorigin="anonymous"></script>
 <script src="wet-engine.js?v=20261218e"></script>
 <script src="wet-stats.js?v=20261218d"></script>
-<script src="wave-brief.js?v=20261218a"></script>
+<script src="wave-brief.js?v=20261218b"></script>
 <script>
 {
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -1231,7 +1231,7 @@ function renderBrief(){const box=$('#sumBox');if(!box||!window.WET)return;if(!D[
   <div class="vbig ${vcls}">${esc(verdict)}${P&&hitOf(P)!=null?` <span class="hitb">적중률 ${Math.round(hitOf(P)*100)}%</span>`:''}</div><div style="font-size:14px">${esc(P?why:'')}</div>
   ${justClosed?`<div style="margin-top:6px;font-size:13px">직전 작전 종료: ${esc(justClosed.name)} → <b class="${justClosed.out==='tp'?'up':'dn'}">${{tp:'목표 도달',sl:'손절',time:'기한 만료',cancel:'미체결 취소'}[justClosed.out]}</b></div>`:''}
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center"><button class="pri" id="bfCopy">작전 복사</button><button id="bfBrief">브리핑에 기록</button><button id="bfCalc"${P?'':' disabled'}>계산기로 보내기</button>
-   <span class="mut" style="font-size:12px;margin-left:auto">신호 범위</span><span class="tgw"><button id="bfA" class="tg${scalp?'':' on'}">작전만</button><button id="bfAB" class="tg${scalp?' on':''}">작전+단타</button></span><span class="mut" style="font-size:12px">기준</span><span class="tgw"><button id="bfS" class="tg${!freq?' on':''}">엄격</button><button id="bfF" class="tg${freq?' on':''}">빈도 우선</button></span><span id="bfMsg" class="mut" style="font-size:13px"></span></div></div>
+   <span style="display:inline-flex;gap:6px;align-items:center;margin-left:auto;white-space:nowrap"><span class="mut" style="font-size:12px">신호 범위</span><span class="tgw"><button id="bfA" class="tg${scalp?'':' on'}">작전만</button><button id="bfAB" class="tg${scalp?' on':''}">작전+단타</button></span></span><span style="display:inline-flex;gap:6px;align-items:center;white-space:nowrap"><span class="mut" style="font-size:12px">기준</span><span class="tgw"><button id="bfS" class="tg${!freq?' on':''}">엄격</button><button id="bfF" class="tg${freq?' on':''}">빈도 우선</button></span></span><span id="bfMsg" class="mut" style="font-size:13px"></span></div></div>
  ${bcard}
  ${(()=>{try{return coCard(day0,now,scalp,freq)}catch(e){return ''}})()}
  ${pcard}

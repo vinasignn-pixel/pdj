@@ -355,8 +355,8 @@ const cls=v=>v>0?'up':v<0?'dn':'';
 const DEF={minHit:70,sym:'BTCUSDT',bal:1000,risk:1,day:3,lev:10,mmr:0.5,fee:0.055,tf:'30',inv:44950,spanS:5,spanM:4,spanD:3,flatS:0.03,flatM:0.03,flatD:0.03,vx:3,bx:1.5,wBgT:20,wBgO:10,wMdT:10,wMdO:5,wSmT:5,wSmO:3};
 let S=Object.assign({},DEF,LS.get('set',{}));
 const MAS=[5,10,20,40,60,80,120,240,480,960];const PJ=[5,10,20,40,60,120,240];
-const MAC={5:'#ffffff',10:'#3fd6ff',20:'#ff7f7f',40:'#ffe24a',60:'#b8860b',80:'#9acd32',120:'#a066ff',240:'#2fbf5a',480:'#8a8f99',960:'#4b5060'};
-const STS=[['533',5,3,3,'#ff4d5a','캔들'],['1055',10,5,5,'#ffffff','5MA'],['201010',20,10,10,'#3fd6ff','10MA'],['402020',40,20,20,'#ffe24a','20MA'],['804040',80,40,40,'#b8860b','40MA']];
+/* 색은 사용자 TradingView 지표 색 그대로(고정 규칙) */const MAC={5:'#363A45',10:'#00BCD4',20:'#E57373',40:'#FFEB3B',60:'#DBA901',80:'#FFEB3B',120:'#9C27B0',240:'#4CAF50',480:'#787B86',960:'#787B86'};const CUP='#FFD400',CDN='#F23645';/* 캔들: 상승 노랑, 하락 빨강(고정 규칙) */
+const STS=[['533',5,3,3,'#FF5252','캔들'],['1055',10,5,5,'#FFFFFF','5MA'],['201010',20,10,10,'#00BCD4','10MA'],['402020',40,20,20,'#DBA901','20MA'],['804040',80,40,40,'#DBA901','40MA']];
 const TFS=[['30','30분'],['60','1H'],['120','2H'],['240','4H'],['360','6H'],['720','12H'],['D','1D'],['2D','2D'],['W','1W']];
 const TFX=[['5','5분'],['10','10분'],['15','15분'],...TFS];
 const API='https://api.bybit.com';
@@ -474,7 +474,7 @@ function updBox(){const el=$('#boxOv');if(!el||!chart||!ser.c)return;if(!OV.box|
 function renderChart(){const A=D[curTf];if(!A)return;const LC=window.LightweightCharts;if(!LC){$('#chartWrap').innerHTML='<p class="mut">차트 라이브러리를 불러오지 못했습니다. 아래 표의 값은 정상입니다.</p>';return}
  const opt=h=>({height:h,layout:{background:{color:'#121826'},textColor:'#8b96ad',fontFamily:'Pretendard'},grid:{vertLines:{color:'#1b2336'},horzLines:{color:'#1b2336'}},timeScale:{timeVisible:true,borderColor:'#263049'},rightPriceScale:{borderColor:'#263049',minimumWidth:78},crosshair:{mode:0}});
  if(!chart){chart=LC.createChart($('#chartWrap'),opt($('#chartWrap').clientHeight||430));volChart=LC.createChart($('#volWrap'),opt($('#volWrap').clientHeight||110));stChart=LC.createChart($('#stWrap'),opt($('#stWrap').clientHeight||170));
-  ser.c=chart.addCandlestickSeries({upColor:'#22c3a6',downColor:'#f0545f',borderVisible:false,wickUpColor:'#22c3a6',wickDownColor:'#f0545f'});
+  ser.c=chart.addCandlestickSeries({upColor:CUP,downColor:CDN,borderVisible:false,wickUpColor:CUP,wickDownColor:CDN});
   MAS.forEach(p=>ser[p]=chart.addLineSeries({color:MAC[p],lineWidth:p===60?2:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false}));
   ['H','L','M'].forEach(k=>stLines[k]=chart.addLineSeries({color:k==='M'?'#5aa9ff66':'#5aa9ff',lineWidth:k==='M'?1:2,lineStyle:k==='M'?3:2,priceLineVisible:false,lastValueVisible:k!=='M',crosshairMarkerVisible:false}));
   volSer.h=volChart.addHistogramSeries({priceFormat:{type:'volume'},priceLineVisible:false,lastValueVisible:false});volSer.m=volChart.addLineSeries({color:'#d6ad62',lineWidth:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
@@ -502,7 +502,7 @@ function renderChart(){const A=D[curTf];if(!A)return;const LC=window.Lightweight
       path=[{time:T(b[n-1]),value:px},{time:TF(5),value:t1},{time:TF(9),value:back},{time:TF(15),value:t3}]}}
     window.__PATH={up,n:Math.max(cT.n,cB.n)}}ser.path.setData(path)}catch(e){}
 
- volSer.h.setData(b.map(x=>({time:T(x),value:x.v,color:x.c>=x.o?'rgba(34,195,166,.7)':'rgba(240,84,95,.7)'})));{const vs=b.map(x=>x.v).sort((a,c)=>a-c),cap=(vs[Math.floor(vs.length*0.97)]||0)*1.3;volSer.h.applyOptions({autoscaleInfoProvider:o=>{const r=o();if(r&&cap>0)r.priceRange.maxValue=Math.min(r.priceRange.maxValue,cap);return r}})}const vm=maSer(b.map(x=>x.v),20);volSer.m.setData(b.map((x,i)=>vm[i]==null?null:{time:T(x),value:vm[i]}).filter(Boolean));
+ volSer.h.setData(b.map(x=>({time:T(x),value:x.v,color:x.c>=x.o?'rgba(255,212,0,.6)':'rgba(242,54,69,.6)'})));{const vs=b.map(x=>x.v).sort((a,c)=>a-c),cap=(vs[Math.floor(vs.length*0.97)]||0)*1.3;volSer.h.applyOptions({autoscaleInfoProvider:o=>{const r=o();if(r&&cap>0)r.priceRange.maxValue=Math.min(r.priceRange.maxValue,cap);return r}})}const vm=maSer(b.map(x=>x.v),20);volSer.m.setData(b.map((x,i)=>vm[i]==null?null:{time:T(x),value:vm[i]}).filter(Boolean));
  STS.forEach(([k])=>stSer[k].setData(b.map((x,i)=>A.st[k].K[i]==null?null:{time:T(x),value:A.st[k].K[i]}).filter(Boolean)));
  stSer.l80.setData(b.map(x=>({time:T(x),value:80})));stSer.l20.setData(b.map(x=>({time:T(x),value:20})));stSer.l50.setData(b.map(x=>({time:T(x),value:50})));stSer.zOB.setData(b.map(x=>({time:T(x),value:100})));stSer.zOS.setData(b.map(x=>({time:T(x),value:0})));
  const E=getExt(curTf),ev=E?E.ev:[];let lastTxt=Infinity,cnt=0;const mk=[],mob=innerWidth<=600;

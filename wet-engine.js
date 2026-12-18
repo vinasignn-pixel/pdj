@@ -271,6 +271,30 @@ function eOutcome(A,s){const L=s.long,d=L?1:-1;const fee=FEE*s.entry/s.risk;if(!
   if(st===0){if(L?b.l<=s.sl:b.h>=s.sl)return{out:'sl',j,R:-1-fee};if(L?b.h>=s.tp1:b.l<=s.tp1){st=1;if(L?b.h>=s.tp:b.l<=s.tp)return{out:'tp',j,R:0.5*r1+0.5*s.rr-fee};continue}}
   else{if(L?b.l<=s.entry:b.h>=s.entry)return{out:'be',j,R:0.5*r1-fee};if(L?b.h>=s.tp:b.l<=s.tp)return{out:'tp',j,R:0.5*r1+0.5*s.rr-fee}}}
  if(j>=A.n)return{out:st?'tp1':'open',j:A.n-1};const x=d*(A.c[j-1]-s.entry)/s.risk;return{out:'time',j,R:(st?0.5*r1+0.5*x:x)-fee}}
+/* 이평·패턴 예보.
+   ① 이평 흐름: 단순이평은 다음 봉에서 p봉 전 종가가 빠지므로, 다음 봉 종가가 그 값(기준가)보다 높으면 오르고 낮으면 내린다(정확한 계산).
+      지금 가격이 유지된다고 보고 몇 봉 뒤 꺾이는지·교차하는지 계산. 2년 검증(30분·1H·2H): 20이평 3봉 뒤 방향 88%·6봉 뒤 82%, 60이평 3봉 93%·6봉 90%.
+      5이평은 3봉 뒤 71%, 그 이상은 50%(예측 불가)라 다음 봉 기준가만 표시.
+   ② 패턴 예보: 첫 바닥(봉우리) 뒤 반등 중일 때 스토캐스틱이 과매수(과매도)에 닿기 전에 다시 꺾여 두 번째 바닥이 생길 확률(2년, 봉 기준).
+      두 번째 바닥이 더 높은 저점(깔끔)이 될 확률은 33~47%, 두 번째 바닥의 가격 위치는 이평으로 예측되지 않음(70% 이상 어느 이평에도 안 걸림) */
+const FC={p2:{'30':{big:{L:[.73,.75,.74,.66],S:[.67,.79,.75,.62]},mid:{L:[.75,.74,.67,.57],S:[.82,.80,.75,.65]}},
+ '60':{big:{L:[.65,.74,.70,.60],S:[.85,.85,.81,.64]},mid:{L:[.78,.76,.71,.60],S:[.74,.78,.73,.62]}},
+ '120':{big:{L:[.54,.71,.71,.55],S:[.69,.71,.69,.58]},mid:{L:[.64,.76,.71,.59],S:[.86,.86,.79,.58]}}},
+ all:{'30':{big:{L:.71,S:.71},mid:{L:.65,S:.73}},'60':{big:{L:.67,S:.76},mid:{L:.68,S:.70}},'120':{big:{L:.64,S:.66},mid:{L:.67,S:.74}}},
+ clean:{'30':{big:{L:.39,S:.43},mid:{L:.42,S:.42}},'60':{big:{L:.43,S:.47},mid:{L:.40,S:.43}},'120':{big:{L:.33,S:.34},mid:{L:.41,S:.45}}},
+ acc:{5:{1:1,3:.71},20:{3:.88,6:.82},60:{3:.93,6:.90}}};
+function forecast(M,tf){const A=M[tf];if(!A||A.n<300||!FC.p2[tf])return null;const i=A.n-1,C=A.c,px=C[i];const H=12;
+ const fl=(p,h)=>{let s=0;for(let j=i-p+1+h;j<=i;j++)s+=C[j];return(s+h*px)/p};/* 가격 유지 가정 h봉 뒤 이평 */
+ const ma=[5,20,60].map(p=>{const up=A.ma[p][i]>A.ma[p][i-1];const pivot=C[i+1-p];let turn=null;if(p>5)for(let h=1;h<=H;h++){const u=px>C[i+h-p];if(u!==up){turn=h;break}}
+  return{p,now:A.ma[p][i],up,pivot,turn,f3:p>5?fl(p,3):null,f6:p>5?fl(p,6):null,acc:FC.acc[p]}});
+ const cross=[];for(const[a,b]of[[5,20],[20,60]]){const g=A.ma[a][i]>A.ma[b][i];for(let h=1;h<=H;h++){const x=fl(a,h)>fl(b,h);if(x!==g){cross.push({a,b,h,gold:x});break}}}
+ const pat=[];for(const w of['big','mid'])for(const L of[true,false]){const s=waveState(A,w,i,L);if(!s||!s.n)continue;const D=L?'L':'S';const kk=L?s.k:100-s.k;const bk=Math.max(0,Math.min(3,Math.floor(kk/20)));
+  const W=w==='big'?'대파동':'중파동',B=L?'바닥':'봉우리',P2=L?'쌍바닥':'쌍봉';
+  if(s.n===1&&!s.open){if(kk>=80)continue;pat.push({w,long:L,stage:'p2',prob:FC.p2[tf][w][D][bk],txt:`${W} 첫 ${B} 뒤 ${L?'반등':'하락'} 중(${s.k.toFixed(0)}) → ${L?'80':'20'}에 닿기 전에 다시 꺾이면 ${P2}`,clean:FC.clean[tf][w][D]})}
+  else if(s.n===1&&s.open)pat.push({w,long:L,stage:'p1',prob:FC.all[tf][w][D],txt:`${W} 첫 ${B} 만드는 중(${s.k.toFixed(0)}) — 이 ${L?'바닥이':'봉우리가'} 끝나면 ${P2}으로 이어질 확률`,clean:FC.clean[tf][w][D]});
+  else if(s.n>=2&&s.open){const bs=s.base||[];const hl=bs.length>=2?(L?bs[bs.length-1].px>bs[bs.length-2].px:bs[bs.length-1].px<bs[bs.length-2].px):null;
+   pat.push({w,long:L,stage:'form',prob:null,txt:`${W} ${s.txt||P2+' 형성 중'} — ${W} ${L?'골든':'데드'}크로스가 봉 마감으로 나오면 완성`,hl})}}
+ return{tf,px,ma,cross,pat}}
 /* 하루 할당: 오전 9시 시작 하루 동안 B 최소 4회 · A 최소 1회.
    검증 통과 신호를 먼저 쓰고, 진도가 늦으면(B는 6시간마다 1회, A는 18시간 지나도록 0회) 손익비 1 이상 파동 셋업 중에서 보충한다 */
 const QUOTA={B:4,A:1,bLead:6,aAt:0,floorB:-0.15,floorA:-0.2,force:3,gap:30*6e4,ckB:[],ckA:[],fB:'15',fA:'60',minHit:0.5};
@@ -347,6 +371,6 @@ function label(id){const[k,tf,d,tag]=id.split('-');const L=d==='L';if(k==='Q')re
  const tg=SHORT[tf]&&tag?`${tag[0]==='B'?'위 차트 대파동 같은 방향':'위 차트 대파동 아직 반대'} · ${tag[1]==='A'?'위 차트 반대 배열 뚜렷':tag[1]==='N'?'위 차트 반대 배열 약함':tag[1]==='s'?'20이평 '+(L?'상승':'하락')+' 중':'20이평 기울기 반대'}`:({dA:`일봉 ${L?'역배열':'정배열'}일 때`,dN:`일봉 ${L?'역배열':'정배열'} 아닐 때`})[tag]||(tag&&tag.length===2?`20이평 ${tag[0]==='s'?(L?'상승':'하락')+' 중':'기울기 반대'} · ${tag[1]==='F'?'240까지 전체 '+(L?'정배열':'역배열'):'부분 '+(L?'정배열':'역배열')}`:'');return`${NAME[tf]} ${base} ${L?'롱':'숏'}`+(tg?` (${tg})`:'')}
 function fmt(x){return isFinite(x)?Math.round(x).toLocaleString('en-US'):'-'}
 function view(A,i){const o=Object.create(A);o.n=i+1;return o}
-G.WET={ENRG,energyAt,eOutcome,MSH,maShapeAt,VT,vturnAt,hitOfId,forceAt,QUOTA,Q20,predict20At,quotaPlans,W3,w3State,predictAt,pOutcome,pEvidence,PTF,PK,viewsSince,SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
+G.WET={FC,forecast,ENRG,energyAt,eOutcome,MSH,maShapeAt,VT,vturnAt,hitOfId,forceAt,QUOTA,Q20,predict20At,quotaPlans,W3,w3State,predictAt,pOutcome,pEvidence,PTF,PK,viewsSince,SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
 })(typeof window!=='undefined'?window:globalThis);
 if(typeof module!=='undefined')module.exports=globalThis.WET;

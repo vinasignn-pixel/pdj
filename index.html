@@ -333,7 +333,7 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px;flex:none;accent-c
 }
 </style>
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js" integrity="sha384-JZigAjwiaZtkUbA44CWkPaT3iBb/mU5pO6QOANp+OqHd4q+1+7MG1kzp2OOP9ZfP" crossorigin="anonymous"></script>
-<script src="wet-engine.js?v=20261218b"></script>
+<script src="wet-engine.js?v=20261218c"></script>
 <script src="wet-stats.js?v=20261218b"></script>
 <script>
 {
@@ -834,6 +834,21 @@ $('#wOut').addEventListener('click',e=>{const b=e.target.closest('[data-wd]');if
 
 /* ---------- 결론 (참고용 자동 종합 판정) ---------- */
 let SUM=null;
+function fcCard(M){try{if(!M)return'';const NM={'30':'30분','60':'1H','120':'2H'};const f=x=>fmt(x,0);const rows=[],prow=[];
+ for(const tf of['30','60','120']){const F=WET.forecast(M,tf);if(!F)continue;
+  const mt=F.ma.map(m=>{const d=m.up?'<b class="up">상승</b>':'<b class="dn">하락</b>';const piv=`다음 봉 종가 ${f(m.pivot)} ${m.up?'아래면 꺾임':'위면 상승 전환'}`;
+   const tr=m.p===5?'':(m.turn?` · 가격 유지 시 <b class="ac">${m.turn}봉 뒤 ${m.up?'하락':'상승'} 전환</b>`:` · 가격 유지 시 12봉 안에 안 꺾임`);
+   const fu=m.p===5?'':` · 6봉 뒤 약 ${f(m.f6)} <span class="mut">(방향 적중 ${Math.round(m.acc[6]*100)}%)</span>`;return`<div>${m.p}이평 ${f(m.now)} ${d} — ${piv}${tr}${fu}</div>`}).join('');
+  const ct=F.cross.map(c=>`<div class="ac">가격 유지 시 ${c.h}봉 뒤 ${c.a}·${c.b}이평 <b>${c.gold?'골든크로스':'데드크로스'}</b></div>`).join('');
+  rows.push(`<tr><td><b>${NM[tf]}</b></td><td style="text-align:left;font-size:12px;line-height:1.6">${mt}${ct}</td></tr>`);
+  for(const p of F.pat){const pr=p.prob!=null?`<b class="${p.long?'up':'dn'}">${Math.round(p.prob*100)}%</b>`:'<b class="ac">형성 중</b>';
+   const sub=p.stage==='form'?(p.hl==null?'':p.hl?(p.long?' · 지금은 더 높은 저점(깔끔한 모양)':' · 지금은 더 낮은 고점(깔끔한 모양)'):(p.long?' · 지금은 더 낮은 저점(애매한 모양)':' · 지금은 더 높은 고점(애매한 모양)')):` · 깔끔하게(${p.long?'더 높은 저점':'더 낮은 고점'}) 나올 확률 ${Math.round(p.clean*100)}%`;
+   prow.push(`<tr><td><b>${NM[tf]}</b></td><td class="${p.long?'up':'dn'}">${p.long?'바닥 패턴':'천장 패턴'}</td><td class="num">${pr}</td><td style="text-align:left;font-size:12px">${esc(p.txt)}${sub}</td></tr>`)}}
+ if(!rows.length)return'';
+ return`<div class="card" style="margin-top:14px"><h2>이평·패턴 예보 <span class="mut" style="font-size:13px;font-weight:400">마감봉 기준 · 앞으로 몇 봉</span></h2>
+ <div class="scroll"><table style="font-size:13px"><thead><tr><th>시간봉</th><th style="text-align:left">이평 흐름 (5·20·60)</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>
+ <h3 style="font-size:14px;margin:14px 0 6px">쌍바닥·쌍봉 예보</h3>${prow.length?`<div class="scroll"><table style="font-size:13px"><thead><tr><th>시간봉</th><th>예보</th><th>확률</th><th style="text-align:left">지금 상태</th></tr></thead><tbody>${prow.join('')}</tbody></table></div>`:'<p class="mut" style="font-size:13px">지금은 첫 바닥·봉우리가 진행 중인 파동이 없습니다.</p>'}
+ <p class="mut" style="font-size:12px;margin:8px 0 0">이평은 다음 봉에서 p봉 전 종가가 빠지므로, 다음 봉 종가가 그 기준가보다 높으면 오르고 낮으면 내립니다(정확한 계산). 몇 봉 뒤 전환·교차는 지금 가격이 유지된다는 가정이라 가격이 움직이면 달라집니다. 5이평은 3봉 넘게는 예측이 맞지 않아(2년 검증 50%) 다음 봉 기준가만 표시합니다. 확률은 2년(30분·1H·2H) 과거 비율이고, 두 번째 바닥의 가격 자리는 예측되지 않습니다. 예보는 진입 신호가 아니며, 진입은 패턴 완성(교차) 봉 마감 후입니다.</p></div>`}catch(e){console.error('fcCard '+e.message);return''}}
 function renderSum(){try{renderSumOld()}catch(e){}try{renderBrief()}catch(e){const b=$('#sumBox');if(b)b.innerHTML='<div class="card"><p class="dn">판단 계산 오류: '+esc(e.message)+'</p></div>'}}
 function renderSumOld(){const box=$('#sumOld');if(!box)return;if(!D['30']||!D['240']||!D['D']){box.innerHTML='<div class="card"><p class="mut">시세를 불러오는 중입니다…</p></div>';return}
  const tn=k=>(TFX.find(x=>x[0]===k)||WTF.find(x=>x[0]===k)||[k,k])[1],W={};WTF.forEach(([k])=>{if(D[k])W[k]=waveOf(D[k])});
@@ -1213,6 +1228,7 @@ function renderBrief(){const box=$('#sumBox');if(!box||!window.WET)return;if(!D[
  ${pcard}
  <div class="grid g2" style="margin-top:14px"><div class="card"><h2>${P?(isB?'단타':'작전'):'왜 관망인가'}</h2>${plan}</div><div class="card"><h2>근거 체크 <span class="mut" style="font-size:13px;font-weight:400">${P?'작전 근거':'가장 최근 신호 기준'}</span></h2>${evH}</div></div>
  <div class="card" style="margin-top:14px"><h2>전장 상황판 <span class="mut" style="font-size:13px;font-weight:400">마감봉 기준 · 큰 흐름부터</span></h2><div class="scroll"><table style="font-size:13px"><thead><tr><th>시간봉</th><th>이평 배열</th><th>대파동</th><th>중파동</th><th>진행 중 패턴</th></tr></thead><tbody>${bf}</tbody></table></div></div>
+ ${fcCard(BRM)}
  ${vcard}
  ${smap}
  <div class="grid g2" style="margin-top:14px"><div class="card"><h2>다음 전투 (예비 신호)</h2>${pend?`<ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.6">${pend}</ul>`:'<p class="mut">지금 형성 중인 패턴이 없습니다.</p>'}<p class="mut" style="font-size:12px;margin:8px 0 0">패턴이 확정되기 전에 미리 알려 주는 목록입니다. 진입은 표시된 교차가 <b>봉 마감</b>으로 확인될 때만 합니다.</p></div>

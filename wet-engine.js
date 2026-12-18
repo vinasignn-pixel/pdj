@@ -505,9 +505,9 @@ function tfLink(M){const LAD=['D','240','60','10'].filter(t=>M[t]);const R={};fo
   else judge=`${nm} 힘이 이미 한 번 진행 — ${loN} ${L?'하락':'상승'}이 상위를 끌고 갈 수 있음. ${loN} 중파동 ${L?'쌍봉':'쌍바닥'}이 나오면 전환 경계`;
   steps.push('판정: '+judge)}
  /* 5. 도달 범위: 패턴 크기별 이평, 반 차트 위 중파동 방향으로 좁힘 */
- const [r1,r2]=REACH[O.w];const m1=A.ma[r1]&&A.ma[r1][i],m2=A.ma[r2]&&A.ma[r2][i];const hk=LINK_HALF[O.tf],H=hk&&M[hk];let pick='';
+ /* 배열과 반대 방향 패턴(역배열 속 바닥·정배열 속 천장)은 반등·눌림이라 도달 범위를 한 단계 줄인다 */const ctr=L?O.ar.dn>=3:O.ar.up>=3;const [r1,r2]=ctr?(O.w==='big'?REACH.mid:REACH.small):REACH[O.w];const m1=A.ma[r1]&&A.ma[r1][i],m2=A.ma[r2]&&A.ma[r2][i];const hk=LINK_HALF[O.tf],H=hk&&M[hk];let pick='';
  if(H){const hm=wdir(H,'mid',H.n-1);pick=Math.sign(hm.v)===(L?1:-1)?` · ${NAME[hk]} 중파동이 같은 방향이라 ${r2}이평까지 열어 둠`:` · ${NAME[hk]} 중파동이 반대라 ${r1}이평까지만`}
- const reach={lo:r1,hi:r2,p1:m1,p2:m2};steps.push(`도달 범위: ${nm} ${r1}~${r2}이평 (${fmt(m1,0)} ~ ${fmt(m2,0)})${pick}${O.tf==='D'?' · 1D 10이평 = 4H 60이평 = 1H 240이평':O.tf==='240'?' · 4H 20이평 = 1H 80이평':''}`);
+ const reach={lo:r1,hi:r2,p1:m1,p2:m2};steps.push(`도달 범위: ${nm} ${r1}~${r2}이평 (${fmt(m1,0)} ~ ${fmt(m2,0)})${ctr?` · ${O.ar.txt} 속 ${L?'바닥이라 반등':'천장이라 눌림'} — 범위 한 단계 축소`:''}${pick}${O.tf==='D'?' · 1D 10이평 = 4H 60이평 = 1H 240이평':O.tf==='240'?' · 4H 20이평 = 1H 80이평':''}`);
  /* 6. 힘의 소멸: 한 단계 작은 스토의 반대 패턴 */
  const wn=WNEXT[O.w];let done=false,ex='';if(wn){try{const s=waveState(A,wn,i,!L);const last=s.base[s.n-1];if(s.n>=2&&last&&last.s>O.end){done=true;ex=`${nm} ${WNM[wn]} ${patName(!L,s)}${s.open?' 형성 중':' 확정'} — ${up} 힘 소멸, 익절·시나리오 종료`}}catch(e){}
   if(!ex)ex=`${nm} ${WNM[wn]} ${L?'쌍봉':'쌍바닥'}이 나오는 자리 = 힘의 소멸(익절·시나리오 끝)`}steps.push('힘의 소멸: '+ex);
@@ -521,7 +521,7 @@ function tfLink(M){const LAD=['D','240','60','10'].filter(t=>M[t]);const R={};fo
  steps.push(`타점(10분): ${t10} · 목표는 ${nm} 힘 범위까지만(시간 개념을 섞지 않음)`);
  if(block)state='block';if(done)state='done';
  const sd=L?'롱':'숏';const head=state==='done'?`${nm} ${up} 힘 소멸 — 시나리오 종료, 새 근원 대기`:state==='block'?`${nm} ${up} 근원이지만 아래 TF 반대 패턴 — 진입 금지`:
-  `${nm} ${WNM[O.w]} ${O.name} → ${sd} · 목표 ${r1}~${r2}이평 · ${state==='go'?'10분 타점':state==='late'?'추격 금지':'10분 대기'}`;
+  `${nm} ${WNM[O.w]} ${O.name} → ${sd}${ctr?(L?' (역배열 속 반등)':' (정배열 속 눌림)'):''} · 목표 ${r1}~${r2}이평 · ${state==='go'?'10분 타점':state==='late'?'추격 금지':'10분 대기'}`;
  return{rows,dir:state==='done'?0:(L?1:-1),bigDir:L?1:-1,state,head,steps,rel,origin:{tf:O.tf,name:nm,wave:WNM[O.w],pattern:O.name,div:O.div,open:O.open,age:O.age},base:O.tf,pairs,judge,reach,exhaust:ex,exhausted:done,t10}}
 
 /* 교차 확인: USDT.D(테더 도미넌스)는 BTC와 반대로 움직이고(디커플링), ETH·SOL은 BTC보다 먼저 패턴을 보여 주는 경우가 많다.

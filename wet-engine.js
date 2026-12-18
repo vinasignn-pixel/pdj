@@ -301,7 +301,7 @@ function phaseAt(A,i){if(!A||i<250)return null;const b=A.b,c=A.c,at=A.atr[i];if(
  let hi=-Infinity,lo=Infinity;for(let j=i-39;j<=i;j++){if(b[j].h>hi)hi=b[j].h;if(b[j].l<lo)lo=b[j].l}
  let H=-Infinity,L=Infinity;for(let j=i-249;j<=i;j++){if(b[j].h>H)H=b[j].h;if(b[j].l<L)L=b[j].l}
  const h40=(hi-lo)/at,sl=(A.ma[20][i]-A.ma[20][i-10])/at,pre=(c[i-40]-c[i-120])/at,pos=H>L?(c[i]-L)/(H-L):0.5;
- const side=h40<=10&&Math.abs(sl)<1.5;let ph;
+ const mv10=Math.abs(c[i]-c[i-10]);const side=h40<=10&&Math.abs(sl)<1.5&&mv10<0.5*(hi-lo);/* 최근 10봉이 박스 절반 이상 한 방향으로 움직였으면 횡보가 아님 */let ph;
  if(side){if(pre>0)ph=pos>=0.75?'분배':'재축적';else ph=pos<=0.45?'축적':'하락 중 횡보'}
  else if(sl>0&&c[i]>A.ma[60][i])ph='상승 추세';else if(sl<0&&c[i]<A.ma[60][i])ph='하락 단계';else ph='전환 중';
  return{ph,st:PHASE_ST[ph],box:{hi,lo},pos:+pos.toFixed(2),h40:+h40.toFixed(1),slope:+sl.toFixed(2),pre:+pre.toFixed(1)}}
@@ -320,7 +320,7 @@ function zonesAt(A,i,N=150){if(!A||i<N)return[];const b=A.b,at=A.atr[i],px=A.c[i
   const role=z.lo>px?'저항':z.hi<px?'지지':'현재가 구간';out.push({lo:z.lo,hi:z.hi,touch,vol:+vol.toFixed(1),age,score:+score.toFixed(1),role,grade:score>=6?'상':score>=4?'중':'하'})}
  return out}
 /* 지금가 기준 가까운 저항·지지 구간(신뢰도 하 제외, 각 n개) */
-function nearZones(A,i,n=2){const Z=zonesAt(A,i).filter(z=>z.grade!=='하');const px=A.c[i];const up=Z.filter(z=>z.role!=='지지'&&z.hi>=px).sort((a,b)=>a.lo-b.lo).slice(0,n),dn=Z.filter(z=>z.role!=='저항'&&z.lo<=px).sort((a,b)=>b.hi-a.hi).slice(0,n);return{up,dn}}
+function nearZones(A,i,n=2){const Z=zonesAt(A,i).filter(z=>z.grade!=='하');const px=A.c[i];const up=Z.filter(z=>z.role==='저항').sort((a,b)=>a.lo-b.lo).slice(0,n),dn=Z.filter(z=>z.role==='지지').sort((a,b)=>b.hi-a.hi).slice(0,n),cur=Z.filter(z=>z.role==='현재가 구간').sort((a,b)=>b.score-a.score)[0]||null;return{up,dn,cur}}
 /* 진입가가 매물대 구간 근처(±0.3 ATR)인지 */
 function inZone(A,i,price){const at=A.atr[i];return zonesAt(A,i).filter(z=>z.grade!=='하').find(z=>price>=z.lo-0.3*at&&price<=z.hi+0.3*at)||null}
 /* 형성 예측(X): 패턴이 확정(스토캐스틱 교차)되기 전, 두 번째·세 번째 바닥(봉우리)에서 K가 돌아서는 첫 봉에 미리 진입한다.

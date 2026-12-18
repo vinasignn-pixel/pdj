@@ -293,6 +293,30 @@ function forecast(M,tf){const A=M[tf];if(!A||A.n<300||!FC.p2[tf])return null;con
   else if(s.n>=2&&s.open){const bs=s.base||[];const hl=bs.length>=2?(L?bs[bs.length-1].px>bs[bs.length-2].px:bs[bs.length-1].px<bs[bs.length-2].px):null;
    pat.push({w,long:L,stage:'form',prob:null,txt:`${W} ${s.txt||P2+' 형성 중'} — ${W} ${L?'골든':'데드'}크로스가 봉 마감으로 나오면 완성`,hl})}}
  return{tf,px,ma,cross,pat}}
+/* 형성 예측(X): 패턴이 확정(스토캐스틱 교차)되기 전, 두 번째·세 번째 바닥(봉우리)에서 K가 돌아서는 첫 봉에 미리 진입한다.
+   종류 d=쌍바닥/쌍봉, t=쓰리바닥/쓰리봉, e=독수리/역독수리(세 번째 저점이 더 낮음·고점이 더 높음).
+   확정 = maxWait봉 안에 같은 파동 K가 D를 넘고(롱) 그때까지 손절가를 안 깬 경우. 확정 확률은 FORM 성적표(tools/form-bt.js). */
+const FORM_W={big:{tgt:60,H:80,wait:12,nm:'대파동'},mid:{tgt:20,H:40,wait:8,nm:'중파동'}};
+let FORM={};
+function formAt(M,tf,i){const A=M[tf];if(!A||i<260)return[];const out=[];const at=A.atr[i],px=A.c[i];if(!isFinite(at))return out;const T=A.b[i].t+MS[tf];const mr=(MINRISK[tf]||0)*px;
+ for(const w in FORM_W){const F=FORM_W[w];const st=A.st[w];
+  for(const L of[true,false]){const ws=waveState(A,w,i,L);if(!ws||!ws.open||ws.n<2||!ws.turning)continue;if(L?!(st.k[i]<st.d[i]):!(st.k[i]>st.d[i]))continue;
+   const last=ws.base[ws.n-1];const k1=st.k[i-1],k2=st.k[i-2];if(L?!(k1<=k2):!(k1>=k2))continue;/* 돌아서는 첫 봉만 */
+   const kd=ws.n>=3?(ws.eagle?'e':'t'):'d';const S=L?1:-1;const sl=last.px-S*0.35*at;const risk=Math.abs(px-sl);if(risk<0.3*at||risk<mr)continue;
+   let tp=A.ma[F.tgt][i];if(!isFinite(tp))continue;if(L?tp<=px+0.3*at:tp>=px-0.3*at)tp=px+S*risk;if(Math.abs(tp-px)<risk)tp=px+S*risk;
+   const id=`X-${tf}-${w}-${L?'L':'S'}-${kd}`;const pn=L?{d:'쌍바닥',t:'쓰리바닥',e:'독수리 패턴'}[kd]:{d:'쌍봉',t:'쓰리봉',e:'역독수리 패턴'}[kd];
+   out.push({kind:'X',tf,w,long:L,kd,id,i,T,entry:px,sl,tp,risk,rr:Math.abs(tp-px)/risk,at,H:F.H,wait:F.wait,low:last.px,k:st.k[i],pn,
+    name:`${NAME[tf]} ${F.nm} ${pn} 형성 중 → 확정 전 선진입`,tpLab:Math.abs(tp-px)>risk*1.001||tp===A.ma[F.tgt][i]?`${F.tgt}이평`:'손절폭 1배'})}}
+ return out}
+/* 확정 여부: wait봉 안에 교차하면 확정, 그 전에 손절가를 깨거나 시간이 지나면 실패 */
+function formConfirm(A,s){const st=A.st[s.w];for(let j=s.i+1;j<=Math.min(A.n-1,s.i+s.wait);j++){const b=A.b[j];if(s.long?b.l<=s.sl:b.h>=s.sl)return{ok:false,j};if(crossAt(st,j,s.long))return{ok:true,j}}return s.i+s.wait<=A.n-1?{ok:false,j:s.i+s.wait}:null}
+/* 형성 예측 등급: 확정 확률 65% 이상 + 예측 진입 평균 손익 플러스 + 표본 */
+function formGrade(id){const f=FORM[id];if(!f)return{ok:false,why:'과거 표본 없음'};const[n,cp,h,R,nt,cpt,Rt]=f;const sh=!!SHORT[id.split('-')[1]];
+ if(n<(sh?30:12))return{ok:false,why:`과거 표본 ${n}건 — 적음`,f};if(cp<POLICY.minHit)return{ok:false,why:`확정 확률 ${Math.round(cp*100)}% — ${Math.round(POLICY.minHit*100)}% 미만`,f};
+ if(R<=0)return{ok:false,why:`예측 진입 평균 ${R.toFixed(2)}R — 플러스 아님`,f};if(nt>=5&&Rt<0)return{ok:false,why:'최근 검증 구간 마이너스',f};return{ok:true,f,cp,h,R}}
+/* 지금 형성 중인 패턴(마지막 마감봉 기준) — 확정 확률 순 */
+function formNow(M,tfs){const out=[];for(const tf of(tfs||SET_TFS)){const A=M[tf];if(!A||A.n<270)continue;const i=A.n-1;for(let q=i;q>=i-2;q--)for(const s of formAt(M,tf,q)){const c=formConfirm(A,s);const g=formGrade(s.id);s.g=g;s.age=i-q;s.state=c?(c.ok?'확정':'실패'):'형성 중';if(c&&!c.ok)continue;const o=outcome(A,s);if(o.out!=='open')continue;out.push(s)}}
+ return out.sort((a,b)=>(b.g.ok-a.g.ok)||((b.g.cp||b.g.f&&b.g.f[1]||0)-(a.g.cp||a.g.f&&a.g.f[1]||0)))}
 /* 하루 할당: 오전 9시 시작 하루 동안 B 최소 4회 · A 최소 1회.
    검증 통과 신호를 먼저 쓰고, 진도가 늦으면(B는 6시간마다 1회, A는 18시간 지나도록 0회) 손익비 1 이상 파동 셋업 중에서 보충한다 */
 const QUOTA={B:4,A:1,bLead:6,aAt:0,floorB:-0.15,floorA:-0.2,force:3,gap:30*6e4,ckB:[],ckA:[],fB:'15',fA:'60',minHit:0.5};
@@ -369,6 +393,6 @@ function label(id){const[k,tf,d,tag]=id.split('-');const L=d==='L';if(k==='Q')re
  const tg=SHORT[tf]&&tag?`${tag[0]==='B'?'위 차트 대파동 같은 방향':'위 차트 대파동 아직 반대'} · ${tag[1]==='A'?'위 차트 반대 배열 뚜렷':tag[1]==='N'?'위 차트 반대 배열 약함':tag[1]==='s'?'20이평 '+(L?'상승':'하락')+' 중':'20이평 기울기 반대'}`:({dA:`일봉 ${L?'역배열':'정배열'}일 때`,dN:`일봉 ${L?'역배열':'정배열'} 아닐 때`})[tag]||(tag&&tag.length===2?`20이평 ${tag[0]==='s'?(L?'상승':'하락')+' 중':'기울기 반대'} · ${tag[1]==='F'?'240까지 전체 '+(L?'정배열':'역배열'):'부분 '+(L?'정배열':'역배열')}`:'');return`${NAME[tf]} ${base} ${L?'롱':'숏'}`+(tg?` (${tg})`:'')}
 function fmt(x){return isFinite(x)?Math.round(x).toLocaleString('en-US'):'-'}
 function view(A,i){const o=Object.create(A);o.n=i+1;return o}
-G.WET={passes,FC,forecast,ENRG,energyAt,eOutcome,MSH,maShapeAt,VT,vturnAt,hitOfId,forceAt,QUOTA,Q20,predict20At,quotaPlans,W3,w3State,predictAt,pOutcome,pEvidence,PTF,PK,viewsSince,SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},setTune:x=>{TUNE=x||{};for(const id in TUNE)STATS[id]=TUNE[id].st},getTune:()=>TUNE,getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
+G.WET={formAt,formConfirm,formGrade,formNow,FORM_W,setForm:x=>{FORM=x||{}},getForm:()=>FORM,passes,FC,forecast,ENRG,energyAt,eOutcome,MSH,maShapeAt,VT,vturnAt,hitOfId,forceAt,QUOTA,Q20,predict20At,quotaPlans,W3,w3State,predictAt,pOutcome,pEvidence,PTF,PK,viewsSince,SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},setTune:x=>{TUNE=x||{};for(const id in TUNE)STATS[id]=TUNE[id].st},getTune:()=>TUNE,getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
 })(typeof window!=='undefined'?window:globalThis);
 if(typeof module!=='undefined')module.exports=globalThis.WET;

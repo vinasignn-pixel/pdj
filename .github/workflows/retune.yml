@@ -1,6 +1,6 @@
-name: 셋업 목표 재조정 백테스트
+name: 백테스트(목표 재조정 · 형성 예측)
 
-# 수동 실행 전용. 결과를 data/bt/retune.json 으로 커밋한다.
+# 수동 실행 전용. 결과를 data/bt/*.json 으로 커밋한다.
 on:
   workflow_dispatch:
 
@@ -17,13 +17,15 @@ jobs:
         with:
           node-version: '22'
       - name: 백테스트
-        run: node --max-old-space-size=6000 tools/retune.js
+        run: |
+          node --max-old-space-size=6000 tools/retune.js
+          node --max-old-space-size=6000 tools/form-bt.js
       - name: 커밋
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/bt/retune.json
+          git add data/bt/
           git diff --cached --quiet && exit 0
-          git commit -m "셋업 목표 재조정 백테스트 결과"
+          git commit -m "백테스트 결과 갱신"
           for i in 1 2 3; do git pull --rebase origin "${GITHUB_REF_NAME}" && git push && exit 0; sleep 5; done
           exit 1

@@ -81,7 +81,7 @@ main{max-width:1280px;margin:auto;padding:16px}
   </div>
  </div>
  <nav id="nav">
-  <button data-t="sum" class="on">결론</button><button data-t="mk">시황</button><button data-t="alt">알트</button><button data-t="calc">계산기</button><button data-t="coach">코치</button><button data-t="jr">일지</button><button data-t="br">브리핑</button><button data-t="set">설정</button>
+  <button data-t="sum" class="on">결론</button><button data-t="mk">차트</button><button data-t="calc">계산기</button><button data-t="set">설정</button><span hidden><button data-t="alt">알트</button><button data-t="coach">코치</button><button data-t="jr">일지</button><button data-t="br">브리핑</button></span>
  </nav>
 </header>
 <main>
@@ -117,31 +117,31 @@ main{max-width:1280px;margin:auto;padding:16px}
 </section>
 
 <section id="t-mk" hidden>
- <div class="grid mkg">
+ <div class="grid mkg" style="grid-template-columns:minmax(0,1fr)">
   <div class="card">
    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-bottom:8px">
     <div class="tfb" id="tfb"></div>
     <div class="mut" style="font-size:12px">시간은 한국 기준 · 1분마다 자동 갱신</div>
    </div>
-   <div class="ovb" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px"><button id="ovBox">평단 박스</button><button id="ovSt">구조선</button><button id="ovAbc">ABC(참고)</button><button id="ovNow">최근으로</button><span class="mut" style="font-size:12px;align-self:center">거래량 마커·구조선은 참고용 자동 판정</span></div>
+   <div class="ovb" style="display:none;gap:6px;flex-wrap:wrap;margin-bottom:6px"><button id="ovBox">평단 박스</button><button id="ovSt">구조선</button><button id="ovAbc">ABC(참고)</button><button id="ovNow">최근으로</button><span class="mut" style="font-size:12px;align-self:center">거래량 마커·구조선은 참고용 자동 판정</span></div>
    <div id="chartWrap"><div id="boxOv"><span>예상 세력 평단</span></div></div>
    <div id="volWrap"></div>
    <div id="stWrap"></div>
    <div class="legend" id="lgd"></div>
   </div>
   <div class="grid" style="align-content:start">
-   <div class="card" id="setup"><h2>60MA 셋업 (보조)</h2><p class="mut">계산 중…</p></div>
-   <div class="card" id="posBox"><h2>내 포지션</h2><p class="mut">설정·백업 탭에서 Bybit 읽기 전용 API를 연결하면 보유 포지션이 여기에 표시됩니다.</p></div>
-   <div class="card"><h2>이벤트 일정</h2><div id="evList"></div>
+   <div class="card" id="setup" hidden><h2>60MA 셋업 (보조)</h2><p class="mut">계산 중…</p></div>
+   <div class="card" id="posBox" hidden><h2>내 포지션</h2><p class="mut">설정·백업 탭에서 Bybit 읽기 전용 API를 연결하면 보유 포지션이 여기에 표시됩니다.</p></div>
+   <div class="card" hidden><h2>이벤트 일정</h2><div id="evList"></div>
     <div class="grid g2" style="margin-top:8px"><input id="evName" placeholder="이벤트 이름"><input id="evTime" type="datetime-local"></div>
     <button style="margin-top:8px;width:100%" id="evAdd">일정 추가</button></div>
   </div>
  </div>
- <div class="card" style="margin-top:14px"><h2>멀티 타임프레임 bakkta MA</h2><div class="scroll" id="maTbl"></div>
+ <div class="card" style="margin-top:14px" hidden><h2>멀티 타임프레임 bakkta MA</h2><div class="scroll" id="maTbl"></div>
   <p class="mut" style="font-size:13px;margin:8px 0 0">괄호 안은 MA Forecast: 가격이 지금 그대로일 때 4봉 뒤 예상 위치입니다. ↑↓는 MA 기울기입니다.</p></div>
- <div class="card" style="margin-top:14px"><h2>파동에너지 판독 <span class="mut" style="font-size:13px;font-weight:400">1W·2D·1D·12H·6H·4H·2H·1H·30분 · 상위(4~6배): 30분→2H, 1H→6H, 2H→12H, 4H·6H→1D, 12H→2D, 1D·2D→1W · 판정: 직전 마감봉 기준 · 참고용 자동 판정</span></h2><div class="scroll" id="waveTbl"><p class="mut">계산 중…</p></div>
+ <div class="card" style="margin-top:14px" hidden><h2>파동에너지 판독 <span class="mut" style="font-size:13px;font-weight:400">1W·2D·1D·12H·6H·4H·2H·1H·30분 · 상위(4~6배): 30분→2H, 1H→6H, 2H→12H, 4H·6H→1D, 12H→2D, 1D·2D→1W · 판정: 직전 마감봉 기준 · 참고용 자동 판정</span></h2><div class="scroll" id="waveTbl"><p class="mut">계산 중…</p></div>
   <p class="mut" style="font-size:13px;margin:8px 0 0">라인 폭 = 스토캐스틱 5줄 %K의 최댓값 − 최솟값. 폭 15 미만이면 수렴이며, 5줄 평균이 30 이하면 바닥 수렴, 70 이상이면 천장 수렴입니다. 큰 힘·작은 힘은 한 단계 위(4~6배) 시간봉(상위 열)의 대파동(201010)과 비교하고, 반 단계 위(2~3배)는 보조 열에 함께 표시합니다. 패턴·도달 범위·2/3 판정·셋업은 533·1055·201010 3단 기준이며 402020·804040은 보조 열에만 표시합니다. 깔끔한 쌍바닥 = 과매도권 미진입 + 두 번째 저점과 그 뒤 고점이 모두 높아짐 + 두 번째 바닥 너비가 기준의 70% 이상(쌍봉은 대칭). 하나라도 어긋나면 "애매한 … 대기"로만 표시하고 신호에 쓰지 않습니다. ①~⑥은 쌍바닥 강도(① 가장 강함). 너비 = %K가 %D 아래(봉우리는 위)에 머문 봉 수이며 첫 바닥이 두 번째보다 좁으면 쌍바닥으로 세지 않습니다. 배열 열의 전환 조건은 기준서 6-3 표입니다. 도달 범위는 소파동 10~20이평, 중파동 20~60이평, 대파동 60~120이평 기준이며 중파동은 부모 파동 상태로 조정합니다. 도달 범위는 가장 큰 파동 한 줄만 보이고 나머지는 펼치기로 볼 수 있습니다. 구조 = 최근 100봉의 확정 피벗 고점·저점으로 그은 추세선 패턴(터치 2회 이상만 인정). 응축 점수 = ① 삼각·쐐기 진행률 60% 이상 ② 라인 폭 15 미만 ③ 5–60 이격 3% 미만 ④ 거래량 고갈(최근 5봉/직전 20봉 ≤ 0.6), 3점 이상이면 "돌파 대기". 거래량 열의 숫자는 최근 5봉 평균 ÷ 직전 20봉 평균입니다.</p></div>
- <div class="card" style="margin-top:14px"><h2>bakkta 스토캐스틱 (K / D) <span class="mut" style="font-size:13px;font-weight:400">판정: 직전 마감봉 기준</span></h2><div class="scroll" id="stTbl"></div>
+ <div class="card" style="margin-top:14px" hidden><h2>bakkta 스토캐스틱 (K / D) <span class="mut" style="font-size:13px;font-weight:400">판정: 직전 마감봉 기준</span></h2><div class="scroll" id="stTbl"></div>
   <p class="mut" style="font-size:13px;margin:8px 0 0">쌍바닥·쌍봉 표시는 최근 80봉 안에서 K가 20 아래(또는 80 위)에서 두 번 꺾인 경우를 자동으로 찾은 것입니다. 참고용입니다.</p></div>
 </section>
 
@@ -171,7 +171,7 @@ main{max-width:1280px;margin:auto;padding:16px}
     <div><label>레버리지 (배)</label><input id="cLev" type="number" step="any"></div>
     <div><label>유지증거금률 (%)</label><input id="cMmr" type="number" step="any"></div>
    </div>
-   <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button id="cFromSetup">60MA 셋업 값 가져오기</button><button class="pri" id="cRun">계산</button></div>
+   <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button id="cFromSetup" hidden>60MA 셋업 값 가져오기</button><button class="pri" id="cRun">계산</button></div>
   </div>
   <div class="card"><h2>결과</h2><div class="res" id="cOut"><p class="mut">값을 입력하고 계산을 눌러주세요.</p></div></div>
  </div>
@@ -246,6 +246,7 @@ main{max-width:1280px;margin:auto;padding:16px}
     <div><label>유지증거금률 (%)</label><input id="sMmr" type="number" step="any"></div>
     <div><label>테이커 수수료 (%)</label><input id="sFee" type="number" step="any"></div>
     <div><label>BTC 무효선 (4H 마감 기준)</label><input id="sInv" type="number" step="any"></div>
+   </div><details style="margin-top:10px"><summary class="mut" style="cursor:pointer">고급 (분석 세부 값 — 보통은 건드리지 않음)</summary><div class="grid g2" style="margin-top:8px">
     <div><label>피벗 span · 30분/1시간 이하</label><input id="sSpanS" type="number" min="2" max="15"></div>
     <div><label>피벗 span · 2시간~12시간</label><input id="sSpanM" type="number" min="2" max="15"></div>
     <div><label>피벗 span · 일봉</label><input id="sSpanD" type="number" min="2" max="15"></div>
@@ -257,8 +258,8 @@ main{max-width:1280px;margin:auto;padding:16px}
     <div><label>너비 기준 · 소파동 추세/반대 (봉)</label><div style="display:flex;gap:6px"><input id="sWSmT" type="number"><input id="sWSmO" type="number"></div></div>
     <div><label>거래량 급증 배수</label><input id="sVx" type="number" step="any"></div>
     <div><label>돌파 거래량 배수</label><input id="sBx" type="number" step="any"></div>
-   </div><button class="pri" style="margin-top:10px" id="sSave">설정 저장</button></div>
-  <div class="card" style="grid-column:1/-1"><h2>Bybit 읽기 전용 API 연결</h2>
+   </div></details><button class="pri" style="margin-top:10px" id="sSave">설정 저장</button></div>
+  <div class="card" style="grid-column:1/-1" hidden><h2>Bybit 읽기 전용 API 연결</h2>
    <p class="mut" style="margin-top:0">연결하면 거래내역이 15분마다 자동으로 들어오고, 잔고와 보유 포지션이 표시됩니다. 키는 이 컴퓨터의 크롬 안에만 저장되고 Bybit 외에는 어디로도 보내지 않습니다. <b class="ac">반드시 '읽기 전용' 권한으로 만든 키만 넣어주세요.</b> 거래·출금 권한이 있는 키는 넣지 마세요.</p>
    <p class="tip" style="font-size:14px">키는 이 브라우저에만 저장됩니다. 같은 github.io 계정의 다른 페이지도 이 저장소를 읽을 수 있으니, 이 계정에는 다른 페이지를 올리지 마세요. 키 만료일을 설정하세요.</p>
    <div class="grid g3"><div><label>API Key</label><input id="kK" autocomplete="off" spellcheck="false"></div><div><label>API Secret</label><input id="kS" type="password" autocomplete="off" spellcheck="false"></div><div><label>처음 가져올 기간</label><select id="kD"><option value="30">최근 30일</option><option value="90" selected>최근 90일</option><option value="180">최근 180일</option><option value="365">최근 1년</option></select></div></div>
@@ -271,7 +272,7 @@ main{max-width:1280px;margin:auto;padding:16px}
     <li>IP 제한은 '제한 없음'으로 두면 집·회사 어디서나 됩니다. 읽기 전용이라 거래·출금은 불가능합니다.</li>
     <li>만들어진 API Key와 Secret을 위 칸에 붙여넣고 <b>저장하고 연결</b></li></ol></details>
   </div>
-  <div class="card"><h2>백업</h2>
+  <div class="card" hidden><h2>백업</h2>
    <p class="mut" style="margin-top:0">기록은 이 컴퓨터의 크롬 브라우저 안에만 저장됩니다. 브라우저 데이터를 지우면 사라지니 가끔 백업 파일을 받아두세요.</p>
    <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="bkOut">백업 파일 받기</button><label style="margin:0"><span class="badge" style="padding:9px 14px;cursor:pointer;font-size:14px">백업 파일 불러오기</span><input type="file" id="bkIn" accept=".json" hidden></label></div>
    <p id="bkMsg" class="mut"></p>
@@ -1255,7 +1256,7 @@ function renderBrief(){const box=$('#sumBox');if(!box||!window.WET)return;if(!D[
  const lkLine=LK?`<div style="margin-top:8px;padding:8px 10px;border-radius:8px;border:1px solid var(--ln);font-size:14px"><span class="mut" style="font-size:12px">타임프레임 연계 (1D→4H→1H→10분)</span><br><b class="${lkCls}">${esc(LK.head)}</b>${lkPlan?`<br><span style="font-size:13px">${esc(lkPlan)}</span>`:''}${xTxt?`<br><span style="font-size:13px" class="${XC&&LK&&LK.dir&&XC.bias===-LK.dir?'ac':''}">${esc(xTxt)}</span>`:''}</div>`:'';
  const linkCard=LK&&LK.rows.length?(()=>{const fc=f=>f==='상승'?'up':f==='하락'?'dn':'mut';const wc=v=>v>0?'up':v<0?'dn':'mut';
   const rows=LK.rows.map(x=>`<tr><td style="text-align:left"><b>${esc(x.name)}</b> <span class="mut" style="font-size:12px">${esc(x.role)}</span></td><td class="${fc(x.flow)}" style="text-align:left">${esc(x.flow)}</td><td class="${wc(x.big.v)}" style="text-align:left">${esc(x.big.txt)} <span class="mut num" style="font-size:12px">K ${x.big.k??'–'}</span></td><td class="${wc(x.mid.v)}" style="text-align:left">${esc(x.mid.txt)}</td><td style="text-align:left"><span class="${wc(x.x40.v)}">40 ${esc(x.x40.txt.replace(/ \(.*\)/,''))}</span> · <span class="${wc(x.x80.v)}">80 ${esc(x.x80.txt.replace(/ \(.*\)/,''))}</span></td><td style="text-align:left">${x.pat?`<span class="${x.pat.long?'up':'dn'}">${esc(x.pat.txt)}</span>`:'<span class="mut">–</span>'}</td></tr>`).join('');
-  return `<div class="card" id="tfLink" style="margin-top:14px"><h2>타임프레임 연계 <span class="mut" style="font-size:13px;font-weight:400">큰 흐름으로 방향, 10분으로 타이밍 · 스토캐스틱 5-3-3 / 10-5-5 / 20-10-10 / 40-20-20 / 80-40-40</span></h2><p style="font-size:15px;margin:0 0 8px"><b class="${lkCls}">${esc(LK.head)}</b></p><ol style="margin:0 0 8px;padding-left:20px;font-size:14px;line-height:1.7">${LK.steps.map(t=>`<li>${esc(t)}</li>`).join('')}</ol><div class="scroll"><table style="font-size:13px"><thead><tr><th style="text-align:left">시간봉</th><th style="text-align:left">흐름</th><th style="text-align:left">대파동</th><th style="text-align:left">중파동</th><th style="text-align:left">큰 배경 (40·80)</th><th style="text-align:left">패턴</th></tr></thead><tbody>${rows}</tbody></table></div>${XC?`<h3 style="margin:12px 0 6px">교차 확인 — USDT.D 역상관 · ETH·SOL 선행 힌트</h3><p style="font-size:14px;margin:0 0 6px"><b>${esc(xTxt)}</b></p><div class="scroll"><table style="font-size:13px"><thead><tr><th style="text-align:left">차트</th><th style="text-align:left">힌트</th></tr></thead><tbody>${XC.items.map(it=>`<tr><td style="text-align:left;white-space:nowrap"><b>${esc(it.name)}</b> <span class="${it.bias>0?'up':it.bias<0?'dn':'mut'}" style="font-size:12px">${it.bias>0?'BTC 상승 쪽':it.bias<0?'BTC 하락 쪽':'중립'}</span></td><td style="text-align:left">${it.hints.length?it.hints.map(h=>`<div class="${h.v>0?'up':h.v<0?'dn':'ac'}">${esc(h.txt)}</div>`).join(''):'<span class="mut">특이 신호 없음</span>'}</td></tr>`).join('')}</tbody></table></div><p class="mut" style="font-size:12px;margin:6px 0 0">USDT.D는 CoinGecko 실제 USDT 시총(발행·소각 반영) ÷ 주요 코인 가격으로 되돌린 전체 시총으로 계산합니다(못 불러오면 BTC·ETH·SOL 근사). 이 페이지 아래 'USDT.D 차트'로 쌍봉·쌍바닥을 같이 확인하세요. USDT.D 천장(쌍봉) = BTC 상승 쪽, USDT.D 바닥(쌍바닥) = BTC 하락 쪽입니다.</p>`:''}<p class="mut" style="font-size:12px;margin:8px 0 0">${esc(LK.rel)}. 상위 차트의 소파동 모양은 하위 차트의 대파동으로 나타납니다. 큰 흐름과 같은 방향에서 10분 바닥(천장) 패턴이 나올 때 들어가고, 10분이 과열이면 추격하지 않습니다. 마감봉 기준입니다.</p></div>`})():'';
+  return `<div class="card" id="tfLink" style="margin-top:14px"><h2>타임프레임 연계 <span class="mut" style="font-size:13px;font-weight:400">큰 흐름으로 방향, 10분으로 타이밍 · 스토캐스틱 5-3-3 / 10-5-5 / 20-10-10 / 40-20-20 / 80-40-40</span></h2><p style="font-size:15px;margin:0 0 8px"><b class="${lkCls}">${esc(LK.head)}</b></p><ol style="margin:0 0 8px;padding-left:20px;font-size:14px;line-height:1.7">${LK.steps.map(t=>`<li>${esc(t)}</li>`).join('')}</ol><div class="scroll"><table style="font-size:13px"><thead><tr><th style="text-align:left">시간봉</th><th style="text-align:left">흐름</th><th style="text-align:left">대파동</th><th style="text-align:left">중파동</th><th style="text-align:left">큰 배경 (40·80)</th><th style="text-align:left">패턴</th></tr></thead><tbody>${rows}</tbody></table></div>${XC?`<details style="margin-top:12px"><summary style="cursor:pointer;font-size:14px"><b>교차 확인 (USDT.D · ETH · SOL)</b> — ${esc(xTxt)}</summary><div class="scroll" style="margin-top:6px"><table style="font-size:13px"><thead><tr><th style="text-align:left">차트</th><th style="text-align:left">힌트</th></tr></thead><tbody>${XC.items.map(it=>`<tr><td style="text-align:left;white-space:nowrap"><b>${esc(it.name)}</b> <span class="${it.bias>0?'up':it.bias<0?'dn':'mut'}" style="font-size:12px">${it.bias>0?'BTC 상승 쪽':it.bias<0?'BTC 하락 쪽':'중립'}</span></td><td style="text-align:left">${it.hints.length?it.hints.map(h=>`<div class="${h.v>0?'up':h.v<0?'dn':'ac'}">${esc(h.txt)}</div>`).join(''):'<span class="mut">특이 신호 없음</span>'}</td></tr>`).join('')}</tbody></table></div><p class="mut" style="font-size:12px;margin:6px 0 0">USDT.D는 CoinGecko 실제 USDT 시총(발행·소각 반영) ÷ 주요 코인 가격으로 되돌린 전체 시총으로 계산합니다(못 불러오면 BTC·ETH·SOL 근사). 이 페이지 아래 'USDT.D 차트'로 쌍봉·쌍바닥을 같이 확인하세요. USDT.D 천장(쌍봉) = BTC 상승 쪽, USDT.D 바닥(쌍바닥) = BTC 하락 쪽입니다.</p></details>`:''}<p class="mut" style="font-size:12px;margin:8px 0 0">${esc(LK.rel)}. 상위 차트의 소파동 모양은 하위 차트의 대파동으로 나타납니다. 큰 흐름과 같은 방향에서 10분 바닥(천장) 패턴이 나올 때 들어가고, 10분이 과열이면 추격하지 않습니다. 마감봉 기준입니다.</p></div>`})():'';
  const phaseCard=(()=>{try{const A4=M['240'],AD=M['D'];const p4=WET.phaseAt(A4,A4.n-1),pD=WET.phaseAt(AD,AD.n-1);if(!p4)return'';const nz=WET.nearZones(A4,A4.n-1,2);const zl=z=>`<b class="num">${fmt(z.lo,0)}~${fmt(z.hi,0)}</b> <span class="mut" style="font-size:12px">신뢰도 ${z.grade} · 터치 ${z.touch} · ${z.age}봉 전</span>`;
   const pc=ph=>/상승|축적|재축적/.test(ph)&&!/하락/.test(ph)?'up':/하락|분배/.test(ph)?'dn':'ac';
   return `<div class="card" id="phaseBox" style="margin-top:14px"><h2>국면 · 매매 구간 <span class="mut" style="font-size:13px;font-weight:400">기준 차트 4H · 매물대는 선이 아닌 구간</span></h2>
@@ -1274,12 +1275,12 @@ function renderBrief(){const box=$('#sumBox');if(!box||!window.WET)return;if(!D[
   ${btc?'':`<div class="ac" style="font-size:13px;margin:6px 0">성적표는 BTCUSDT 3년 백테스트 기준입니다. ${esc(sym)}에는 참고로만 쓰세요.</div>`}
   <div class="vbig ${vcls}">${esc(verdict)}${P&&hitOf(P)!=null?` <span class="hitb">적중률 ${Math.round(hitOf(P)*100)}%</span>`:''}</div><div style="font-size:14px">${esc(P?why:'')}</div>${lkLine}
   ${justClosed?`<div style="margin-top:6px;font-size:13px">직전 작전 종료: ${esc(justClosed.name)} → <b class="${justClosed.out==='tp'?'up':'dn'}">${{tp:'목표 도달',sl:'손절',time:'기한 만료',cancel:'미체결 취소'}[justClosed.out]}</b></div>`:''}
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center"><button class="pri" id="bfCopy">작전 복사</button><button id="bfBrief">브리핑에 기록</button><button id="bfCalc"${P?'':' disabled'}>계산기로 보내기</button>
-   <span style="display:inline-flex;gap:6px;align-items:center;margin-left:auto;white-space:nowrap"><span class="mut" style="font-size:12px">신호 범위</span><span class="tgw"><button id="bfA" class="tg${scalp?'':' on'}">작전만</button><button id="bfAB" class="tg${scalp?' on':''}">작전+단타</button></span></span><span class="badge" style="font-size:12px;white-space:nowrap" title="모든 셋업은 과거 목표 도달 65% 이상·수수료 뺀 평균 손익 플러스만 올립니다">정확도 65%↑ 통일</span><span id="bfMsg" class="mut" style="font-size:13px"></span></div></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center"><button class="pri" id="bfCopy">작전 복사</button><button id="bfBrief" hidden>브리핑에 기록</button><button id="bfCalc"${P?'':' disabled'}>계산기로 보내기</button>
+   <span style="display:none;gap:6px;align-items:center;margin-left:auto;white-space:nowrap"><span class="mut" style="font-size:12px">신호 범위</span><span class="tgw"><button id="bfA" class="tg${scalp?'':' on'}">작전만</button><button id="bfAB" class="tg${scalp?' on':''}">작전+단타</button></span></span><span class="badge" style="font-size:12px;white-space:nowrap" title="모든 셋업은 과거 목표 도달 65% 이상·수수료 뺀 평균 손익 플러스만 올립니다">정확도 65%↑ 통일</span><span id="bfMsg" class="mut" style="font-size:13px"></span></div></div>
  ${linkCard}
  ${phaseCard}
  ${liveCard}
- <details class="more" style="margin-top:14px"><summary style="cursor:pointer;padding:12px 14px;border:1px solid var(--ln);border-radius:12px;color:var(--mut);font-size:14px">상세 분석 펼치기 · 오늘의 브리핑·전장 상황판·근거·예비 신호·규칙·성적</summary>
+ <details class="more" hidden style="margin-top:14px"><summary style="cursor:pointer;padding:12px 14px;border:1px solid var(--ln);border-radius:12px;color:var(--mut);font-size:14px">상세 분석 펼치기 · 오늘의 브리핑·전장 상황판·근거·예비 신호·규칙·성적</summary>
  ${bcard}
  ${(()=>{try{return coCard(day0,now,scalp,freq)}catch(e){return ''}})()}
  ${pcard}

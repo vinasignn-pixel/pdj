@@ -476,6 +476,7 @@ function eagleOk(A,w,i,L){const up=w==='small'?'mid':w==='mid'?'big':null;if(!up
 function patName(L,s,A,w,i){const eg=s.triple&&s.eagle&&eagleOk(A,w,i,L);return L?(s.triple?(eg?'독수리':s.eagle?'쓰리바닥(3번째 낮음)':'쓰리바닥'):'쌍바닥'):(s.triple?(eg?'역독수리':s.eagle?'쓰리봉(3번째 높음)':'쓰리봉'):'쌍봉')}
 function originsAt(A,tf){/* 근원 후보: 대·중파동의 깔끔한(또는 다이버전스·쓰리) 쌍바닥/쌍봉, 확정됐거나 형성 중 */const i=A.n-1,out=[];
  for(const w of ['big','mid'])for(const L of [true,false]){let s;try{s=waveState(A,w,i,L)}catch(e){continue}if(!s||s.n<2)continue;if(!(s.clean||s.triple||s.div||s.grade&&s.grade<=4))continue;
+  /* 잔물결을 합친 실제 바닥(봉우리)이 2개 이상일 때만 근원으로 인정(2026-12-18: 잔물결·안 돌아선 구간을 바닥으로 센 오판 수정) */let RX=[];try{RX=realExt(A,w,i,L).filter(x=>!x.open)}catch(e){}if(RX.length<2)continue;
   const last=s.base[s.n-1];const age=s.open?0:i-last.e;if(age>AGE_MAX[w])continue;if(s.open&&!s.turning)continue;
   const moved=L?A.c[i]>last.px:A.c[i]<last.px;if(!moved)continue;
   out.push({tf,w,L,s,name:patName(L,s,A,w,i),div:!!s.div,open:!!s.open,age,end:s.open?i:last.e,px:last.px})}

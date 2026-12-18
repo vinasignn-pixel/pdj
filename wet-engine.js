@@ -9,6 +9,7 @@ const HALF={'5':'10','10':'30','15':'30','30':'60','60':'120','120':'240','240':
 const DOWN={'10':'5','15':'5','30':'10','60':'15','120':'30','240':'60','720':'120','D':'240'};        // 한 차트 아래
 const KEYS=['30','60','120','240'];
 const WAVES={small:[5,3,3],mid:[10,5,5],big:[20,10,10]};
+const WAVES_X={w40:[40,20,20],w80:[80,40,40]};/* 사용자 지표와 같은 5단 스토캐스틱(5-3-3·10-5-5·20-10-10·40-20-20·80-40-40) */
 const TREND_BARS={small:5,mid:10,big:20};
 const REF={small:'low',mid:5,big:10};
 
@@ -33,9 +34,11 @@ function trunc(s,i,M){const o=Object.assign({},s,{e:i});const dn=s.dn,{st,b,ref,
  for(let j=s.s+1;j<=i;j++){const k=st.k[j];if(dn?k<o.ext:k>o.ext){o.ext=k;o.iExt=j}if(dn?b[j].l<o.px:b[j].h>o.px){o.px=dn?b[j].l:b[j].h;o.iPx=j}if(ref&&isFinite(ref[j])&&(!isFinite(o.rf)||(dn?ref[j]<o.rf:ref[j]>o.rf)))o.rf=ref[j];if((rv[j]||0)>o.vol)o.vol=rv[j]||0}return o}
 
 function analyzeTF(b,tf){const n=b.length;if(n<80)return null;const c=b.map(x=>x.c),v=b.map(x=>x.v);
- const ma={};[5,10,20,60,120,240].forEach(p=>ma[p]=sma(c,p));const vma=sma(v,20),rv=v.map((x,i)=>isFinite(vma[i])&&vma[i]>0?x/vma[i]:1);
+ const ma={};[5,10,20,40,60,80,120,240,480].forEach(p=>ma[p]=sma(c,p));const vma=sma(v,20),rv=v.map((x,i)=>isFinite(vma[i])&&vma[i]>0?x/vma[i]:1);
  const atr=atrS(b,14);const st={},seg={};
  for(const w in WAVES){const[N,m,d]=WAVES[w];st[w]=stoch(b,N,m,d);const ref=REF[w]==='low'?null:ma[REF[w]];seg[w]=segments(st[w],b,ref,rv)}
+ /* 사용자 TradingView 스토캐스틱의 더 큰 두 단(40-20-20, 80-40-40): 연계 판단의 배경 흐름으로만 사용 */
+ for(const w in WAVES_X){const[N,m,d]=WAVES_X[w];st[w]=stoch(b,N,m,d)}
  return{tf,b,n,c,ma,atr,st,seg,rv}}
 
 /* 이평 바닥/천장(기울기 전환점) */
@@ -459,11 +462,11 @@ function wpat(A,i){/* 형성 중·막 확정된 바닥/천장 패턴(대→중 �
   if(s.open&&s.turning)return{long:L,w,txt:`${W} ${nm} 형성 중`,forming:true};
   if(!s.open&&s.age<=3)return{long:L,w,txt:`${W} ${nm} 확정`,forming:false}}
  return null}
-function linkRow(A,tf){if(!A||A.n<80)return null;const i=A.n-1;const big=wdir(A,'big',i),mid=wdir(A,'mid',i),sm=wdir(A,'small',i);
+function linkRow(A,tf){if(!A||A.n<80)return null;const i=A.n-1;const big=wdir(A,'big',i),mid=wdir(A,'mid',i),sm=wdir(A,'small',i);const x40=A.st.w40?wdir(A,'w40',i):{v:0,k:null,txt:'–'},x80=A.st.w80?wdir(A,'w80',i):{v:0,k:null,txt:'–'};
  const m20=A.ma[20][i],m20b=A.ma[20][i-3],c=A.c[i];const ma=isFinite(m20)&&isFinite(m20b)?(m20>m20b?1:m20<m20b?-1:0):0;
- const sc=2*Math.sign(big.v)+Math.sign(mid.v)+ma+(isFinite(m20)?(c>m20?0.5:-0.5):0);
+ const sc=2*Math.sign(big.v)+Math.sign(mid.v)+ma+(isFinite(m20)?(c>m20?0.5:-0.5):0)+0.5*Math.sign(x40.v)+0.5*Math.sign(x80.v);
  const flow=sc>=2?'상승':sc<=-2?'하락':'혼조';const ph=(()=>{try{return phaseAt(A,i)}catch(e){return null}})();
- return{tf,name:NAME[tf]||tf,role:LINK_ROLE[tf]||'',big,mid,small:sm,ma20:ma,above20:isFinite(m20)?c>m20:null,sc,flow,dir:sc>=2?1:sc<=-2?-1:0,pat:wpat(A,i),phase:ph&&ph.ph}}
+ return{tf,name:NAME[tf]||tf,role:LINK_ROLE[tf]||'',big,mid,small:sm,x40,x80,ma20:ma,above20:isFinite(m20)?c>m20:null,sc,flow,dir:sc>=2?1:sc<=-2?-1:0,pat:wpat(A,i),phase:ph&&ph.ph}}
 function tfLink(M){const R={};for(const tf of LINK_TF)R[tf]=linkRow(M[tf],tf);const d=R['D'],h4=R['240'],h1=R['60'],m10=R['10'];
  if(!h4||!h1||!m10)return{rows:LINK_TF.map(t=>R[t]).filter(Boolean),dir:0,state:'none',head:'10분·1H·4H 데이터가 부족합니다.',steps:[]};
  const s=(d?d.sc:0)+1.5*h4.sc;const dir=s>=4?1:s<=-4?-1:0;const big=dir>0?'상승':dir<0?'하락':'혼조';

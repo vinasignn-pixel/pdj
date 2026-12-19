@@ -7,6 +7,10 @@ on:
         description: '심볼 (기본 BTCUSDT)'
         required: false
         default: 'BTCUSDT'
+      pages5:
+        description: '5분봉 페이지 수(1페이지=1000봉, 기본 3)'
+        required: false
+        default: '3'
 
 permissions:
   contents: write
@@ -27,6 +31,7 @@ jobs:
         run: node tools/fetch-bars.js
         env:
           SYMBOL: ${{ inputs.symbol || 'BTCUSDT' }}
+          PAGES5: ${{ inputs.pages5 || '3' }}
       - name: 커밋
         run: |
           git config user.name "github-actions[bot]"

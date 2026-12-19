@@ -37,6 +37,15 @@
    - `force`, `wave`, `reach`, `alt`(그 밖의 경우), `invalid`, `confidence`
    - `arrangement`: `[{tf, txt}]` (2H·4H·6H·12H·1D·2D·1W)
    - `evidence`, `source`
+   - `chart` (사용자 요청 2026-12-19, 매번 반드시): 기준 차트 한 장에 흰 화살표 예상 경로 + 하이라이터 예측을 그린다.
+     ① `gh api -X POST repos/vinasignn-pixel/pdj/actions/workflows/btc-analysis.yml/dispatches -f ref=main` 로 초안을 새로 만들고 1~2분 뒤 `git pull`
+        (`data/analysis/draft.json` 의 `createdAt` 이 1시간 이내면 생략). ② 초안 `tfs` 에서 기준 차트(`baseTf`, 보통 4H나 1H) 항목의
+        `tf, name, bars, ma, st, hist` 를 그대로 `chart` 에 넣는다. ③ `chart.path` = 기본 시나리오의 다음 파동 모양(점 3~5개, 첫 점은 마지막 봉 시각·종가).
+        꺾임은 TF 연계(큰 TF 소파동 = 한 단계 작은 TF 대파동, 힘의 소멸 = 한 단계 작은 스토 반대 패턴, 도달 소10~20·중20~60·대60~120이평)로 정한다.
+     ④ `node tools/hl.js data/briefing.json` 을 돌려 `chart.hl`(이평·5단 스토 예상값과 변곡)을 채우고, 출력된 변곡이 예상 패턴과 맞는지 원문 규칙으로 대조해
+        안 맞으면 `path` 를 고쳐 다시 돌린다(예: 쌍바닥을 예상했는데 계산된 %K 바닥이 직전 바닥보다 3 넘게 낮으면 쌍바닥 아님).
+     ⑤ `chart.hl.note` 에 1~2문장: 어느 스토가 어디서 바닥·봉우리·골든·데드를 만들고, 어느 이평이 어떻게 꺾이거나 유지되는지, 그 근거 TF 연계.
+        자세한 규칙은 `tools/ANALYSIS.md` 의 '하이라이터 예측' 항목과 같다. 색은 사용자 TradingView 색 그대로.
 4. `git commit` 후 `main` 에 push 한다. GitHub Pages가 1~2분 안에 반영한다.
 
 카드는 `wave-brief.js` 가 그리며, 맨 아래에 "참고용 분석이며 매수·매도 권유가 아닙니다."를 자동으로 붙인다.

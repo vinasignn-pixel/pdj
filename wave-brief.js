@@ -59,6 +59,22 @@
       if (x) { PX = +x.lastPrice; PXT = Date.now(); render(B); }
     } catch (e) {}
   }
+  /* 브리핑 차트(사용자 요청 2026-12-19): 기준 차트 캔들·이평·5단 스토 + 흰 화살표 예상 경로 + 하이라이터 예상 무빙.
+     15초마다 다시 그리는 카드와 따로, 브리핑이 바뀔 때만 그린다(analysis-tab.js 의 AN.chart 사용) */
+  let CHEL = null, CHKEY = '', CHL = [];
+  function drawChart(b) {
+    const c = b.chart; if (!c || !c.bars || !window.AN || !window.AN.chart) return null;
+    const key = (b.updatedAt || '') + (c.bars.length) + (c.hl ? 'h' : '');
+    if (!CHEL) CHEL = document.createElement('div');
+    if (key !== CHKEY) {
+      CHL.forEach(x => { try { x.remove(); } catch (e) {} }); CHL = []; CHEL.innerHTML = ''; CHKEY = key;
+      const host = document.createElement('div'); CHEL.appendChild(host);
+      if (c.hl && c.hl.note) { const p = document.createElement('p'); p.className = 'ac'; p.style.cssText = 'font-size:14px;line-height:1.7;margin:8px 0 0'; p.textContent = '하이라이터 예측: ' + c.hl.note; CHEL.appendChild(p); }
+      const cap = document.createElement('p'); cap.className = 'mut'; cap.style.cssText = 'font-size:12px;margin:4px 0 0'; cap.textContent = (c.name || c.tf || '') + ' 기준 차트 · 흰 화살표 = 예상 경로 · 반투명 굵은 선 = 그 경로대로 갈 때 이평(선 색 그대로)·스토캐스틱 예상 무빙'; CHEL.appendChild(cap);
+      setTimeout(() => window.AN.chart(host, c, c.path, c.hl, CHL), 0);
+    }
+    return CHEL;
+  }
   function render(b) {
     B = b;
     const box = document.getElementById('wavePlan'); if (!box) return;
@@ -73,11 +89,13 @@
  <div class="wp-top"><span class="wp-tag">오후 3시 파동 예상</span><span class="mut" style="font-size:13px">${esc(b.symbol || 'BTCUSDT')} · 기준 차트 ${esc(b.baseTf || '')} · ${esc(kst(b.updatedAt))} 기준 · 가격 ${esc(b.price ? Number(b.price).toLocaleString('en-US') : '')}</span></div>
  <div class="wp-view ${cls}">${esc(b.view || '')}</div>
  <div class="wp-head">${esc(b.headline || '')}</div>${live}${stale}
+ <div id="wpChart"></div>
  ${plans.map(scenario).join('')}
  <table>${row('TF 연계', b.link)}${row('교차 확인', b.cross)}${row('국면', b.phase)}${row('매매 구간', b.zones)}${row('무효화', b.invalid)}${row('확신도', b.confidence)}${row('어제 예상 결과', b.review)}</table>
  <details><summary>근거 보기 · 힘의 근원·파동 위치·도달 범위·시간봉 배열</summary><table>${row('힘의 근원', b.force)}${row('파동 위치', b.wave)}${row('도달 범위', b.reach)}${row('그 밖의 경우', b.alt)}${tfRows}</table></details>
  <div class="wp-foot">${esc(b.evidence || '')}${b.source ? ' · 시세: ' + esc(b.source) : ''}<br>참고용 분석이며 매수·매도 권유가 아닙니다.</div>
 </div>`;
+    const ce = drawChart(b), slot = document.getElementById('wpChart'); if (ce && slot) slot.appendChild(ce);
   }
   function load() {
     fetch('data/briefing.json?ts=' + Date.now(), { cache: 'no-store' })

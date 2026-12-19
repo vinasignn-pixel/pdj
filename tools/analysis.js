@@ -54,6 +54,7 @@ const r1 = x => (isFinite(x) ? Math.round(x * 10) / 10 : null);
       outlook: ol.map(x => ({ wave: x.wn, dir: x.L ? '롱' : '숏', pattern: x.name, stage: x.stage, chance: x.lv, cond: x.cond, confirmRate: x.cp != null ? Math.round(x.cp * 100) : null, minReach: x.reach ? { ma: x.reach.ma, price: r1(x.reach.price) } : null, patternPx: r1(x.px), bottoms: x.bottoms })),
       autoPath,
       bars: A.b.slice(s).map(x => [x.t, r1(x.o), r1(x.h), r1(x.l), r1(x.c)]), ma, st,
+      hist: A.c.slice(Math.max(0, s - 240), s).map(r1), /* 하이라이터 예측(tools/hl.js)에서 긴 이평을 이어 계산할 앞쪽 종가 */
     });
   }
   out.price = out.tfs.find(x => x.tf === '10')?.price ?? out.tfs[0].price;

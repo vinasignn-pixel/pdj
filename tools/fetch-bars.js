@@ -1,7 +1,8 @@
 /* 백테스트용 원시 봉 받기: BTCUSDT 5분봉(약 10일, 10분봉 합성용)·1H·4H·1D 마감봉을 data/bt/bars.json 에 저장한다.
    클라우드 세션은 거래소 접속이 막혀 있어 GitHub Actions(bars.yml)에서 돌린다. */
 const fs = require('fs');
-const SYM = 'BTCUSDT';
+const SYM = process.env.SYMBOL || 'BTCUSDT'; /* ETH·SOL 등은 workflow 입력 symbol 로 */
+const OUT = SYM === 'BTCUSDT' ? 'data/bt/bars.json' : `data/bt/bars-${SYM}.json`;
 async function kl(iv, end, limit = 1000) {
   const u = `https://data-api.binance.vision/api/v3/klines?symbol=${SYM}&interval=${iv}&limit=${limit}` + (end ? `&endTime=${end}` : '');
   const r = await fetch(u); if (!r.ok) throw new Error(`HTTP ${r.status} ${u}`);
@@ -14,11 +15,11 @@ async function many(iv, pages) {
 }
 (async () => {
   const now = Date.now();
-  const o = { createdAt: new Date(now).toISOString(), source: 'Binance 현물 BTCUSDT', bars: {} };
+  const o = { createdAt: new Date(now).toISOString(), source: `Binance 현물 ${SYM}`, bars: {} };
   for (const [k, iv, pages, ms] of [['5', '5m', 3, 3e5], ['60', '1h', 1, 36e5], ['240', '4h', 1, 144e5], ['D', '1d', 1, 864e5]]) {
     o.bars[k] = (await many(iv, pages)).filter(x => x[0] + ms <= now);
   }
   fs.mkdirSync('data/bt', { recursive: true });
-  fs.writeFileSync('data/bt/bars.json', JSON.stringify(o));
+  fs.writeFileSync(OUT, JSON.stringify(o));
   console.log(Object.entries(o.bars).map(([k, v]) => k + ':' + v.length).join(' '));
 })().catch(e => { console.error(e); process.exit(1); });

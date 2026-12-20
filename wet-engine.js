@@ -2,8 +2,8 @@
    입력: 시간봉별 '마감된' 캔들 배열 {t,o,h,l,c,v}. 출력: 기준차트·에너지·작전(진입/손절/익절)·근거·점수. */
 (function(G){
 'use strict';
-const MS={'5':3e5,'10':6e5,'15':9e5,'30':18e5,'60':36e5,'120':72e5,'240':144e5,'360':216e5,'720':432e5,'D':864e5,'W':6048e5};
-const NAME={'5':'5분','10':'10분','15':'15분','30':'30분','60':'1H','120':'2H','240':'4H','360':'6H','720':'12H','D':'1D','W':'1W'};
+const MS={'5':3e5,'10':6e5,'15':9e5,'30':18e5,'60':36e5,'120':72e5,'240':144e5,'360':216e5,'720':432e5,'D':864e5,'2D':1728e5,'3D':2592e5,'W':6048e5};
+const NAME={'5':'5분','10':'10분','15':'15분','30':'30분','60':'1H','120':'2H','240':'4H','360':'6H','720':'12H','D':'1D','2D':'2D','3D':'3D','W':'1W'};
 const UP={'5':'30','10':'60','15':'60','30':'120','60':'240','120':'720','240':'D','720':'D','D':'W'};   // 한 차트 위(약 4배)
 const HALF={'5':'10','10':'30','15':'30','30':'60','60':'120','120':'240','240':'720','720':'D'};       // 반 차트 위(2~3배)
 const DOWN={'10':'5','15':'5','30':'10','60':'15','120':'30','240':'60','720':'120','D':'240'};        // 한 차트 아래
@@ -451,7 +451,10 @@ function label(id){const[k,tf,d,tag]=id.split('-');const L=d==='L';if(k==='Q')re
 function fmt(x){return isFinite(x)?Math.round(x).toLocaleString('en-US'):'-'}
 function view(A,i){const o=Object.create(A);o.n=i+1;return o}
 /* 타임프레임 연계분석(책 원문 순서): 배열 진단 → 힘의 근원(어느 TF·파동·패턴)을 찾아 그 TF를 기준 차트로 → 파동 짝(큰 TF 소파동 = 작은 TF 대파동) → 판정 → 도달 범위 → 힘의 소멸 → 10분 타점. TF 역할은 고정하지 않는다(사용자 실행 세트 1D-4H-1H-10분) */
-const LINK_TF=['D','240','60','10'],LINK_ROLE={};
+/* TF 사다리(사용자 지시 2026-12-20): 1W → 3D → 2D → 1D → 12H → 6H → 4H → 2H → 1H → 30분 → 10분. 있는 TF만 쓴다.
+   LINK_DOWN = 한 차트 아래(이 TF 소파동 ≈ 그 TF 대파동, 책 4장·원문 정리본 2절: 1D 소 = 6H 대, 6H 소 = 2H 대, 가상자산 맥 2H-6H-1D-2D-1W) */
+const LINK_TF=['W','3D','2D','D','720','360','240','120','60','30','10'],LINK_ROLE={};
+const LINK_DOWN={W:'2D','3D':'720','2D':'720',D:'360','720':'120','360':'120','240':'60','120':'30','60':'10','30':null,'10':null},LINK_DOWN_ALT={D:'240'};
 function wdir(A,w,i){const s=A.st[w],k=s.k[i],d=s.d[i],k1=s.k[i-1];if(!isFinite(k)||!isFinite(d))return{v:0,k:null,txt:'–'};
  const v=k>d&&k>=k1?1:k<d&&k<=k1?-1:k>k1?0.5:k<k1?-0.5:0;const z=k>=80?'과매수':k<=20?'과매도':'';
  const txt=v===1?'상승':v===-1?'하락':v>0?'상승 전환 시도':v<0?'하락 전환 시도':'정체';return{v,k:+k.toFixed(0),d:+d.toFixed(0),txt:txt+(z?` (${z})`:'')}}
@@ -469,7 +472,7 @@ function linkRow(A,tf){if(!A||A.n<80)return null;const i=A.n-1;const big=wdir(A,
 /* 타임프레임 연계(책 원문 기준): ① 힘의 근원(어느 TF·어느 파동·어떤 패턴)을 찾아 기준 차트로 삼고 ② 큰 TF 소파동 = 작은 TF 대파동으로 짝을 맞추고
    ③ 한 단계 작은 스토의 반대 패턴 = 힘의 소멸 ④ 패턴 크기별 도달 이평(소 10~20·중 20~60·대 60~120)을 반 차트 위 중파동으로 좁히고
    ⑤ 상위 힘이 초입이면 하위 역행은 눌림(반등), 이미 진행됐으면 상위를 끌어낼 수 있음 ⑥ 큰 힘 방향으로만, 한 차트 아래(단타 10분)에서 타점 */
-const LINK_HALF={'10':'30','60':'120','240':'720','D':null},WNM={big:'대파동',mid:'중파동',small:'소파동'},WNEXT={big:'mid',mid:'small'};
+const LINK_HALF={'10':'30','30':'60','60':'120','120':'240','240':'720','360':'720','720':'D','D':'2D','2D':'3D','3D':null,W:null},WNM={big:'대파동',mid:'중파동',small:'소파동'},WNEXT={big:'mid',mid:'small'};
 const REACH={small:[10,20],mid:[20,60],big:[60,120]},AGE_MAX={big:60,mid:30},EARLY={big:12,mid:6};
 /* 독수리(책 249~253쪽): 세 번째 바닥이 봉우리·바닥 모두 낮아진 날개 모양이면서 한 단계 위 파동(소→중, 중→대)이 같은 방향 쌍바닥을 만들 때만. 아니면 '쓰리바닥(3번째 낮음)'. 역독수리는 거울 */
 function eagleOk(A,w,i,L){const up=w==='small'?'mid':w==='mid'?'big':null;if(!up||!A)return false;try{return waveState(A,up,i,L).n>=2}catch(e){return false}}
@@ -477,29 +480,29 @@ function patName(L,s,A,w,i){const eg=s.triple&&s.eagle&&eagleOk(A,w,i,L);return 
 function originsAt(A,tf){/* 근원 후보: 대·중파동의 깔끔한(또는 다이버전스·쓰리) 쌍바닥/쌍봉, 확정됐거나 형성 중 */const i=A.n-1,out=[];
  for(const w of ['big','mid'])for(const L of [true,false]){let s;try{s=waveState(A,w,i,L)}catch(e){continue}if(!s||s.n<2)continue;if(!(s.clean||s.triple||s.div||s.grade&&s.grade<=4))continue;
   /* 잔물결을 합친 실제 바닥(봉우리)이 2개 이상일 때만 근원으로 인정(2026-12-18: 잔물결·안 돌아선 구간을 바닥으로 센 오판 수정) */let RX=[];try{RX=realExt(A,w,i,L).filter(x=>!x.open)}catch(e){}if(RX.length<2)continue;
-  const last=s.base[s.n-1];const age=s.open?0:i-last.e;if(age>AGE_MAX[w])continue;if(s.open&&!s.turning)continue;
+  const last=s.base[s.n-1];const age=s.open?0:i-last.e;const amx=Math.min(AGE_MAX[w],MS[tf]?Math.floor((w==='big'?60:30)*864e5/MS[tf]):AGE_MAX[w]);if(age>amx)continue;if(s.open&&!s.turning)continue;
   const moved=L?A.c[i]>last.px:A.c[i]<last.px;if(!moved)continue;
   out.push({tf,w,L,s,name:patName(L,s,A,w,i),div:!!s.div,open:!!s.open,age,end:s.open?i:last.e,px:last.px})}
  return out}
-function tfLink(M){const LAD=['D','240','60','10'].filter(t=>M[t]);const R={};for(const tf of LINK_TF)R[tf]=linkRow(M[tf],tf);const rows=LINK_TF.map(t=>R[t]).filter(Boolean);
+function tfLink(M){const LAD=LINK_TF.filter(t=>M[t]);const R={};for(const tf of LINK_TF)R[tf]=linkRow(M[tf],tf);const rows=LINK_TF.map(t=>R[t]).filter(Boolean);
  if(LAD.length<3)return{rows,dir:0,state:'none',head:'데이터가 부족합니다.',steps:[],rel:''};
- const steps=[],skip=[];const rk={'10':1,'60':2,'240':3,'D':4},wk={big:2,mid:1};
+ const steps=[],skip=[];const rk={};LINK_TF.forEach((t,j)=>rk[t]=LINK_TF.length-j);const wk={big:2,mid:1};
  /* 1. 배열 진단 + 힘의 근원: 작은 TF → 큰 TF로 올라가며 찾고, 큰 TF의 힘을 우선 */
  let C=[];for(const tf of LAD){const A=M[tf],ar=arrangement(A,A.n-1);if(ar.up<3&&ar.dn<3){skip.push(NAME[tf]);continue}C=C.concat(originsAt(A,tf).map(o=>({...o,ar})))}
  C.sort((a,b)=>rk[b.tf]-rk[a.tf]||wk[b.w]-wk[a.w]||(b.div-a.div)||(a.age-b.age));const O=C[0];
  if(skip.length)steps.push(`배열 혼조라 근원 분석에서 뺀 TF: ${skip.join('·')}`);
- if(!O){steps.unshift('힘의 근원: 1D·4H·1H·10분 어디에도 깔끔한 쌍바닥·쌍봉·다이버전스가 없습니다');return{rows,dir:0,state:'none',head:'힘의 근원이 뚜렷하지 않음 — 진입 금지(관망)',steps,rel:''}}
+ if(!O){steps.unshift(`힘의 근원: ${LAD.map(t=>NAME[t]||t).join('·')} 어디에도 깔끔한 쌍바닥·쌍봉·다이버전스가 없습니다`);return{rows,dir:0,state:'none',head:'힘의 근원이 뚜렷하지 않음 — 진입 금지(관망)',steps,rel:''}}
  rows.forEach(r=>{r.role=r.tf===O.tf?'기준 차트(힘의 근원)':rk[r.tf]>rk[O.tf]?'위 차트':'아래 차트'});
  const L=O.L,A=M[O.tf],i=A.n-1,nm=NAME[O.tf],up=L?'상승':'하락';
  steps.unshift(`힘의 근원: ${nm} ${WNM[O.w]} ${O.name}${O.div?'·다이버전스':''} (${O.open?'형성 중':O.age+'봉 전 확정'}) → ${up} 힘 · 기준 차트 ${nm} (${O.ar.txt})`);
  /* 2. 한 TF 안 연계: 대파동 두 번째 바닥 자리에서 중·소파동 바닥도 완성됐는지 */
  if(O.w==='big'){const ok=['mid','small'].map(w=>{try{const s=waveState(A,w,i,L);return s.n>=2?`${WNM[w]} ${patName(L,s,A,w,i)}`:null}catch(e){return null}});steps.push(`${nm} 안 연계: ${ok.filter(Boolean).length?ok.filter(Boolean).join('·')+' 함께 완성 ✓':`중·소파동 ${L?'바닥':'천장'} 패턴 미완성 — 힘이 약할 수 있음`}`)}
  /* 3. 파동 짝: 큰 TF 소파동 = 한 단계 작은 TF 대파동 */
- const pairs=[];for(let k=0;k<LAD.length-1;k++){const U=M[LAD[k]],D2=M[LAD[k+1]];if(!U||!D2)continue;const us=wdir(U,'small',U.n-1),db=wdir(D2,'big',D2.n-1);let p=null;try{for(const LL of [true,false]){const s=waveState(D2,'big',D2.n-1,LL);if(s.n>=2&&(s.open?s.turning:s.age<=3)){p=`${patName(LL,s,D2,'big',D2.n-1)}${s.open?' 형성 중':' 확정'}`;break}}}catch(e){}
-  const same=Math.sign(us.v)===Math.sign(db.v)&&us.v!==0;pairs.push({u:LAD[k],d:LAD[k+1],same,txt:`${NAME[LAD[k]]} 소파동 ${us.txt.replace(/ \(.*\)/,'')} ↔ ${NAME[LAD[k+1]]} 대파동 ${db.txt.replace(/ \(.*\)/,'')}${p?` · ${p}`:''} → ${same?'맞물림':'엇갈림'}`})}
+ const PR=LAD.map(u=>[u,M[LINK_DOWN[u]]?LINK_DOWN[u]:M[LINK_DOWN_ALT[u]]?LINK_DOWN_ALT[u]:null]).filter(x=>x[1]);const pairs=[];for(const [pu,pd] of PR){const U=M[pu],D2=M[pd];if(!U||!D2)continue;const us=wdir(U,'small',U.n-1),db=wdir(D2,'big',D2.n-1);let p=null;try{for(const LL of [true,false]){const s=waveState(D2,'big',D2.n-1,LL);if(s.n>=2&&(s.open?s.turning:s.age<=3)){p=`${patName(LL,s,D2,'big',D2.n-1)}${s.open?' 형성 중':' 확정'}`;break}}}catch(e){}
+  const same=Math.sign(us.v)===Math.sign(db.v)&&us.v!==0;pairs.push({u:pu,d:pd,same,txt:`${NAME[pu]} 소파동 ${us.txt.replace(/ \(.*\)/,'')} ↔ ${NAME[pd]} 대파동 ${db.txt.replace(/ \(.*\)/,'')}${p?` · ${p}`:''} → ${same?'맞물림':'엇갈림'}`})}
  const rel=pairs.map(p=>p.txt).join(' / ');const near=pairs.filter(p=>p.u===O.tf||p.d===O.tf);near.forEach(p=>steps.push('파동 짝: '+p.txt));
  /* 4. 판정: 한 차트 아래가 상위 힘을 따르는지, 눌림·반등인지, 상위를 돌릴 만한지 */
- const li=LAD.indexOf(O.tf),lo=LAD[li+1]?M[LAD[li+1]]:null,loN=lo?NAME[LAD[li+1]]:'';let block=false,judge='';
+ const li=LAD.indexOf(O.tf),loK=M[LINK_DOWN[O.tf]]?LINK_DOWN[O.tf]:M[LINK_DOWN_ALT[O.tf]]?LINK_DOWN_ALT[O.tf]:LAD[li+1],lo=loK?M[loK]:null,loN=lo?NAME[loK]:'';let block=false,judge='';
  if(lo){const j=lo.n-1,lb=wdir(lo,'big',j);let counter=null;try{const s=waveState(lo,'mid',j,!L);if(s.n>=2&&(s.open?s.turning:s.age<=6))counter=`${loN} 중파동 ${patName(!L,s,lo,'mid',j)}`}catch(e){}
   const early=O.open||O.age<=EARLY[O.w];
   if(counter&&!early){block=true;judge=`${counter} — 상위 ${up} 힘을 돌릴 수 있는 반대 패턴, 위아래가 맞물리지 않아 진입 금지`}
@@ -607,6 +610,6 @@ function outlookTF(A,tf){if(!A||A.n<260)return null;const i=A.n-1,out=[];const f
   const kd=n>=3?'t':'d';const st2=fs[`X-${tf}-${w}-${L?'L':'S'}-${kd}`];const cp=st2&&st2[0]>=12?st2[1]:null;
   const r=minReach(A,i,w,L);out.push({w,wn:WNM[w],L,name,stage,lv,cond,cp,reach:r,px:prev.px,bottoms:done.map(x=>+x.ext.toFixed(1))})}
  return out}
-G.WET={scalpLong,realExt,outlookTF,minReach,domProxy,crossHint,crossCheck,smt,tfLink,linkRow,LINK_TF,confluenceAt,macdOf,phaseAt,zonesAt,nearZones,inZone,PHASE_ST,formAt,formConfirm,formGrade,formNow,FORM_W,setForm:x=>{FORM=x||{}},getForm:()=>FORM,passes,FC,forecast,ENRG,energyAt,eOutcome,MSH,maShapeAt,VT,vturnAt,hitOfId,forceAt,QUOTA,Q20,predict20At,quotaPlans,W3,w3State,predictAt,pOutcome,pEvidence,PTF,PK,viewsSince,SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},setTune:x=>{TUNE=x||{};for(const id in TUNE)STATS[id]=TUNE[id].st},getTune:()=>TUNE,getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
+G.WET={scalpLong,realExt,outlookTF,minReach,domProxy,crossHint,crossCheck,smt,tfLink,linkRow,LINK_TF,LINK_DOWN,LINK_HALF,confluenceAt,macdOf,phaseAt,zonesAt,nearZones,inZone,PHASE_ST,formAt,formConfirm,formGrade,formNow,FORM_W,setForm:x=>{FORM=x||{}},getForm:()=>FORM,passes,FC,forecast,ENRG,energyAt,eOutcome,MSH,maShapeAt,VT,vturnAt,hitOfId,forceAt,QUOTA,Q20,predict20At,quotaPlans,W3,w3State,predictAt,pOutcome,pEvidence,PTF,PK,viewsSince,SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},setTune:x=>{TUNE=x||{};for(const id in TUNE)STATS[id]=TUNE[id].st},getTune:()=>TUNE,getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
 })(typeof window!=='undefined'?window:globalThis);
 if(typeof module!=='undefined')module.exports=globalThis.WET;

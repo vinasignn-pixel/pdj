@@ -6,10 +6,10 @@ const path = require('path');
 const W = require('../wet-engine.js');
 
 const SYM = 'BTCUSDT';
-const TFS = ['10', '60', '120', '240', '360', '720', 'D', '2D', 'W'];
-const NAME = { '10': '10분', '60': '1H', '120': '2H', '240': '4H', '360': '6H', '720': '12H', D: '1D', '2D': '2D', W: '1W' };
-const MS = { '5': 3e5, '10': 6e5, '60': 36e5, '120': 72e5, '240': 144e5, '360': 216e5, '720': 432e5, D: 864e5, '2D': 1728e5, W: 6048e5 };
-const BINANCE_IV = { '5': '5m', '60': '1h', '120': '2h', '240': '4h', '360': '6h', '720': '12h', D: '1d', W: '1w' };
+const TFS = ['10', '30', '60', '120', '240', '360', '720', 'D', '2D', '3D', 'W'];
+const NAME = { '10': '10분', '30': '30분', '3D': '3D', '60': '1H', '120': '2H', '240': '4H', '360': '6H', '720': '12H', D: '1D', '2D': '2D', W: '1W' };
+const MS = { '5': 3e5, '10': 6e5, '30': 18e5, '3D': 2592e5, '60': 36e5, '120': 72e5, '240': 144e5, '360': 216e5, '720': 432e5, D: 864e5, '2D': 1728e5, W: 6048e5 };
+const BINANCE_IV = { '5': '5m', '30': '30m', '60': '1h', '120': '2h', '240': '4h', '360': '6h', '720': '12h', D: '1d', W: '1w' };
 
 async function getJSON(url) {
   const r = await fetch(url, { headers: { 'user-agent': 'pdj-snapshot' } });
@@ -92,21 +92,22 @@ function summarize(tf, bars, live) {
   try { await bybit('D'); } catch (e) { console.log('Bybit 실패 → Binance 대체:', e.message); src = 'Binance 현물 BTCUSDT (Bybit 접속 불가로 대체)'; get = binance; }
   const raw = {};
   for (const tf of TFS) {
-    if (tf === '2D') continue;
+    if (tf === '2D' || tf === '3D') continue;
     if (tf === '10') { raw[tf] = W.resample(await get('5'), MS['10']); continue; } /* 10분봉: 5분봉 두 개씩 묶음(사이트와 같은 방식) */
     raw[tf] = await get(tf);
   }
   raw['2D'] = to2D(raw.D);
+  raw['3D'] = W.resample(raw.D, MS['3D']);
   const out = { symbol: SYM, source: src, createdAt: new Date().toISOString(), price: raw['60'][raw['60'].length - 1].c, tfs: {} };
   for (const tf of TFS) {
     const b = raw[tf];
     const last = b[b.length - 1];
     out.tfs[NAME[tf]] = summarize(tf, b, last.t + MS[tf] > Date.now() ? last : null);
   }
-  /* 타임프레임 연계(1D→4H→1H→10분): 마감봉만으로 사이트 결론 탭과 같은 계산 */
+  /* 타임프레임 연계(TF 사다리 1W→3D→2D→1D→12H→6H→4H→2H→1H→30분→10분, 사용자 지시 2026-12-20): 마감봉만으로 사이트 결론 탭과 같은 계산 */
   try {
     const M = {};
-    for (const tf of ['D', '720', '240', '120', '60', '10']) M[tf] = W.analyzeTF(raw[tf].filter(b => b.t + MS[tf] <= Date.now()), tf);
+    for (const tf of ['W', '3D', '2D', 'D', '720', '360', '240', '120', '60', '30', '10']) { if (!raw[tf]) continue; const ms = MS[tf] || W.MS[tf]; M[tf] = W.analyzeTF(raw[tf].filter(b => b.t + ms <= Date.now()), tf); }
     const L = W.tfLink(M);
     out.link = { head: L.head, dir: L.dir, state: L.state, steps: L.steps, rel: L.rel, origin: L.origin || null, judge: L.judge || null, reach: L.reach || null, exhaust: L.exhaust || null,
       rows: L.rows.map(x => ({ tf: x.name, role: x.role, flow: x.flow, big: x.big.txt, bigK: x.big.k, mid: x.mid.txt, small: x.small.txt, pattern: x.pat ? x.pat.txt : null, phase: x.phase })) };

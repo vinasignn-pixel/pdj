@@ -12,7 +12,7 @@ const fs = require('fs');
 
 const WAVES = { small: [5, 3, 3], mid: [10, 5, 5], big: [20, 10, 10], w40: [40, 20, 20], w80: [80, 40, 40] };
 const WN = { small: '소파동(5-3-3)', mid: '중파동(10-5-5)', big: '대파동(20-10-10)', w40: '40-20-20', w80: '80-40-40' };
-const STEP = { D: 864e5, '720': 432e5, '240': 144e5, '60': 36e5, '10': 6e5 };
+const STEP = { W: 6048e5, '3D': 2592e5, '2D': 1728e5, D: 864e5, '720': 432e5, '360': 216e5, '240': 144e5, '120': 72e5, '60': 36e5, '30': 18e5, '10': 6e5 };
 const kst = t => new Date(t + 9 * 36e5).toISOString().slice(5, 16).replace('T', ' ');
 const r1 = x => (isFinite(x) ? Math.round(x * 10) / 10 : null);
 const mean = a => a.reduce((s, x) => s + x, 0) / a.length;

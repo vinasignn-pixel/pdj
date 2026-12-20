@@ -1,41 +1,60 @@
-/* BTC 차트분석 초안: 1D → 4H → 1H → 10분 마감봉으로 대·중·소파동의 쌍바닥·쓰리바닥·쌍봉·쓰리봉 형성 가능성과
-   최소 도달범위(익절가)를 계산해 data/analysis/draft.json 에 저장한다. 매일 19:40 KST GitHub Actions에서 돌고,
-   오후 8시 예약 작업이 이 초안으로 관점·최종 결론·복기를 써서 data/analysis/<날짜>.json 으로 올린다. */
+/* BTC 차트분석 초안: TF 사다리 1W → 3D → 2D → 1D → 12H → 6H → 4H → 2H → 1H → 30분 → 10분(사용자 지시 2026-12-20) 마감봉으로
+   대·중·소파동의 쌍바닥·쓰리바닥·쌍봉·쓰리봉 형성 가능성과 최소 도달범위(익절가), 파동 짝(ladder), 기준 차트 후보(baseCandidates)를
+   계산해 data/analysis/draft.json 에 저장한다. 6시간봉 마감마다 GitHub Actions에서 돌고, 예약 작업 "BTC 6시간봉 차트분석"이
+   이 초안으로 복기·관점·최종 결론·셋업을 써서 data/analysis/<날짜>-<HH>.json 으로 올린다(tools/ANALYSIS.md). */
 const fs = require('fs');
 const path = require('path');
 const W = require('../wet-engine.js');
 
 const SYM = 'BTCUSDT';
-const TFS = [['D', '1D', 864e5], ['240', '4H', 144e5], ['60', '1H', 36e5], ['10', '10분', 6e5]];
-const BIN = { D: '1d', '240': '4h', '60': '1h', '5': '5m' };
+/* [tf, 이름, 봉 길이 ms, 원천 봉(없으면 tf 그대로)] — 2D·10분은 1D·5분 봉을 묶어 만들고, 3D는 Bybit에 없어 1D로 묶는다 */
+const TFS = [['W', '1W', 6048e5], ['3D', '3D', 2592e5], ['2D', '2D', 1728e5, 'D'], ['D', '1D', 864e5], ['720', '12H', 432e5], ['360', '6H', 216e5],
+  ['240', '4H', 144e5], ['120', '2H', 72e5], ['60', '1H', 36e5], ['30', '30분', 18e5], ['10', '10분', 6e5, '5']];
+const BIN = { W: '1w', '3D': '3d', D: '1d', '720': '12h', '360': '6h', '240': '4h', '120': '2h', '60': '1h', '30': '30m', '5': '5m' };
+/* 파동 짝(책 4장 TF끼리의 연계, dictionary/TF_연계분석_원문정리.md 2절): 한 차트 아래(4~6배) = 이 TF 소파동 ≈ 그 TF 대파동,
+   반 차트 아래(2~3배) = 이 TF 소파동 ≈ 그 TF 중파동. 1D 소 = 6H 대, 6H 소 = 2H 대는 책의 가상자산 맥(2H-6H-1D-2D-1W) 그대로. */
+const LADDER = {
+  W: { down: '2D', half: '3D', note: '책의 가상자산 맥 1W-2D' },
+  '3D': { down: '720', half: 'D' },
+  '2D': { down: '720', half: 'D', note: '책의 가상자산 맥 2D-1D' },
+  D: { down: '360', half: '720', alt: '240', note: '책: 1D 소파동 = 6H 대파동(실행 세트로는 4H 대파동)' },
+  '720': { down: '120', half: '240' },
+  '360': { down: '120', half: '240', note: '책: 6H 소파동 = 2H 대파동' },
+  '240': { down: '60', half: '120' },
+  '120': { down: '30', half: '60' },
+  '60': { down: '10', half: '30' },
+  '30': { down: null, half: '10', note: '한 차트 아래(5분)는 사다리 밖 — 10분 중파동으로 대조' },
+  '10': { down: null, half: null, note: '사다리 맨 아래 — 진입·손절 타이밍' },
+};
 const KEEP = 160; /* 화면에 그릴 봉 수 */
 const MAS = [5, 10, 20, 40, 60, 80, 120, 240];
 
 async function getJSON(url) { const r = await fetch(url, { headers: { 'user-agent': 'pdj-analysis' } }); if (!r.ok) throw new Error(`HTTP ${r.status} ${url}`); return r.json(); }
-async function bybit(iv) { const j = await getJSON(`https://api.bybit.com/v5/market/kline?category=linear&symbol=${SYM}&interval=${iv}&limit=1000`); if (j.retCode !== 0) throw new Error(j.retMsg); return j.result.list.slice().reverse().map(a => ({ t: +a[0], o: +a[1], h: +a[2], l: +a[3], c: +a[4], v: +a[5] })); }
+const BYB = { W: 'W', D: 'D', '720': '720', '360': '360', '240': '240', '120': '120', '60': '60', '30': '30', '5': '5' };
+async function bybit(iv) { if (!BYB[iv]) throw new Error('bybit 없음 ' + iv); const j = await getJSON(`https://api.bybit.com/v5/market/kline?category=linear&symbol=${SYM}&interval=${BYB[iv]}&limit=1000`); if (j.retCode !== 0) throw new Error(j.retMsg); return j.result.list.slice().reverse().map(a => ({ t: +a[0], o: +a[1], h: +a[2], l: +a[3], c: +a[4], v: +a[5] })); }
 async function binance(iv) { const j = await getJSON(`https://data-api.binance.vision/api/v3/klines?symbol=${SYM}&interval=${BIN[iv]}&limit=1000`); return j.map(a => ({ t: +a[0], o: +a[1], h: +a[2], l: +a[3], c: +a[4], v: +a[5] })); }
 const r1 = x => (isFinite(x) ? Math.round(x * 10) / 10 : null);
 
 (async () => {
   let get = bybit, src = 'Bybit 선물 BTCUSDT';
   try { await bybit('D'); } catch (e) { get = binance; src = 'Binance 현물 BTCUSDT (Bybit 접속 불가로 대체)'; }
+  /* 3D: Binance는 그대로, Bybit는 1D를 묶음 */
+  const fetchTF = async (tf, ms, from) => {
+    if (from) return W.resample(await get(from), ms);
+    if (tf === '3D' && get === bybit) return W.resample(await get('D'), ms);
+    return get(tf);
+  };
   const now = Date.now();
   const AS = {};
   const out = { symbol: SYM, source: src, createdAt: new Date(now).toISOString(), tfs: [] };
-  for (const [tf, name, ms] of TFS) {
-    let b = tf === '10' ? W.resample(await get('5'), ms) : await get(tf);
+  for (const [tf, name, ms, from] of TFS) {
+    let b; try { b = await fetchTF(tf, ms, from); } catch (e) { out.tfs.push({ tf, name, note: '시세 실패: ' + e.message }); continue; }
     b = b.filter(x => x.t + ms <= now); /* 마감봉만 */
     const A = W.analyzeTF(b, tf);
     if (!A) { out.tfs.push({ tf, name, note: '데이터 부족' }); continue; }
     AS[tf] = A;
     const i = A.n - 1, s = Math.max(0, A.n - KEEP);
     const ol = W.outlookTF(A, tf) || [];
-    /* 반 단계 아래 짝 확인용: 4H 봉으로 12H를 만들어 1D 중파동(≈12H 대파동) 판정에 대조한다(화면에는 안 그림) */
-    if (tf === '240') {
-      const H = W.analyzeTF(W.resample(b, 432e5).filter(x => x.t + 432e5 <= now), '720');
-      if (H) { const j = H.n - 1; const kd12 = {}; for (const w of ['small', 'mid', 'big']) kd12[w] = { k: r1(H.st[w].k[j]), d: r1(H.st[w].d[j]) };
-        out.half12h = { note: '1D 중파동 ≈ 12H 대파동, 1D 소파동 ≈ 12H 중파동', kd: kd12, outlook: (W.outlookTF(H, '720') || []).map(x => ({ wave: x.wn, dir: x.L ? '롱' : '숏', pattern: x.name, stage: x.stage, chance: x.lv, cond: x.cond, bottoms: x.bottoms })) }; }
-    }
     const kd = {}; for (const w of ['small', 'mid', 'big', 'w40', 'w80']) kd[w] = { k: r1(A.st[w].k[i]), d: r1(A.st[w].d[i]) };
     const ma = {}; for (const p of MAS) ma[p] = A.ma[p].slice(s).map(r1);
     const st = {}; for (const w of ['small', 'mid', 'big', 'w40', 'w80']) st[w] = { k: A.st[w].k.slice(s).map(r1), d: A.st[w].d.slice(s).map(r1) };
@@ -50,7 +69,7 @@ const r1 = x => (isFinite(x) ? Math.round(x * 10) / 10 : null);
       autoPath = { dir: best.L ? '롱' : '숏', label: `${name} ${best.wn} ${best.name} → ${best.reach.ma}이평`, pts };
     }
     out.tfs.push({
-      tf, name, price: r1(A.c[i]), arrangement: W.arrangement(A, i).txt, kd,
+      tf, name, ms, pair: LADDER[tf] || null, price: r1(A.c[i]), arrangement: W.arrangement(A, i).txt, kd,
       outlook: ol.map(x => ({ wave: x.wn, dir: x.L ? '롱' : '숏', pattern: x.name, stage: x.stage, chance: x.lv, cond: x.cond, confirmRate: x.cp != null ? Math.round(x.cp * 100) : null, minReach: x.reach ? { ma: x.reach.ma, price: r1(x.reach.price) } : null, patternPx: r1(x.px), bottoms: x.bottoms })),
       autoPath,
       bars: A.b.slice(s).map(x => [x.t, r1(x.o), r1(x.h), r1(x.l), r1(x.c)]), ma, st,
@@ -58,6 +77,21 @@ const r1 = x => (isFinite(x) ? Math.round(x * 10) / 10 : null);
     });
   }
   out.price = out.tfs.find(x => x.tf === '10')?.price ?? out.tfs[0].price;
+  out.ladder = { order: TFS.map(x => x[1]), note: '큰 TF 소파동 ≈ 한 차트 아래(4~6배) TF 대파동, 반 차트 아래(2~3배) TF 중파동. 힘의 소멸 = 근원 패턴보다 한 단계 작은 스토의 반대 패턴.',
+    pairs: TFS.map(([tf, name]) => { const L = LADDER[tf] || {}; const nm = t => (TFS.find(x => x[0] === t) || [])[1] || null; return { tf, name, smallEqBig: nm(L.down), smallEqMid: nm(L.half), alt: nm(L.alt), note: L.note || '' }; }) };
+  /* 기준 차트 후보: 혼조 TF는 건너뛰고(책 6장 1절), 대·중파동 패턴이 형성 중·진행 중이고 가능성이 높은 TF를 위로. 큰 TF 힘이 우선이라 TF 크기에 가산점.
+     후보일 뿐이며, 작성자가 원시 %K·%D 봉우리 값과 짝 TF로 직접 확인한 뒤 기준 차트를 정한다. */
+  const cand = [];
+  out.tfs.forEach((t, idx) => {
+    if (!t.outlook || /혼조/.test(t.arrangement || '')) return;
+    for (const o of t.outlook) {
+      if (o.wave === '소파동') continue; /* 소파동 패턴은 신뢰도 낮음(책 4장) — 한 차트 아래 대파동으로 확인 */
+      const sc = (o.stage === '형성 중' ? 3 : o.stage === '진행 중' ? 2 : 1) * 2 + (o.chance === '높음' ? 3 : o.chance === '보통' ? 2 : 1) + (o.wave === '대파동' ? 2 : 1) + (TFS.length - idx) * 0.15;
+      cand.push({ tf: t.tf, name: t.name, arrangement: t.arrangement, wave: o.wave, dir: o.dir, pattern: o.pattern, stage: o.stage, chance: o.chance, minReach: o.minReach, score: Math.round(sc * 10) / 10 });
+    }
+  });
+  out.baseCandidates = cand.sort((a, c) => c.score - a.score).slice(0, 6);
+  out.mixedTFs = out.tfs.filter(t => /혼조/.test(t.arrangement || '')).map(t => t.name);
   const f = path.join(__dirname, '..', 'data', 'analysis', 'draft.json');
   fs.mkdirSync(path.dirname(f), { recursive: true });
   /* 단기 매수 기회(10분 기준, 방향은 1H 대파동) */

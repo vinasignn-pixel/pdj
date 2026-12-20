@@ -5,12 +5,13 @@
 const fs = require('fs');
 const path = require('path');
 const W = require('../wet-engine.js');
+const AT = require('./asof.js');
 
 const SYM = 'BTCUSDT';
 /* [tf, 이름, 봉 길이 ms, 원천 봉(없으면 tf 그대로)] — 2D·10분은 1D·5분 봉을 묶어 만들고, 3D는 Bybit에 없어 1D로 묶는다 */
 const TFS = [['W', '1W', 6048e5], ['3D', '3D', 2592e5], ['2D', '2D', 1728e5, 'D'], ['D', '1D', 864e5], ['720', '12H', 432e5], ['360', '6H', 216e5],
   ['240', '4H', 144e5], ['120', '2H', 72e5], ['60', '1H', 36e5], ['30', '30분', 18e5], ['10', '10분', 6e5, '5']];
-const BIN = { W: '1w', '3D': '3d', D: '1d', '720': '12h', '360': '6h', '240': '4h', '120': '2h', '60': '1h', '30': '30m', '5': '5m' };
+const BIN = { W: '1w', '3D': '3d', D: '1d', '720': '12h', '360': '6h', '240': '4h', '120': '2h', '60': '1h', '30': '30m', '5': '5m', '1': '1m' };
 /* 파동 짝(책 4장 TF끼리의 연계, dictionary/TF_연계분석_원문정리.md 2절): 한 차트 아래(4~6배) = 이 TF 소파동 ≈ 그 TF 대파동,
    반 차트 아래(2~3배) = 이 TF 소파동 ≈ 그 TF 중파동. 1D 소 = 6H 대, 6H 소 = 2H 대는 책의 가상자산 맥(2H-6H-1D-2D-1W) 그대로. */
 const LADDER = {
@@ -30,9 +31,11 @@ const KEEP = 160; /* 화면에 그릴 봉 수 */
 const MAS = [5, 10, 20, 40, 60, 80, 120, 240];
 
 async function getJSON(url) { const r = await fetch(url, { headers: { 'user-agent': 'pdj-analysis' } }); if (!r.ok) throw new Error(`HTTP ${r.status} ${url}`); return r.json(); }
-const BYB = { W: 'W', D: 'D', '720': '720', '360': '360', '240': '240', '120': '120', '60': '60', '30': '30', '5': '5' };
-async function bybit(iv) { if (!BYB[iv]) throw new Error('bybit 없음 ' + iv); const j = await getJSON(`https://api.bybit.com/v5/market/kline?category=linear&symbol=${SYM}&interval=${BYB[iv]}&limit=1000`); if (j.retCode !== 0) throw new Error(j.retMsg); return j.result.list.slice().reverse().map(a => ({ t: +a[0], o: +a[1], h: +a[2], l: +a[3], c: +a[4], v: +a[5] })); }
-async function binance(iv) { const j = await getJSON(`https://data-api.binance.vision/api/v3/klines?symbol=${SYM}&interval=${BIN[iv]}&limit=1000`); return j.map(a => ({ t: +a[0], o: +a[1], h: +a[2], l: +a[3], c: +a[4], v: +a[5] })); }
+const BYB = { W: 'W', D: 'D', '720': '720', '360': '360', '240': '240', '120': '120', '60': '60', '30': '30', '5': '5', '1': '1' };
+/* 기준 시각(asOf) — 모든 시세를 이 시각까지만 받는다(tools/asof.js) */
+const ASOF = AT.asOfTime();
+async function bybit(iv) { if (!BYB[iv]) throw new Error('bybit 없음 ' + iv); const j = await getJSON(`https://api.bybit.com/v5/market/kline?category=linear&symbol=${SYM}&interval=${BYB[iv]}&limit=1000&end=${ASOF - 1}`); if (j.retCode !== 0) throw new Error(j.retMsg); return j.result.list.slice().reverse().map(a => ({ t: +a[0], o: +a[1], h: +a[2], l: +a[3], c: +a[4], v: +a[5] })); }
+async function binance(iv) { const j = await getJSON(`https://data-api.binance.vision/api/v3/klines?symbol=${SYM}&interval=${BIN[iv]}&limit=1000&endTime=${ASOF - 1}`); return j.map(a => ({ t: +a[0], o: +a[1], h: +a[2], l: +a[3], c: +a[4], v: +a[5] })); }
 const r1 = x => (isFinite(x) ? Math.round(x * 10) / 10 : null);
 
 (async () => {
@@ -44,18 +47,26 @@ const r1 = x => (isFinite(x) ? Math.round(x * 10) / 10 : null);
     if (tf === '3D' && get === bybit) return W.resample(await get('D'), ms);
     return get(tf);
   };
-  const now = Date.now();
+  const now = ASOF;
   const AS = {};
-  const out = { symbol: SYM, source: src, createdAt: new Date(now).toISOString(), tfs: [] };
+  /* 진행 중 봉 합성용: 1시간 마감봉 + 1분 마감봉 (기준 시각까지) */
+  let h1 = [], m1 = [];
+  try { h1 = await get('60'); m1 = await get('1'); } catch (e) { console.error('1시간·1분봉 실패: ' + e.message); }
+  const ref = m1.filter(x => x.t + AT.M1 <= now).pop();
+  const out = { symbol: SYM, source: src, createdAt: new Date().toISOString(), asOf: new Date(now).toISOString(), asOfKST: new Date(now + 9 * 36e5).toISOString().slice(0, 16).replace('T', ' ') + ' KST',
+    refPrice: ref && ref.t + AT.M1 === now ? ref.c : null,
+    asOfNote: '모든 TF의 마지막 봉은 기준 시각까지의 진행 중 봉(partial)입니다. 그 봉의 이평·스토캐스틱은 기준 시각 값이며 봉 마감 전이라 바뀔 수 있습니다. kdClosed = 직전 마감봉 값.', tfs: [] };
   for (const [tf, name, ms, from] of TFS) {
     let b; try { b = await fetchTF(tf, ms, from); } catch (e) { out.tfs.push({ tf, name, note: '시세 실패: ' + e.message }); continue; }
-    b = b.filter(x => x.t + ms <= now); /* 마감봉만 */
+    const cut = AT.cutAt(b, ms, now, h1, m1); /* 마감봉 + 기준 시각까지의 진행 중 봉 */
+    b = cut.bars;
     const A = W.analyzeTF(b, tf);
     if (!A) { out.tfs.push({ tf, name, note: '데이터 부족' }); continue; }
     AS[tf] = A;
     const i = A.n - 1, s = Math.max(0, A.n - KEEP);
     const ol = W.outlookTF(A, tf) || [];
     const kd = {}; for (const w of ['small', 'mid', 'big', 'w40', 'w80']) kd[w] = { k: r1(A.st[w].k[i]), d: r1(A.st[w].d[i]) };
+    const ic = cut.partial ? i - 1 : i, kdClosed = {}; for (const w of ['small', 'mid', 'big', 'w40', 'w80']) kdClosed[w] = { k: r1(A.st[w].k[ic]), d: r1(A.st[w].d[ic]) };
     const ma = {}; for (const p of MAS) ma[p] = A.ma[p].slice(s).map(r1);
     const st = {}; for (const w of ['small', 'mid', 'big', 'w40', 'w80']) st[w] = { k: A.st[w].k.slice(s).map(r1), d: A.st[w].d.slice(s).map(r1) };
     /* 자동 경로(초안): 가능성이 가장 높은 패턴 하나로 지금 → (다음 파동에서 가능이면 재시험) → 최소 도달범위 */
@@ -69,14 +80,16 @@ const r1 = x => (isFinite(x) ? Math.round(x * 10) / 10 : null);
       autoPath = { dir: best.L ? '롱' : '숏', label: `${name} ${best.wn} ${best.name} → ${best.reach.ma}이평`, pts };
     }
     out.tfs.push({
-      tf, name, ms, pair: LADDER[tf] || null, price: r1(A.c[i]), arrangement: W.arrangement(A, i).txt, kd,
+      tf, name, ms, pair: LADDER[tf] || null, price: r1(A.c[i]), partial: cut.partial, lastClosed: cut.lastClosedT, cutNote: cut.note || null, arrangement: W.arrangement(A, i).txt, kd, kdClosed,
       outlook: ol.map(x => ({ wave: x.wn, dir: x.L ? '롱' : '숏', pattern: x.name, stage: x.stage, chance: x.lv, cond: x.cond, confirmRate: x.cp != null ? Math.round(x.cp * 100) : null, minReach: x.reach ? { ma: x.reach.ma, price: r1(x.reach.price) } : null, patternPx: r1(x.px), bottoms: x.bottoms })),
       autoPath,
       bars: A.b.slice(s).map(x => [x.t, r1(x.o), r1(x.h), r1(x.l), r1(x.c)]), ma, st,
       hist: A.c.slice(Math.max(0, s - 240), s).map(r1), /* 하이라이터 예측(tools/hl.js)에서 긴 이평을 이어 계산할 앞쪽 종가 */
     });
   }
-  out.price = out.tfs.find(x => x.tf === '10')?.price ?? out.tfs[0].price;
+  out.price = out.refPrice ?? out.tfs.find(x => x.tf === '10')?.price ?? out.tfs[0].price;
+  /* 점검: 진행 중 봉을 만든 TF는 모두 기준 가격으로 끝나야 한다 */
+  out.priceCheck = out.tfs.filter(t => t.bars).map(t => ({ tf: t.name, last: t.price, partial: t.partial, same: out.refPrice != null && Math.abs(t.price - out.refPrice) < 0.2 }));
   out.ladder = { order: TFS.map(x => x[1]), note: '큰 TF 소파동 ≈ 한 차트 아래(4~6배) TF 대파동, 반 차트 아래(2~3배) TF 중파동. 힘의 소멸 = 근원 패턴보다 한 단계 작은 스토의 반대 패턴.',
     pairs: TFS.map(([tf, name]) => { const L = LADDER[tf] || {}; const nm = t => (TFS.find(x => x[0] === t) || [])[1] || null; return { tf, name, smallEqBig: nm(L.down), smallEqMid: nm(L.half), alt: nm(L.alt), note: L.note || '' }; }) };
   /* 기준 차트 후보: 혼조 TF는 건너뛰고(책 6장 1절), 대·중파동 패턴이 형성 중·진행 중이고 가능성이 높은 TF를 위로. 큰 TF 힘이 우선이라 TF 크기에 가산점.
@@ -97,5 +110,5 @@ const r1 = x => (isFinite(x) ? Math.round(x * 10) / 10 : null);
   /* 단기 매수 기회(10분 기준, 방향은 1H 대파동) */
   try { const sc = W.scalpLong({ '10': AS['10'], '60': AS['60'] }); if (sc) { const r0 = x => (isFinite(x) ? Math.round(x) : null); out.scalp = { state: sc.state, mode: sc.mode, head: sc.head, why: sc.why, entry: r0(sc.entry), sl: r0(sc.sl), tp: r0(sc.tp), tpMa: sc.tpMa || null, rr: sc.rr ? +sc.rr.toFixed(2) : null, riskPct: sc.riskPct ? +sc.riskPct.toFixed(2) : null }; } } catch (e) { out.scalp = { state: 'wait', head: '계산 실패: ' + e.message }; }
   fs.writeFileSync(f, JSON.stringify(out));
-  console.log('saved', f, out.price, out.tfs.map(x => `${x.name}:${(x.outlook || []).length}`).join(' '));
+  console.log('saved', f, out.asOfKST, out.price, out.priceCheck.map(x => `${x.tf}:${x.last}${x.partial ? '' : '(마감봉)'}`).join(' '), '|', out.tfs.map(x => `${x.name}:${(x.outlook || []).length}`).join(' '));
 })().catch(e => { console.error(e); process.exit(1); });

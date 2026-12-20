@@ -1,10 +1,16 @@
 # 오후 3시 BTC 파동 브리핑 갱신 절차
 
+> **기준 시각 규칙(사용자 지시 2026-12-20, 최우선)**: 가격과 차트는 **이 분석을 실행한 시각**을 기준으로 합니다. 사용자 컴퓨터·브라우저는 쓰지 않습니다(시세는 GitHub Actions가 Binance에서 받음 — 컴퓨터가 꺼져 있어도 돌아감).
+> 1. 시작하자마자 기준 시각 `ASOF` = 지금 UTC 시각을 분 단위로 내림(예 `2026-12-20T06:15:00Z`)으로 정하고, 이미 있는 초안·스냅샷이 최근이어도 **반드시 새로** 만듭니다:
+>    `gh api -X POST repos/vinasignn-pixel/pdj/actions/workflows/btc-analysis.yml/dispatches -f ref=main -f "inputs[asof]=$ASOF"` (브리핑은 `btc-snapshot.yml` 도 같은 `ASOF` 로 함께).
+> 2. 20초 간격으로 `git pull` 하며 `data/analysis/draft.json`(브리핑은 `data/btc-snapshot.json` 도)의 `asOf` 가 `ASOF` 와 같아질 때까지 기다립니다(최대 8분). 끝내 안 되면 작성하지 말고 실패 이유만 보고합니다(옛 초안으로 쓰지 않음).
+> 3. 초안의 모든 TF 마지막 봉은 기준 시각까지의 **진행 중 봉**(`partial: true`)이라 11개 TF가 모두 같은 기준 가격(`refPrice` = `price`)으로 끝납니다. `priceCheck` 의 `same` 이 모두 true인지 확인하고, 아니면 그 TF를 '시세 불일치'로 적습니다.
+>    진행 중 봉의 이평·스토캐스틱(`kd`)은 기준 시각 값이고 봉 마감 전이라 바뀔 수 있습니다. 직전 마감봉 값은 `kdClosed` 입니다. 마감 전 봉으로 판정한 패턴은 '형성 중'이라고 쓰고, 확정은 봉 마감 뒤에만 씁니다.
+> 4. 저장 파일에 `asOf`·`asOfKST`·`price`(= 초안 `refPrice`)를 넣고, 글에서 '현재가'·'지금 가격'은 이 기준 가격 하나만 씁니다(TF마다 다른 종가를 현재가로 쓰지 않음). 보고에도 "기준 시각 ○○:○○ KST · 기준 가격 ○○" 를 첫 줄에 적습니다.
+
 > **우선 규칙(사용자 지시 2026-12-20, 모든 분석에 적용)**: 예약 작업 지시문에 다른 TF 목록이 적혀 있어도 이 문서가 우선합니다. TF는 반드시 **1W → 3D → 2D → 1D → 12H → 6H → 4H → 2H → 1H → 30분 → 10분** 사다리로 보고(스냅샷 `tfs`·`link`, 초안 `data/analysis/draft.json` 의 `tfs`·`ladder`·`baseCandidates`·`mixedTFs`), 혼조 TF를 빼고 **명확한 파동의 힘이 보이는 TF를 기준 차트**로 잡아 그 위아래 한 단계로 결론·셋업을 냅니다. 어제 브리핑 복기는 tools/ANALYSIS.md 2장의 다섯 칸(예측·실제·판정·원인(원문 쪽수)·재발 방지 규칙)으로 `review` 에 쓰고, 재발 방지 규칙은 data/analysis/lessons.md 에도 추가합니다. 기준은 「파동에너지 이론의 모든것」 원문입니다.
 
-1. `data/btc-snapshot.json` 의 `createdAt` 이 2시간 이내인지 확인한다.
-   오래됐으면 `gh api -X POST repos/vinasignn-pixel/pdj/actions/workflows/btc-snapshot.yml/dispatches -f ref=main` 로
-   스냅샷 작업을 돌리고, 1~2분 뒤 `git pull` 해서 새 파일을 받는다.
+1. 맨 위 '기준 시각 규칙'대로 이번 실행 시각(`ASOF`)으로 스냅샷과 초안을 **둘 다 새로** 만들고, 두 파일의 `asOf` 가 `ASOF` 와 같아질 때까지 기다린다(createdAt 2시간 규칙은 쓰지 않음).
 2. 스냅샷(시간봉별 이평 배열·기울기·이격도, 스토캐스틱 소·중·대 K/D·과매수/과매도·바닥/천장 패턴, 최근 캔들)을
    파동에너지 이론 기준(분석 프로토콜: 배열 → 힘의 근원 → 파동 위치 → 도달 범위 → 크로스 충격 → 지지저항·거래량 → 시나리오·무효화)으로 판단한다.
    기준 차트는 힘의 근원 패턴이 가장 깔끔한 TF(BTC는 4H 이상 권장, 책 7장). 1D가 역배열이면 롱 스윙을 올리지 않는다. 데이터에 없는 값은 지어내지 않고 '미확인'으로 적는다.
@@ -27,7 +33,7 @@
 3. 오늘 브리핑을 쓰기 전에, 지금의 `data/briefing.json` 을 `data/history/<그 브리핑의 KST 날짜>.json` 으로 복사해 보관한다.
    스냅샷의 `recent` 캔들과 `range20` 고가·저가로 어제 시나리오가 어떻게 됐는지(진입 구간 도달 여부, 손절·익절 중 먼저 닿은 곳) 확인해 `review` 에 1~2문장으로 쓴다. 확인할 수 없으면 '미확인'으로 적는다.
    그다음 `data/briefing.json` 을 아래 필드로 덮어쓴다(모든 문장은 한국어 존댓말).
-   - `symbol`, `updatedAt`(ISO UTC), `snapshotAt`, `price`(스냅샷 가격 숫자), `baseTf`
+   - `symbol`, `updatedAt`(ISO UTC), `asOf`·`asOfKST`(기준 시각), `snapshotAt`, `price`(기준 가격 = 스냅샷 `price` = 초안 `refPrice`), `baseTf`
    - `view`(한 줄 결론), `headline`(2~3문장 요약), `review`(어제 예상 결과)
    - `link`(타임프레임 연계 1~2문장: 힘의 근원·기준 차트 · 판정 · 도달 범위 · 힘의 소멸 · 10분 타점. 스냅샷 `link` 기준)
    - `cross`(교차 확인 1~2문장: USDT.D 역상관 · ETH·SOL 힌트가 기본 시나리오와 같은지 엇갈리는지)
@@ -41,7 +47,7 @@
    - `evidence`, `source`
    - `chart` (사용자 요청 2026-12-19, 매번 반드시): 기준 차트 한 장에 흰 화살표 예상 경로 + 하이라이터 예측을 그린다.
      ① `gh api -X POST repos/vinasignn-pixel/pdj/actions/workflows/btc-analysis.yml/dispatches -f ref=main` 로 초안을 새로 만들고 1~2분 뒤 `git pull`
-        (`data/analysis/draft.json` 의 `createdAt` 이 1시간 이내면 생략). ② 초안 `tfs` 에서 기준 차트(`baseTf`, 사다리에서 힘이 가장 명확한 TF) 항목의
+        (1번에서 같은 `ASOF` 로 이미 만들었으면 다시 돌리지 않음). ② 초안 `tfs` 에서 기준 차트(`baseTf`, 사다리에서 힘이 가장 명확한 TF) 항목의
         `tf, name, bars, ma, st, hist` 를 그대로 `chart` 에 넣는다. ③ `chart.path` = 기본 시나리오의 다음 파동 모양(점 3~5개, 첫 점은 마지막 봉 시각·종가).
         꺾임은 TF 연계(큰 TF 소파동 = 한 단계 작은 TF 대파동, 힘의 소멸 = 한 단계 작은 스토 반대 패턴, 도달 소10~20·중20~60·대60~120이평)로 정한다.
      ④ `node tools/hl.js data/briefing.json` 을 돌려 `chart.hl`(이평·5단 스토 예상값과 변곡)을 채우고, 출력된 변곡이 예상 패턴과 맞는지 원문 규칙으로 대조해

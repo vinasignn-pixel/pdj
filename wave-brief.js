@@ -86,7 +86,7 @@
     const row = (k, v) => v ? `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>` : '';
     const tfRows = (b.arrangement || []).map(x => `<tr><td>${esc(x.tf)}</td><td>${esc(x.txt)}</td></tr>`).join('');
     box.innerHTML = `<div class="card">
- <div class="wp-top"><span class="wp-tag">오후 3시 파동 예상</span><span class="mut" style="font-size:13px">${esc(b.symbol || 'BTCUSDT')} · 기준 차트 ${esc(b.baseTf || '')} · ${esc(kst(b.updatedAt))} 기준 · 가격 ${esc(b.price ? Number(b.price).toLocaleString('en-US') : '')}</span></div>
+ <div class="wp-top"><span class="wp-tag">오후 3시 파동 예상</span><span class="mut" style="font-size:13px">${esc(b.symbol || 'BTCUSDT')} · 기준 차트 ${esc(b.baseTf || '')} · 기준 시각 ${esc(b.asOfKST || kst(b.asOf || b.updatedAt))} · 기준 가격 ${esc(b.price ? Number(b.price).toLocaleString('en-US') : '')}</span></div>
  <div class="wp-view ${cls}">${esc(b.view || '')}</div>
  <div class="wp-head">${esc(b.headline || '')}</div>${live}${stale}
  <div id="wpChart"></div>

@@ -1,5 +1,13 @@
 # BTC 차트분석 작성 절차 (6시간봉 마감마다: 03·09·15·21시 KST)
 
+> **기준 시각 규칙(사용자 지시 2026-12-20, 최우선)**: 가격과 차트는 **이 분석을 실행한 시각**을 기준으로 합니다. 사용자 컴퓨터·브라우저는 쓰지 않습니다(시세는 GitHub Actions가 Binance에서 받음 — 컴퓨터가 꺼져 있어도 돌아감).
+> 1. 시작하자마자 기준 시각 `ASOF` = 지금 UTC 시각을 분 단위로 내림(예 `2026-12-20T06:15:00Z`)으로 정하고, 이미 있는 초안·스냅샷이 최근이어도 **반드시 새로** 만듭니다:
+>    `gh api -X POST repos/vinasignn-pixel/pdj/actions/workflows/btc-analysis.yml/dispatches -f ref=main -f "inputs[asof]=$ASOF"` (브리핑은 `btc-snapshot.yml` 도 같은 `ASOF` 로 함께).
+> 2. 20초 간격으로 `git pull` 하며 `data/analysis/draft.json`(브리핑은 `data/btc-snapshot.json` 도)의 `asOf` 가 `ASOF` 와 같아질 때까지 기다립니다(최대 8분). 끝내 안 되면 작성하지 말고 실패 이유만 보고합니다(옛 초안으로 쓰지 않음).
+> 3. 초안의 모든 TF 마지막 봉은 기준 시각까지의 **진행 중 봉**(`partial: true`)이라 11개 TF가 모두 같은 기준 가격(`refPrice` = `price`)으로 끝납니다. `priceCheck` 의 `same` 이 모두 true인지 확인하고, 아니면 그 TF를 '시세 불일치'로 적습니다.
+>    진행 중 봉의 이평·스토캐스틱(`kd`)은 기준 시각 값이고 봉 마감 전이라 바뀔 수 있습니다. 직전 마감봉 값은 `kdClosed` 입니다. 마감 전 봉으로 판정한 패턴은 '형성 중'이라고 쓰고, 확정은 봉 마감 뒤에만 씁니다.
+> 4. 저장 파일에 `asOf`·`asOfKST`·`price`(= 초안 `refPrice`)를 넣고, 글에서 '현재가'·'지금 가격'은 이 기준 가격 하나만 씁니다(TF마다 다른 종가를 현재가로 쓰지 않음). 보고에도 "기준 시각 ○○:○○ KST · 기준 가격 ○○" 를 첫 줄에 적습니다.
+
 > **우선 규칙(사용자 지시 2026-12-20)**: 예약 작업 지시문에 '1D→4H→1H→10분'이라고 적혀 있어도 **이 문서가 우선**합니다. TF는 반드시 3-0의 11단계 사다리(1W~10분)로 보고, 복기는 2장의 다섯 칸(예측·실제·판정·원인·재발 방지 규칙)과 selfCheck 점검표를 매번 채웁니다. 스레드 보고에는 기준 차트와 이유 한 줄, 복기 판정·원인·재발 방지 규칙을 넣습니다.
 
 홈페이지 'BTC 분석' 탭에 큰 TF부터 작은 TF 순으로 **반드시 1W → 3D → 2D → 1D → 12H → 6H → 4H → 2H → 1H → 30분 → 10분**(사용자 지시 2026-12-20, 중파동 흐름을 세밀히 보기 위함) 차트와 관점을 올리고, **명확한 파동의 힘이 보이는 TF를 기준 차트**로 잡아 마지막에 최종 결론과 셋업을 씁니다.
@@ -15,8 +23,7 @@
 - `data/analysis/<KST 날짜>-<HH>.json`(HH = 이번 6시간봉 마감 시각 03·09·15·21) 또는 가장 최근 분석의 `createdAt` 이 40분 이내면 새로 쓰지 않습니다(다른 스레드가 방금 새 봉으로 쓴 것). 내용이 이 절차와 복기 노트 규칙을 지켰는지만 점검하고, 고칠 점이 있을 때만 고칩니다.
 
 ## 1. 초안 받기
-- `data/analysis/draft.json` 의 `createdAt` 이 1시간 이내인지 확인합니다. 오래됐으면
-  `gh api -X POST repos/vinasignn-pixel/pdj/actions/workflows/btc-analysis.yml/dispatches -f ref=main` 로 돌리고 1~2분 뒤 `git pull` 합니다.
+- 맨 위 '기준 시각 규칙'대로 이번 실행 시각(`ASOF`)으로 초안을 **매번 새로** 만들고 `asOf` 가 같아질 때까지 기다립니다(옛 초안·`createdAt` 1시간 규칙은 쓰지 않음).
 - 초안의 TF마다 `outlook`(파동·방향·패턴·단계·가능성·조건·과거 확정률·최소 도달범위), `kd`(5단 스토캐스틱 %K·%D), `arrangement`, `autoPath` 가 있습니다.
 
 ## 2. 먼저 복기 (바로 앞 분석과 실제 비교) — 사용자 지시 2026-12-20: 매번 반드시, 올바르게 학습
@@ -95,7 +102,7 @@ TF마다(1W → … → 10분) 관점 `view` 를 2~4문장으로 씁니다.
 
 ## 4. 저장
 - `data/analysis/<KST 날짜 YYYY-MM-DD>-<HH>.json` 에 저장합니다(HH = 6시간봉 마감 시각 03·09·15·21, 수시 분석은 작성 시각). 형식:
-  `{ date("2026-12-20 03시" 처럼 시각 포함), createdAt, source, price, review, lesson, selfCheck, ladder, tfs: [초안 tfs 항목 그대로(11개) + view + path + hl (+ 기준 차트는 base:true)], final, setups, scalp }`
+  `{ date("2026-12-20 03시" 처럼 시각 포함), createdAt, asOf, asOfKST, source, price(= 초안 refPrice), review, lesson, selfCheck, ladder, tfs: [초안 tfs 항목 그대로(11개) + view + path + hl (+ 기준 차트는 base:true)], final, setups, scalp }`
   (초안의 bars·ma·st 를 그대로 넣어야 지난 분석도 그때 차트로 다시 그려집니다.)
 - `data/analysis/index.json` (배열, 최신이 앞) 맨 앞에 `{ date, file, dir, tp, summary }` 를 넣습니다. 같은 파일이 있으면 바꿉니다.
 - 지난 분석 파일은 지우지 않습니다.

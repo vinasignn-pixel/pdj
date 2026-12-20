@@ -6,6 +6,11 @@ on:
   schedule:
     - cron: '30 5 * * *'
   workflow_dispatch:
+    inputs:
+      asof:
+        description: '기준 시각(ISO UTC, 예 2026-12-20T06:15:00Z). 비우면 실행 시각'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -24,6 +29,8 @@ jobs:
           node-version: '22'
       - name: 스냅샷 계산
         run: node tools/snapshot.js
+        env:
+          ASOF: ${{ github.event.inputs.asof }}
       - name: 커밋
         run: |
           git config user.name "github-actions[bot]"

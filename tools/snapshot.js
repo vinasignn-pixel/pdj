@@ -4,12 +4,15 @@
 const fs = require('fs');
 const path = require('path');
 const W = require('../wet-engine.js');
+const AT = require('./asof.js');
+/* 기준 시각(asOf): 실행 시각(분 내림) 또는 환경변수 ASOF. 모든 TF를 이 시각까지의 차트로 맞춘다(tools/asof.js) */
+const ASOF = AT.asOfTime();
 
 const SYM = 'BTCUSDT';
 const TFS = ['10', '30', '60', '120', '240', '360', '720', 'D', '2D', '3D', 'W'];
 const NAME = { '10': '10분', '30': '30분', '3D': '3D', '60': '1H', '120': '2H', '240': '4H', '360': '6H', '720': '12H', D: '1D', '2D': '2D', W: '1W' };
 const MS = { '5': 3e5, '10': 6e5, '30': 18e5, '3D': 2592e5, '60': 36e5, '120': 72e5, '240': 144e5, '360': 216e5, '720': 432e5, D: 864e5, '2D': 1728e5, W: 6048e5 };
-const BINANCE_IV = { '5': '5m', '30': '30m', '60': '1h', '120': '2h', '240': '4h', '360': '6h', '720': '12h', D: '1d', W: '1w' };
+const BINANCE_IV = { '1': '1m', '5': '5m', '30': '30m', '60': '1h', '120': '2h', '240': '4h', '360': '6h', '720': '12h', D: '1d', W: '1w' };
 
 async function getJSON(url) {
   const r = await fetch(url, { headers: { 'user-agent': 'pdj-snapshot' } });
@@ -18,13 +21,13 @@ async function getJSON(url) {
 }
 
 async function bybit(iv, sym = SYM) {
-  const j = await getJSON(`https://api.bybit.com/v5/market/kline?category=linear&symbol=${sym}&interval=${iv}&limit=1000`);
+  const j = await getJSON(`https://api.bybit.com/v5/market/kline?category=linear&symbol=${sym}&interval=${iv}&limit=1000&end=${ASOF - 1}`);
   if (j.retCode !== 0) throw new Error('bybit ' + j.retMsg);
   return j.result.list.slice().reverse().map(a => ({ t: +a[0], o: +a[1], h: +a[2], l: +a[3], c: +a[4], v: +a[5] }));
 }
 
 async function binance(iv, sym = SYM) {
-  const j = await getJSON(`https://data-api.binance.vision/api/v3/klines?symbol=${sym}&interval=${BINANCE_IV[iv]}&limit=1000`);
+  const j = await getJSON(`https://data-api.binance.vision/api/v3/klines?symbol=${sym}&interval=${BINANCE_IV[iv]}&limit=1000&endTime=${ASOF - 1}`);
   return j.map(a => ({ t: +a[0], o: +a[1], h: +a[2], l: +a[3], c: +a[4], v: +a[5] }));
 }
 
@@ -36,8 +39,8 @@ function to2D(d) {
 const r0 = x => (isFinite(x) ? Math.round(x * 10) / 10 : null);
 const zone = k => (!isFinite(k) ? null : k >= 80 ? '과매수' : k <= 20 ? '과매도' : k >= 50 ? '50 위' : '50 아래');
 
-function summarize(tf, bars, live) {
-  const closed = bars.filter(b => b.t + MS[tf] <= Date.now());
+function summarize(tf, cut) {
+  const closed = cut.bars; /* 마감봉 + 기준 시각까지의 진행 중 봉(cut.partial) */
   const A = W.analyzeTF(closed, tf);
   if (!A) return { tf: NAME[tf], bars: closed.length, note: '데이터 부족' };
   const i = A.n - 1;
@@ -73,7 +76,7 @@ function summarize(tf, bars, live) {
     phase: ph ? { name: ph.ph, strategy: ph.st, box: { hi: r0(ph.box.hi), lo: r0(ph.box.lo) }, pos250: ph.pos, slope20: ph.slope, amd: ph.amd ? ph.amd.txt : null, chase: ph.chase } : null,
     zones: { resistance: nz.up.map(zf), support: nz.dn.map(zf) },
     confluence: ['top', 'bottom'].reduce((o, k) => { const c = W.confluenceAt(A, i, k === 'bottom'); o[k] = c ? { n: c.n, ma20: c.ma20, items: c.items.map(x => (x.ok ? '✓ ' : x.amb ? '△ ' : '· ') + x.txt) } : null; return o; }, {}),
-    lastClose: { t: new Date(closed[i].t + MS[tf]).toISOString(), c },
+    lastClose: { t: new Date(cut.partial ? ASOF : closed[i].t + MS[tf]).toISOString(), c, partial: cut.partial },
     arrangement: { txt: arr.txt, up: arr.up, dn: arr.dn, rising: arr.rising },
     ma, slope,
     disparity: { c_ma5: pct(c, A.ma[5][i]), c_ma20: pct(c, A.ma[20][i]), c_ma60: pct(c, A.ma[60][i]), ma5_ma20: pct(A.ma[5][i], A.ma[20][i]) },
@@ -82,7 +85,7 @@ function summarize(tf, bars, live) {
     volRatio: r0(A.rv[i]),
     range20: look(20), range60: look(60),
     recent: closed.slice(-12).map(x => [new Date(x.t).toISOString().slice(0, 16), x.o, x.h, x.l, x.c, Math.round(x.v)]),
-    live: live ? { o: live.o, h: live.h, l: live.l, c: live.c } : null,
+    live: cut.partial ? { o: closed[i].o, h: closed[i].h, l: closed[i].l, c: closed[i].c, asOf: new Date(ASOF).toISOString() } : null,
   };
 }
 
@@ -98,16 +101,18 @@ function summarize(tf, bars, live) {
   }
   raw['2D'] = to2D(raw.D);
   raw['3D'] = W.resample(raw.D, MS['3D']);
-  const out = { symbol: SYM, source: src, createdAt: new Date().toISOString(), price: raw['60'][raw['60'].length - 1].c, tfs: {} };
-  for (const tf of TFS) {
-    const b = raw[tf];
-    const last = b[b.length - 1];
-    out.tfs[NAME[tf]] = summarize(tf, b, last.t + MS[tf] > Date.now() ? last : null);
-  }
+  const m1 = await get('1');
+  const CUT = {};
+  for (const tf of TFS) CUT[tf] = AT.cutAt(raw[tf], MS[tf], ASOF, raw['60'], m1);
+  const ref = m1.filter(x => x.t + AT.M1 <= ASOF).pop();
+  const refPrice = ref && ref.t + AT.M1 === ASOF ? ref.c : CUT['60'].bars[CUT['60'].bars.length - 1].c;
+  const out = { symbol: SYM, source: src, createdAt: new Date().toISOString(), asOf: new Date(ASOF).toISOString(), asOfKST: new Date(ASOF + 9 * 36e5).toISOString().slice(0, 16).replace('T', ' ') + ' KST', price: refPrice,
+    asOfNote: '모든 TF의 마지막 봉은 기준 시각까지의 진행 중 봉입니다(이평·스토는 기준 시각 값, 봉 마감 전이라 바뀔 수 있음).', tfs: {} };
+  for (const tf of TFS) out.tfs[NAME[tf]] = summarize(tf, CUT[tf]);
   /* 타임프레임 연계(TF 사다리 1W→3D→2D→1D→12H→6H→4H→2H→1H→30분→10분, 사용자 지시 2026-12-20): 마감봉만으로 사이트 결론 탭과 같은 계산 */
   try {
     const M = {};
-    for (const tf of ['W', '3D', '2D', 'D', '720', '360', '240', '120', '60', '30', '10']) { if (!raw[tf]) continue; const ms = MS[tf] || W.MS[tf]; M[tf] = W.analyzeTF(raw[tf].filter(b => b.t + ms <= Date.now()), tf); }
+    for (const tf of ['W', '3D', '2D', 'D', '720', '360', '240', '120', '60', '30', '10']) { if (!raw[tf]) continue; const ms = MS[tf] || W.MS[tf]; M[tf] = W.analyzeTF(CUT[tf].bars, tf); }
     const L = W.tfLink(M);
     out.link = { head: L.head, dir: L.dir, state: L.state, steps: L.steps, rel: L.rel, origin: L.origin || null, judge: L.judge || null, reach: L.reach || null, exhaust: L.exhaust || null,
       rows: L.rows.map(x => ({ tf: x.name, role: x.role, flow: x.flow, big: x.big.txt, bigK: x.big.k, mid: x.mid.txt, small: x.small.txt, pattern: x.pat ? x.pat.txt : null, phase: x.phase })) };
@@ -116,17 +121,17 @@ function summarize(tf, bars, live) {
   try {
     let dom = null;
     try { const g = await getJSON('https://api.coingecko.com/api/v3/global'); const p = g.data.market_cap_percentage; dom = { usdt: +p.usdt, btc: +p.btc, eth: +p.eth, sol: +(p.sol || 0) }; } catch (e) { dom = null; }
-    const closed = (b, tf) => b.filter(x => x.t + MS[tf] <= Date.now());
+    const closed = (b, tf, h1, mm) => AT.cutAt(b, MS[tf], ASOF, h1, mm).bars; /* 기준 시각까지(진행 중 봉 포함) */
     const MB = {}, X = { ETH: {}, SOL: {} }, U = {};
     const alt = {};
     for (const [nm, sym] of [['ETH', 'ETHUSDT'], ['SOL', 'SOLUSDT']]) {
-      alt[nm] = { '240': await get('240', sym), '60': await get('60', sym), '10': W.resample(await get('5', sym), MS['10']) };
+      alt[nm] = { '240': await get('240', sym), '60': await get('60', sym), '10': W.resample(await get('5', sym), MS['10']), m1: await get('1', sym) };
     }
     const w = dom && dom.btc ? [dom.btc, dom.eth, dom.sol || 1] : [75, 17, 8];
     for (const tf of ['240', '60', '10']) {
-      MB[tf] = W.analyzeTF(closed(raw[tf], tf), tf);
-      for (const nm of ['ETH', 'SOL']) X[nm][tf] = W.analyzeTF(closed(alt[nm][tf], tf), tf);
-      const pb = W.domProxy([{ b: closed(raw[tf], tf), w: w[0] }, { b: closed(alt.ETH[tf], tf), w: w[1] }, { b: closed(alt.SOL[tf], tf), w: w[2] }], dom && dom.usdt);
+      MB[tf] = W.analyzeTF(CUT[tf].bars, tf);
+      const ab = {}; for (const nm of ['ETH', 'SOL']) { ab[nm] = closed(alt[nm][tf], tf, alt[nm]['60'], alt[nm].m1); X[nm][tf] = W.analyzeTF(ab[nm], tf); }
+      const pb = W.domProxy([{ b: CUT[tf].bars, w: w[0] }, { b: ab.ETH, w: w[1] }, { b: ab.SOL, w: w[2] }], dom && dom.usdt);
       U[tf] = W.analyzeTF(pb, tf);
     }
     const C = W.crossCheck(MB, { usdtd: U, ETH: X.ETH, SOL: X.SOL });
@@ -142,5 +147,5 @@ function summarize(tf, bars, live) {
   const f = path.join(__dirname, '..', 'data', 'btc-snapshot.json');
   fs.mkdirSync(path.dirname(f), { recursive: true });
   fs.writeFileSync(f, JSON.stringify(out, null, 1));
-  console.log('saved', f, out.source, out.price);
+  console.log('saved', f, out.source, out.asOfKST, out.price, Object.entries(out.tfs).map(([k, v]) => `${k}:${v.lastClose ? v.lastClose.c : '-'}${v.lastClose && v.lastClose.partial ? '' : '(마감봉)'}`).join(' '));
 })().catch(e => { console.error(e); process.exit(1); });

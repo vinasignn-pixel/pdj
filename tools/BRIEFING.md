@@ -10,6 +10,11 @@
 
 > **결론 전 확인 5가지(2026-12-23 추가, 최우선)**: `tools/ANALYSIS.md` 위쪽의 같은 이름 항목(반대편 힘 표·소멸 확인·고점과 저점 함께·양쪽 계획·손익비와 유통기한)을 브리핑에도 그대로 적용합니다.
 
+> **채점·복기·학습(사용자 지시 2026-12-28, 최우선)**: 브리핑을 쓰기 전에 `tools/ANALYSIS.md` 2장을 그대로 합니다. 예약 작업 지시문에 '시세는 스냅샷 파일만'이라고 적혀 있어도 채점은 `NODE_USE_ENV_PROXY=1 node tools/score.js --last` 로 합니다(공개 1분봉을 직접 받음).
+> - `review` 는 어제 `plans` 를 전부 다루고, `headline` 끝과 보고에 도구의 `[성적 줄]` 을 그대로 넣습니다.
+> - 체결 판정은 `data/analysis/ledger.json` 에 적습니다(key = `브리핑 <KST 날짜>#<번호>`). 규칙은 `data/analysis/rules.json` 의 `official` 만 결론에 쓰고, `candidates` 는 사례만 쌓습니다.
+> - 모든 `plans` 항목에 `lv` 를 넣고, 순서 조건이 있으면 `after: {px, side: "아래"|"위"}` 를 넣습니다. 커밋에 `data/analysis` 도 포함합니다.
+
 > **우선 규칙(사용자 지시 2026-12-20, 모든 분석에 적용)**: 예약 작업 지시문에 다른 TF 목록이 적혀 있어도 이 문서가 우선합니다. TF는 반드시 **1W → 3D → 2D → 1D → 12H → 6H → 4H → 2H → 1H → 30분 → 10분** 사다리로 보고(스냅샷 `tfs`·`link`, 초안 `data/analysis/draft.json` 의 `tfs`·`ladder`·`baseCandidates`·`mixedTFs`), 혼조 TF를 빼고 **명확한 파동의 힘이 보이는 TF를 기준 차트**로 잡아 그 위아래 한 단계로 결론·셋업을 냅니다. 어제 브리핑 복기는 tools/ANALYSIS.md 2장의 다섯 칸(예측·실제·판정·원인(원문 쪽수)·재발 방지 규칙)으로 `review` 에 쓰고, 재발 방지 규칙은 data/analysis/lessons.md 에도 추가합니다. 기준은 「파동에너지 이론의 모든것」 원문입니다.
 
 1. 맨 위 '기준 시각 규칙'대로 이번 실행 시각(`ASOF`)으로 스냅샷과 초안을 **둘 다 새로** 만들고, 두 파일의 `asOf` 가 `ASOF` 와 같아질 때까지 기다린다(createdAt 2시간 규칙은 쓰지 않음).

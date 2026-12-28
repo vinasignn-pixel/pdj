@@ -79,8 +79,8 @@ function mark(){if(!cs||!A)return;const m=[],km=[];if(res&&res.ok){const at=t=>{
 async function go(a,b,keep){clear();const id=run;b=Math.min(b,Date.now());const n=Math.round((b-a)/MS[tf]);sel=[a,b];$('exA').value=toIn(a);$('exB').value=toIn(b);btns();
  if(n<5){msg('구간이 너무 짧습니다. 봉 5개 이상을 골라 주십시오.',1);place();return}if(n>600){msg(`구간이 ${n}봉으로 너무 깁니다. 더 큰 타임프레임을 고르거나 구간을 줄여 주십시오.`,1);place();return}
  msg('큰 차트부터 차례로 읽는 중입니다.');place();const s=sym,k=tf,dp=keep?Promise.resolve():draw([a,b]);
- try{if(!STATS)STATS=await fetch('data/bt/explain-stats.json').then(r=>r.ok?r.json():{}).catch(()=>({}));
-  const M=await X.loadM(getter(s),k,a,b,Date.now());await dp;if(id!==run)return;const r=X.explain(M,k,a,b,{stats:s==='BTCUSDT'?STATS.stats:null});
+ try{if(!STATS){const J=u=>fetch(u).then(r=>r.ok?r.json():{}).catch(()=>({}));const[p,q]=await Promise.all([J('data/bt/explain-stats.json'),J('data/knowledge/wet-claims.json')]);STATS={stats:p.stats,claims:q.claims}}
+  const M=await X.loadM(getter(s),k,a,b,Date.now());await dp;if(id!==run)return;const r=X.explain(M,k,a,b,s==='BTCUSDT'?STATS:{});
   if(!r.ok){msg(r.msg,1);return}r.M=M;res=r;msg('다른 구간을 보려면 차트에서 새 시작 봉을 눌러 주십시오.');mark();place();out(r,s);
   try{history.replaceState(null,'',`#ex=${s},${k},${toIn(a)},${toIn(b)}`)}catch(x){}}
  catch(x){if(id===run)msg('시세를 불러오지 못해 설명을 만들지 못했습니다. 잠시 뒤 다시 눌러 주십시오.',1)}}

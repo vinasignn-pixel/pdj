@@ -123,7 +123,9 @@ function tradeOf(A,o,maxBars){const L=o.L,risk=Math.abs(o.c-o.last.px);const p=R
  return{p,out:'open',d0,risk}}
 const statKey=p=>`${p.tf}-${p.w}-${p.L?'L':'S'}-${p.kind==='triple'?'t':'d'}`;
 
-/* 메인. M: {tf: analyzeTF 결과}, 구간 [t0,t1]은 봉 시작 시각. opt.stats: data/bt/explain-stats.json */
+/* 공식 성적(data/knowledge/wet-claims.json)에서 적중률과 비교값(%) */
+function claim(opt,id){const c=opt.claims&&opt.claims.find(x=>x.id===id);return c&&c.all.n>=100?{hit:Math.round(c.all.hit*100),base:Math.round(c.all.base*100)}:null}
+/* 메인. opt.claims: wet-claims.json 의 claims. M: {tf: analyzeTF 결과}, 구간 [t0,t1]은 봉 시작 시각. opt.stats: data/bt/explain-stats.json */
 function explain(M,tf,t0,t1,opt){opt=opt||{};const A=M[tf];if(!A)return{ok:false,msg:'차트 데이터가 부족합니다.'};
  let i0=idxAt(A,Math.min(t0,t1)),i1=idxAt(A,Math.max(t0,t1));if(i0<0)i0=0;if(i1-i0<4)return{ok:false,msg:'구간이 너무 짧습니다. 봉 5개 이상을 골라 주십시오.'};
  if(i0<60)return{ok:false,msg:'이 구간 앞쪽 시세가 모자라 이평과 스토캐스틱을 계산할 수 없습니다. 더 뒤쪽 구간이나 작은 타임프레임을 골라 주십시오.'};
@@ -171,6 +173,7 @@ function explain(M,tf,t0,t1,opt){opt=opt||{};const A=M[tf];if(!A)return{ok:false
    ls.push(`${L?'바닥':'봉우리'} 값: ${xs.join(' → ')}.`);
    ls.push(`%K가 %D를 ${L?'위':'아래'}로 넘어 확정된 때는 ${when(X.b[o.ci].t,o.tf)} 봉 마감, 종가 ${fp(o.c)}입니다.${o.ongoing?'':` 그때 이미 전체 ${up}의 ${Math.max(0,Math.round(o.prog*100))}%가 지나 있었습니다.`}`);
    if(o.div)ls.push(`${REFN[o.w]}은 ${fp(o.ref[0])} → ${fp(o.ref[1])}로 ${L?'낮아졌는데':'높아졌는데'} ${WN[o.w]}은 ${L?'높아진':'낮아진'} ${up} 다이버전스입니다${o.w==='big'?'. 책이 가장 강하다고 하는 신호입니다(p.188)':'(p.106~108)'}.`);
+  {const c=o.div&&o.w==='big'&&claim(opt,'C4');if(c)ls.push(`다만 과거 BTC에서 대파동 다이버전스 뒤 추세가 바뀐 비율은 ${c.hit}%로 신호가 없던 때 ${c.base}%보다 높지 않았습니다. 단독 신호로 믿으면 안 됩니다.`)}
    if(o.kind==='double'&&o.counted)ls.push(`책의 강도 6단계로는 ${o.grade}단계입니다(1이 가장 강함, p.123~126).`);
    o.notes.forEach(x=>ls.push(x+'.'));
    const same=O.all.filter(p=>p!==o&&p.kind!=='single'&&p.counted&&RK[p.tier]>=2&&p.prog<=0.7).sort((x,y)=>y.score-x.score).slice(0,4);
@@ -213,6 +216,7 @@ function explain(M,tf,t0,t1,opt){opt=opt||{};const A=M[tf];if(!A)return{ok:false
   if(ex&&ex.kind!=='single'&&ex.counted&&RK[ex.tier]>=2)ls.push(`${when(ex.last?eA.b[ex.last.iPx].t:te,eA.tf)} ${fp(g.p1)} 부근에서 ${en} ${ex.dir} ${ex.kind==='triple'?(L?'쓰리봉':'쓰리바닥'):opp}이 만들어졌고 ${when(eA.b[ex.ci].t,eA.tf)} 봉에서 확정됐습니다. ${o.w==='small'?'소파동보다 작은 파동은 없어 한 차트 아래에서 본 반대 패턴이며,':'근원보다 한 단계 작은 파동의 반대 패턴이라'} 책 기준으로 힘이 끝난 자리입니다(p.195~196).`);
   else if(ex){ls.push(`끝점 ${fp(g.p1)}에서 ${en}은 ${ex.kind==='single'?`${Bo} 하나만 만들었습니다`:`애매한 ${opp}만 만들었습니다`}. 책이 말하는 힘의 소멸(${opp})은 뚜렷하지 않았습니다(p.195~196).`);miss.push(`끝나는 자리에서 ${en} 깔끔한 ${opp}이 나오지 않아 익절 시점을 이론만으로 잡기 어려웠습니다.`)}
   else ls.push(live||idxAt(eA,te)>=eA.n-6?`아직 ${en} ${opp}이 확정되지 않았습니다. 그것이 나오면 이 ${up} 힘은 끝난 것으로 봅니다(p.195~196).`:`끝점 ${fp(g.p1)} 바로 뒤에는 ${en} 반대 패턴이 확정되지 않았습니다.`);
+  {const c=o.w==='big'&&!live&&claim(opt,'D1');if(c)ls.push(`다만 과거 BTC에서 이 신호 뒤 ${L?'내려간':'올라간'} 비율은 ${c.hit}%로 신호가 없던 때 ${c.base}%와 거의 같았습니다. 익절 자리로는 쓰되 이것만 보고 반대로 들어갈 근거는 아닙니다.`)}
   add('end','힘이 끝난 자리',ls)}
 
  /* 6. 위 차트와의 관계 */

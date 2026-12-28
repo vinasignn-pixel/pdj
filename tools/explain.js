@@ -5,8 +5,9 @@ require('../wet-engine.js');const X=require('../explain.js');const fs=require('f
 const HOST='https://data-api.binance.vision';
 async function klines(sym,iv,start,end){const out=[];let s=Math.floor(start);for(let p=0;p<400&&s<=end;p++){const r=await fetch(`${HOST}/api/v3/klines?symbol=${sym}&interval=${iv}&limit=1000&startTime=${s}&endTime=${Math.floor(end)}`);if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();if(!j.length)break;for(const a of j)out.push({t:+a[0],o:+a[1],h:+a[2],l:+a[3],c:+a[4],v:+a[5]});if(j.length<1000)break;s=out[out.length-1].t+1}return out}
 function stats(){try{return JSON.parse(fs.readFileSync(path.join(__dirname,'../data/bt/explain-stats.json'))).stats}catch(e){return null}}
+function claims(){try{return JSON.parse(fs.readFileSync(path.join(__dirname,'../data/knowledge/wet-claims.json'))).claims}catch(e){return null}}
 const kst=s=>Date.parse(s.trim().replace(' ','T')+(s.trim().length<=10?'T00:00':'')+'+09:00');
-async function run(sym,tf,t0,t1){const M=await X.loadM((iv,a,b)=>klines(sym,iv,a,b),tf,t0,t1,Date.now());return X.explain(M,tf,t0,t1,{stats:sym==='BTCUSDT'?stats():null})}
+async function run(sym,tf,t0,t1){const M=await X.loadM((iv,a,b)=>klines(sym,iv,a,b),tf,t0,t1,Date.now());return X.explain(M,tf,t0,t1,sym==='BTCUSDT'?{stats:stats(),claims:claims()}:{})}
 module.exports={klines,run,kst};
 if(require.main===module)(async()=>{const[sym,tf,a,b]=process.argv.slice(2);const r=await run(sym,tf,kst(a),kst(b));if(!r.ok){console.log(r.msg);return}
  console.log('■ '+r.head+'\n');for(const s of r.secs){console.log('['+s.title+']');s.lines.forEach(x=>console.log(' - '+x))}

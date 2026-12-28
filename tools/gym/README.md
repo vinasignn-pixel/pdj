@@ -12,3 +12,15 @@
 - 점수: 신호 봉 마감 뒤 첫 5분봉 시가 진입, 같은 봉에서 손절·목표가 모두 닿으면 손절, 왕복 비용 0.11%
 - 규칙 채택: 두 기간 모두 평균 R 상승, 처음 보는 기간의 차이 90% 구간이 0 초과, 그 기간 평균이 플러스. 넷 다 맞아야 합니다.
 - 처음 보는 기간을 보고 규칙을 고치면 그 기간은 더 이상 시험이 아닙니다. 새 후보는 실전 기간에서 다시 확인합니다.
+
+## 이론 백테스트와 복기 자료
+
+6. `node tools/gym/theory.js <폴더>/theory.json` : 책 공식 20개를 2018-07부터 채점 (비슷한 배열·위치·거리지만 패턴이 없는 때와 비교)
+7. `node tools/gym/swings.js <폴더>/swings.json 2025-01-01 12` : 12% 이상 움직인 구간마다 힘의 근원, 도달 이평, 힘의 소멸 찾기
+8. `node tools/gym/build-review.js <폴더>/swings.json <폴더>/theory.json <폴더>/theory-events.json data/knowledge`
+
+- `data/knowledge/wet-claims.json` : `claims[]`에 공식 `id`, 쪽수 `pg`, 문장 `nm`, 결과 `all/book/after` = `{n, hit, base, diff, lo, hi}`, TF별 `tf`, 조건별 `feat`, 판정 `verdict`. `pairs[]`는 TF 짝의 상관.
+- `data/knowledge/btc-swings.json` : `swings[]`에 구간별 설명 `text`와 판정 `verdict`, `signals[]`에 1D·12H 신호 전체의 도달 여부, `sig`에 신호가 큰 전환점이 된 비율.
+- 구간의 시작과 끝, 힘의 근원은 지나고 나서 정한 것입니다. 구간 판정 비율을 적중률로 인용하지 않습니다. 확률은 `wet-claims.json`을 씁니다.
+- 공식은 코드로 옮긴 근사 규칙이므로 결과는 책 이론 전체의 판정이 아닙니다.
+- 화면의 실전 셋업은 `wet-engine.js`의 `WATCH`(관찰 후보 8종)로 제한합니다. 채점 도구는 `W.setWatch(null)`로 전체를 봅니다.

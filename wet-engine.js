@@ -162,8 +162,13 @@ const POLICY={mode:'strict',minHit:0.65,minN:12,minNShort:30,minR:0.05,B:{minHit
 /* 2026-12-18 통일 기준: 목표 도달 65% 이상 + 수수료 뺀 평균 +0.05R 이상 + 표본(단기 30건·1H 이상 12건) + 최근 검증 구간(5건 이상)이 마이너스 아님. 엄격·빈도 우선 구분 없음.
    (이전 기준) 최종 기준(2026-12-18 전 셋업 재검증): 수수료 뺀 평균 손익 플러스 + 목표 도달 50% 이상 + 표본(단기 30건·1H 이상 12건) + 최근 검증 구간(5건 이상)이 마이너스가 아님.
    엄격 모드는 여기에 목표 도달 60%·평균 +0.1R 이상만 '검증 통과'로 표시 */
-function passes(id){const st=statOf(id);if(!st)return false;const[n,h,R,nt,ht,Rt]=st;const sh=!!SHORT[id.split('-')[1]];return n>=(sh?POLICY.minNShort:POLICY.minN)&&h>=POLICY.minHit&&R>=POLICY.minR&&!(nt>=5&&Rt<0)}
-function grade(s){const st=statOf(s.id);if(!st)return{ok:false,why:'과거 표본 없음',st:null};const[n,h,R,nt,ht,Rt]=st;const sh=!!SHORT[s.id.split('-')[1]];
+/* 관찰 후보(2026-12-28): 셋업을 고를 때 쓰지 않은 기간(2018-07~2023-11)에도 비용을 뺀 평균이 플러스였던 셋업만 화면에 올린다. [건수, 승률, 평균R]. 근거 data/bt/gym.json
+   setWatch(null)이면 예전처럼 기준을 통과한 셋업을 모두 쓴다 */
+let WATCH={"C1-240-L-sF":[53,0.585,0.055],"C2-240-S-sF":[60,0.633,0.123],"C4-240-S-xp":[23,0.522,0.244],"R2-240-L-dA":[42,0.548,0.07],"X-240-mid-L-t":[134,0.582,0.164],"X-720-big-L-t":[38,0.5,0.097],"X-720-mid-L-t":[37,0.568,0.119],"X-720-mid-S-d":[58,0.552,0.206]};
+const WATCH_WHY='처음 보는 기간(2018~2023년) 성적이 플러스가 아니라 숨김';
+function watchOf(id){return WATCH&&WATCH[id]||null}
+function passes(id){if(WATCH&&!WATCH[id])return false;const st=statOf(id);if(!st)return false;const[n,h,R,nt,ht,Rt]=st;const sh=!!SHORT[id.split('-')[1]];return n>=(sh?POLICY.minNShort:POLICY.minN)&&h>=POLICY.minHit&&R>=POLICY.minR&&!(nt>=5&&Rt<0)}
+function grade(s){const st=statOf(s.id);if(!st)return{ok:false,why:'과거 표본 없음',st:null};if(WATCH&&!WATCH[s.id])return{ok:false,why:WATCH_WHY,st};const[n,h,R,nt,ht,Rt]=st;const sh=!!SHORT[s.id.split('-')[1]];
  if(!passes(s.id)){const why=n<(sh?POLICY.minNShort:POLICY.minN)?`과거 표본 ${n}건 — 판단하기엔 적음`:h<POLICY.minHit?`과거 목표 도달 ${Math.round(h*100)}% — ${Math.round(POLICY.minHit*100)}% 미만`:R<POLICY.minR?`수수료 뺀 평균 손익 ${R.toFixed(2)}R — +${POLICY.minR}R 미만`:`최근 검증 구간 평균 ${Rt.toFixed(2)}R — 성적 하락`;return{ok:false,why,st}}
  return{ok:true,tier:sh?'B':'A',st}}
 
@@ -368,7 +373,7 @@ function formAt(M,tf,i){const A=M[tf];if(!A||i<260)return[];const out=[];const a
 /* 확정 여부: wait봉 안에 교차하면 확정, 그 전에 손절가를 깨거나 시간이 지나면 실패 */
 function formConfirm(A,s){const st=A.st[s.w];for(let j=s.i+1;j<=Math.min(A.n-1,s.i+s.wait);j++){const b=A.b[j];if(s.long?b.l<=s.sl:b.h>=s.sl)return{ok:false,j};if(crossAt(st,j,s.long))return{ok:true,j}}return s.i+s.wait<=A.n-1?{ok:false,j:s.i+s.wait}:null}
 /* 형성 예측 등급: 확정 확률 65% 이상 + 예측 진입 평균 손익 플러스 + 표본 */
-function formGrade(id){const f=FORM[id];if(!f)return{ok:false,why:'과거 표본 없음'};const[n,cp,h,R,nt,cpt,Rt]=f;const sh=!!SHORT[id.split('-')[1]];
+function formGrade(id){const f=FORM[id];if(!f)return{ok:false,why:'과거 표본 없음'};if(WATCH&&!WATCH[id])return{ok:false,why:WATCH_WHY,f};const[n,cp,h,R,nt,cpt,Rt]=f;const sh=!!SHORT[id.split('-')[1]];
  if(n<(sh?30:12))return{ok:false,why:`과거 표본 ${n}건 — 적음`,f};if(cp<POLICY.minHit)return{ok:false,why:`확정 확률 ${Math.round(cp*100)}% — ${Math.round(POLICY.minHit*100)}% 미만`,f};
  if(R<=0)return{ok:false,why:`예측 진입 평균 ${R.toFixed(2)}R — 플러스 아님`,f};if(nt>=5&&Rt<0)return{ok:false,why:'최근 검증 구간 마이너스',f};return{ok:true,f,cp,h,R}}
 /* 지금 형성 중인 패턴(마지막 마감봉 기준) — 확정 확률 순 */
@@ -610,6 +615,6 @@ function outlookTF(A,tf){if(!A||A.n<260)return null;const i=A.n-1,out=[];const f
   const kd=n>=3?'t':'d';const st2=fs[`X-${tf}-${w}-${L?'L':'S'}-${kd}`];const cp=st2&&st2[0]>=12?st2[1]:null;
   const r=minReach(A,i,w,L);out.push({w,wn:WNM[w],L,name,stage,lv,cond,cp,reach:r,px:prev.px,bottoms:done.map(x=>+x.ext.toFixed(1))})}
  return out}
-G.WET={scalpLong,realExt,outlookTF,minReach,domProxy,crossHint,crossCheck,smt,tfLink,linkRow,LINK_TF,LINK_DOWN,LINK_HALF,confluenceAt,macdOf,phaseAt,zonesAt,nearZones,inZone,PHASE_ST,formAt,formConfirm,formGrade,formNow,FORM_W,setForm:x=>{FORM=x||{}},getForm:()=>FORM,passes,FC,forecast,ENRG,energyAt,eOutcome,MSH,maShapeAt,VT,vturnAt,hitOfId,forceAt,QUOTA,Q20,predict20At,quotaPlans,W3,w3State,predictAt,pOutcome,pEvidence,PTF,PK,viewsSince,SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},setTune:x=>{TUNE=x||{};for(const id in TUNE)STATS[id]=TUNE[id].st},getTune:()=>TUNE,getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
+G.WET={scalpLong,realExt,outlookTF,minReach,domProxy,crossHint,crossCheck,smt,tfLink,linkRow,LINK_TF,LINK_DOWN,LINK_HALF,confluenceAt,macdOf,phaseAt,zonesAt,nearZones,inZone,PHASE_ST,formAt,formConfirm,formGrade,formNow,watchOf,setWatch:x=>{WATCH=x},FORM_W,setForm:x=>{FORM=x||{}},getForm:()=>FORM,passes,FC,forecast,ENRG,energyAt,eOutcome,MSH,maShapeAt,VT,vturnAt,hitOfId,forceAt,QUOTA,Q20,predict20At,quotaPlans,W3,w3State,predictAt,pOutcome,pEvidence,PTF,PK,viewsSince,SHORT,FEE,upCtx,tagOf,exhaustion,label,view,MS,NAME,UP,HALF,DOWN,SET_TFS,KIND,analyzeTF,arrangement,waveState,detectAt,outcome,pendingAt,grade,statOf,setStats:x=>{STATS=x},setTune:x=>{TUNE=x||{};for(const id in TUNE)STATS[id]=TUNE[id].st},getTune:()=>TUNE,getStats:()=>STATS,POLICY,battlefield,evidence,decide,newPlan,stepPlan,cooldownAfter,resample,volNodes,lcIdx,fmt};
 })(typeof window!=='undefined'?window:globalThis);
 if(typeof module!=='undefined')module.exports=globalThis.WET;

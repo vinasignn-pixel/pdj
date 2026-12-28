@@ -1,7 +1,7 @@
 /* 한 TF의 모든 신호를 찾아 채점한다: node signals.js <tf> <out.json>
    지금 홈페이지에 올라가는 셋업(on=true)과 나머지 셋업 후보를 모두 적는다. */
 const C = require('./core.js');
-const { W } = C;
+const { W } = C; W.setWatch(null); // 화면용 관찰 후보 제한을 풀고 전체 셋업을 채점
 const { features } = require('./features.js');
 const [tf, outF] = process.argv.slice(2);
 const WNEXT = { big: 'mid', mid: 'small' };

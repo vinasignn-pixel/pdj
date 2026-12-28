@@ -1,0 +1,68 @@
+/* 10분 진입 알림: 지금 유효한 셋업(최신 6시간봉 분석·브리핑·수시 분석)의 구간 도달과 10분 패턴을 확인한다.
+   쓰는 법:  NODE_USE_ENV_PROXY=1 node tools/watch.js [상태파일]
+             상태파일에 이미 알린 것을 적어 같은 알림을 두 번 내지 않는다. 파일이 없으면 최근 70분 것만 새 알림으로 본다.
+             ASOF=2026-12-28T01:10:00Z 로 지난 시각을 재현할 수 있다.
+   출력(JSON): alerts(새 알림), watch(셋업별 상태), next(다음 확인까지 분: 구간 0.5% 안이거나, 닿은 뒤 지금 가격의 손익비가 1 이상이면 10, 아니면 60)
+   신호 정의는 채점 도구(tools/score.js)의 '기계 판정'을 그대로 쓴다. 성적은 data/bt/alert.json.
+   이 신호는 과거 두 기간 모두 평균 손실이라 '진입 추천'이 아니라 '확인하러 갈 때'를 알리는 용도다. */
+const fs = require('fs');
+const W = require('../wet-engine.js');
+const S = require('./score.js');
+const NEAR = 0.5, M1 = 6e4, M10 = 6e5, H = 36e5;
+
+/* 두 번째 대파동 바닥(봉우리)에서 %K가 돌아섰지만 아직 %D를 못 넘은 상태(형성 중). 진행 중 바닥에서 처음 돌아선 봉의 마감 시각 */
+function forming(A, L) {
+  const { k, d } = A.st.big, s = L ? 1 : -1; let prev = null, cur = null, f = null;
+  for (let i = 1; i < A.n; i++) {
+    if (!isFinite(d[i - 1])) continue;
+    if (s * (k[i] - d[i]) <= 0) {
+      cur = cur === null ? k[i] : (L ? Math.min(cur, k[i]) : Math.max(cur, k[i]));
+      if (prev !== null && s * (cur - prev) < -3) f = null;
+      else if (prev !== null && !f && s * (k[i] - k[i - 1]) > 0 && s * (k[i - 1] - d[i - 1]) <= 0) f = A.b[i].t + M10;
+    } else if (cur !== null) { prev = cur; cur = null; f = null; }
+  }
+  return f && { t: f, a: +prev.toFixed(1), b: +cur.toFixed(1) };
+}
+const big = (M, tf) => { const A = W.analyzeTF(W.resample(M, W.MS[tf]).filter(b => b.t + W.MS[tf] <= M[M.length - 1].t + M1), tf); if (!A) return null; const i = A.n - 1; return { k: +A.st.big.k[i].toFixed(1), d: +A.st.big.d[i].toFixed(1) }; };
+
+/* 셋업 하나의 지금 상태와 일어난 일. M = 1분 마감봉, now 까지만 */
+function check(M, A, P, s, now) {
+  const L = s.L, g = L ? 1 : -1, px = M[M.length - 1].c, ev = [];
+  const o = { key: s.key, dir: L ? '롱' : '숏', name: s.name, zone: s.zone, entry: s.entry, sl: s.sl, tp1: s.tp1, tp2: s.tp2, gapPct: +(g * (px - s.entry) / px * 100).toFixed(2), rrNow: +((s.tp1 - px) / (px - s.sl)).toFixed(2) };
+  const t = S.touch(M, s);
+  if (t.cancel) return { ...o, state: t.cancel === '구간 미도달' || t.cancel === '순서 조건 미충족' ? '대기' : '취소', why: t.cancel, ev };
+  const tt = M[t.k].t; ev.push({ type: '구간 도달', t: tt + M1, px: t.px }); o.state = '구간 안 신호 대기';
+  const dead = M.slice(t.k).find(b => g * ((L ? b.l : b.h) - s.sl) <= 0), lim = dead ? dead.t : Infinity;
+  const f = forming(A, L); if (f && f.t > tt && f.t <= lim) ev.push({ type: '10분 대파동 형성 중', t: f.t, px: M[S.at(M, f.t) - 1].c, pat: `${f.a}→${f.b}` });
+  for (const p of P[L]) {
+    if (p.t <= tt || p.t >= s.until || p.t > now || p.t > lim) continue;
+    const rr = g * (s.tp1 - p.px) / (g * (p.px - s.sl));
+    ev.push({ type: rr >= 1 ? '10분 신호 확정' : '10분 신호(손익비 1 미만)', t: p.t, px: p.px, pat: `${p.w} ${p.a}→${p.b}`, rr: +rr.toFixed(2) });
+    if (rr >= 1) { o.state = '신호 확정'; break; }
+  }
+  if (dead) { o.state = '손절가 도달'; ev.push({ type: '손절가 도달', t: dead.t + M1, px: s.sl }); }
+  return { ...o, ev };
+}
+function evaluate(M, list, now) {
+  const A = W.analyzeTF(W.resample(M, M10).filter(b => b.t + M10 <= M[M.length - 1].t + M1), '10'), P = { true: S.patterns(A, true), false: S.patterns(A, false) };
+  const act = list.filter(s => s.T <= now && now < s.until).sort((a, b) => b.T - a.T), seen = new Set();
+  return act.filter(s => { const k = [s.L, s.entry, s.sl].join(); return !seen.has(k) && seen.add(k); }).map(s => check(M, A, P, s, now));
+}
+module.exports = { evaluate, NEAR };
+
+if (require.main === module) (async () => {
+  const file = process.argv[2], now = process.env.ASOF ? Date.parse(process.env.ASOF) : Date.now();
+  const st = file && fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { sent: [] };
+  /* 15일치면 4H 20-10-10의 %D(38봉)까지 계산된다 */
+  const M = (await S.bars(now - 15 * 24 * H)).filter(b => b.t + M1 <= now);
+  if (!M.length || now - M[M.length - 1].t > 5 * M1) throw new Error('시세가 5분 넘게 늦음');
+  const w = evaluate(M, S.collect(), now), alerts = [];
+  for (const x of w) for (const e of x.ev) {
+    if (e.type === '10분 신호(손익비 1 미만)') continue; /* 매매하지 않는 신호(규칙 S1)는 알리지 않는다 */
+    const id = [x.key, e.type, e.t].join('|'); if (st.sent.includes(id) || now - e.t > 70 * M1) continue;
+    alerts.push({ ...x, ev: undefined, event: e.type, at: S.kst(e.t), lateMin: Math.round((now - e.t) / M1), px: Math.round(e.px), pat: e.pat, rr: e.rr }); st.sent.push(id);
+  }
+  const live = w.filter(x => x.state === '대기' || x.state === '구간 안 신호 대기'), near = live.some(x => Math.abs(x.gapPct) <= NEAR || (x.state !== '대기' && x.rrNow >= 1));
+  st.sent = st.sent.slice(-300); if (file) fs.writeFileSync(file, JSON.stringify(st));
+  console.log(JSON.stringify({ now: S.kst(now), price: M[M.length - 1].c, big1H: big(M, '60'), big4H: big(M, '240'), alerts, watch: w.map(({ ev, ...x }) => x), next: near ? 10 : 60 }, null, 1));
+})();

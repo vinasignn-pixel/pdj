@@ -108,6 +108,8 @@ const at = (M, t) => Math.max(0, Math.ceil((t - M[0].t) / 6e4));
 /* 구간에 처음 닿은 봉. 그 전에 1차 익절가에 먼저 닿으면 취소, 순서 조건이 있으면 그 뒤부터 */
 function touch(M, s) {
   let ok = !s.after; const S = s.L ? 1 : -1, end = at(M, s.until);
+  /* 셋업을 낼 때 가격이 이미 1차 익절가를 지나 있으면(깊은 눌림 대기) 선도달로 취소하지 않는다. 구간과 익절가 사이로 들어온 뒤부터 본다 */
+  let armed = false;
   for (let k = at(M, s.T); k < Math.min(end, M.length); k++) {
     const b = M[k];
     if (!ok) {
@@ -117,7 +119,8 @@ function touch(M, s) {
       continue;
     }
     if (S * ((s.L ? b.l : b.h) - s.entry) <= 0) return { k, px: S * (b.o - s.entry) < 0 ? b.o : s.entry };
-    if (S * ((s.L ? b.h : b.l) - s.tp1) >= 0) return { cancel: '1차 익절가 선도달', k };
+    if (S * ((s.L ? b.h : b.l) - s.tp1) < 0) armed = true;
+    else if (armed) return { cancel: '1차 익절가 선도달', k };
   }
   return { cancel: ok ? '구간 미도달' : '순서 조건 미충족' };
 }

@@ -33,7 +33,7 @@ function check(M, A, P, s, now) {
   if (t.cancel) return { ...o, state: t.cancel === '구간 미도달' || t.cancel === '순서 조건 미충족' ? '대기' : '취소', why: t.cancel, ev };
   const tt = M[t.k].t; ev.push({ type: '구간 도달', t: tt + M1, px: t.px }); o.state = '구간 안 신호 대기';
   const dead = M.slice(t.k).find(b => g * ((L ? b.l : b.h) - s.sl) <= 0), lim = dead ? dead.t : Infinity;
-  const f = forming(A, L); if (f && f.t > tt && f.t <= lim) {
+  const f = forming(A, L); if (f && f.t > tt && f.t <= lim && f.t <= now) {
     const fp = M[S.at(M, f.t) - 1].c, rr = (s.tp1 - fp) / (fp - s.sl);
     if (rr >= 1) ev.push({ type: '10분 대파동 형성 중', t: f.t, px: fp, pat: `${f.a}→${f.b}`, rr: +rr.toFixed(2) }); /* 이미 구간에서 멀어져 손익비가 1 미만이면 알리지 않는다 */
   }

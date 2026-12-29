@@ -49,7 +49,11 @@ function check(M, A, P, s, now) {
 function evaluate(M, list, now) {
   const A = W.analyzeTF(W.resample(M, M10).filter(b => b.t + M10 <= M[M.length - 1].t + M1), '10'), P = { true: S.patterns(A, true), false: S.patterns(A, false) };
   const act = list.filter(s => s.T <= now && now < s.until).sort((a, b) => b.T - a.T), seen = new Set();
-  return act.filter(s => { const k = [s.L, s.entry, s.sl].join(); return !seen.has(k) && seen.add(k); }).map(s => check(M, A, P, s, now));
+  /* 같은 자리(방향·진입·손절)를 다음 분석이 이어 쓰면, 앞 분석에서 이미 닿아 기다리던 상태를 그대로 잇는다 */
+  const from = s => { const q = list.filter(x => x.T < s.T && x.until >= s.T && x.L === s.L && x.entry === s.entry && x.sl === s.sl).sort((a, b) => a.T - b.T)[0];
+    if (!q) return s; const m = M.filter(b => b.t < s.T), r = m.length && check(m, A, { true: [], false: [] }, { ...q, tp1: s.tp1 }, s.T);
+    return r && r.state === '구간 안 신호 대기' ? { ...s, T: q.T, after: q.after } : s; };
+  return act.filter(s => { const k = [s.L, s.entry, s.sl].join(); return !seen.has(k) && seen.add(k); }).map(s => check(M, A, P, from(s), now));
 }
 module.exports = { evaluate, NEAR };
 
@@ -62,7 +66,7 @@ if (require.main === module) (async () => {
   const w = evaluate(M, S.collect(), now), alerts = [];
   for (const x of w) for (const e of x.ev) {
     if (e.type === '10분 신호(손익비 1 미만)') continue; /* 매매하지 않는 신호(규칙 S1)는 알리지 않는다 */
-    const id = [x.key, e.type, e.t].join('|'); if (st.sent.includes(id) || now - e.t > 70 * M1) continue;
+    const id = [x.dir, x.entry, x.sl, e.type, e.t].join('|'); if (st.sent.includes(id) || now - e.t > 70 * M1) continue;
     alerts.push({ ...x, ev: undefined, event: e.type, at: S.kst(e.t), lateMin: Math.round((now - e.t) / M1), px: Math.round(e.px), pat: e.pat, rr: e.rr }); st.sent.push(id);
   }
   const live = w.filter(x => x.state === '대기' || x.state === '구간 안 신호 대기'), near = live.some(x => Math.abs(x.gapPct) <= NEAR || (x.state !== '대기' && x.rrNow >= 1));

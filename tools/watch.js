@@ -41,8 +41,10 @@ function check(M, A, P, s, now) {
     if (p.t <= tt || p.t >= s.until || p.t > now || p.t > lim) continue;
     const rr = g * (s.tp1 - p.px) / (g * (p.px - s.sl));
     ev.push({ type: rr >= 1 ? '10분 신호 확정' : '10분 신호(손익비 1 미만)', t: p.t, px: p.px, pat: `${p.w} ${p.a}→${p.b}`, rr: +rr.toFixed(2) });
-    if (rr >= 1) { o.state = '신호 확정'; break; }
+    if (rr >= 1) o.state = '신호 확정'; /* 1H·4H 조건이 안 맞았을 수 있으니 다음 신호도 계속 본다 */
   }
+  const sg = ev.find(e => e.type === '10분 신호 확정'), hit = sg && M.find(b => b.t >= sg.t && b.t < lim && g * ((L ? b.h : b.l) - s.tp1) >= 0);
+  if (hit) return { ...o, state: '1차 익절가 도달', ev: ev.filter(e => e.t <= hit.t) };
   if (dead) { o.state = '손절가 도달'; ev.push({ type: '손절가 도달', t: dead.t + M1, px: s.sl }); }
   return { ...o, ev };
 }
@@ -69,7 +71,7 @@ if (require.main === module) (async () => {
     const id = [x.dir, x.entry, x.sl, e.type, e.t].join('|'); if (st.sent.includes(id) || now - e.t > 70 * M1) continue;
     alerts.push({ ...x, ev: undefined, event: e.type, at: S.kst(e.t), lateMin: Math.round((now - e.t) / M1), px: Math.round(e.px), pat: e.pat, rr: e.rr }); st.sent.push(id);
   }
-  const live = w.filter(x => x.state === '대기' || x.state === '구간 안 신호 대기'), near = live.some(x => Math.abs(x.gapPct) <= NEAR || (x.state !== '대기' && x.rrNow >= 1));
+  const live = w.filter(x => ['대기', '구간 안 신호 대기', '신호 확정'].includes(x.state)), near = live.some(x => Math.abs(x.gapPct) <= NEAR || (x.state !== '대기' && x.rrNow >= 1));
   st.sent = st.sent.slice(-300); if (file) fs.writeFileSync(file, JSON.stringify(st));
   console.log(JSON.stringify({ now: S.kst(now), price: M[M.length - 1].c, big1H: big(M, '60'), big4H: big(M, '240'), alerts, watch: w.map(({ ev, ...x }) => x), next: near ? 10 : 60 }, null, 1));
 })();

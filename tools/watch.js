@@ -2,7 +2,7 @@
    쓰는 법:  NODE_USE_ENV_PROXY=1 node tools/watch.js [상태파일]
              상태파일에 이미 알린 것을 적어 같은 알림을 두 번 내지 않는다. 파일이 없으면 최근 70분 것만 새 알림으로 본다.
              ASOF=2026-12-28T01:10:00Z 로 지난 시각을 재현할 수 있다.
-   출력(JSON): alerts(새 알림), watch(셋업별 상태), next(다음 확인까지 분: 구간 0.5% 안이거나, 닿은 뒤 지금 가격의 손익비가 1 이상이면 10, 아니면 60)
+   출력(JSON): alerts(새 알림), watch(셋업별 상태), next(다음 확인까지 분: 구간 0.5% 안이거나, 닿은 뒤 지금 가격의 손익비가 1 이상이거나, 닿고 신호를 기다리는 중에 1% 안이면 10, 아니면 60)
    신호 정의는 채점 도구(tools/score.js)의 '기계 판정'을 그대로 쓴다. 성적은 data/bt/alert.json.
    이 신호는 과거 두 기간 모두 평균 손실이라 '진입 추천'이 아니라 '확인하러 갈 때'를 알리는 용도다. */
 const fs = require('fs');
@@ -71,7 +71,7 @@ if (require.main === module) (async () => {
     const id = [x.dir, x.entry, x.sl, e.type, e.t].join('|'); if (st.sent.includes(id) || now - e.t > 70 * M1) continue;
     alerts.push({ ...x, ev: undefined, event: e.type, at: S.kst(e.t), lateMin: Math.round((now - e.t) / M1), px: Math.round(e.px), pat: e.pat, rr: e.rr }); st.sent.push(id);
   }
-  const live = w.filter(x => ['대기', '구간 안 신호 대기', '신호 확정'].includes(x.state)), near = live.some(x => Math.abs(x.gapPct) <= NEAR || (x.state !== '대기' && x.rrNow >= 1));
+  const live = w.filter(x => ['대기', '구간 안 신호 대기', '신호 확정'].includes(x.state)), near = live.some(x => Math.abs(x.gapPct) <= NEAR || (x.state !== '대기' && x.rrNow >= 1) || (x.state === '구간 안 신호 대기' && x.gapPct <= 1));
   st.sent = st.sent.slice(-300); if (file) fs.writeFileSync(file, JSON.stringify(st));
   console.log(JSON.stringify({ now: S.kst(now), price: M[M.length - 1].c, big1H: big(M, '60'), big4H: big(M, '240'), alerts, watch: w.map(({ ev, ...x }) => x), next: near ? 10 : 60 }, null, 1));
 })();

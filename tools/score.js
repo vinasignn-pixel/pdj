@@ -56,7 +56,7 @@ function collect() {
       const key = b.id + '#' + (k + 1), z = nums(s.zone);
       if (EX.after[key] !== undefined) s = { ...s, after: EX.after[key] };
       out.push({ key, src: b.src, T: b.T, until, L: s.dir.startsWith('롱'), name: s.name, zone: z.length ? [Math.min(...z), Math.max(...z)] : null,
-        entry: s.entry, sl: s.sl, tp1: s.tp1, tp2: s.tp2 ?? s.tp1, after: afterOf(s) });
+        entry: s.entry, sl: s.sl, tp1: s.tp1, tp2: s.tp2 ?? s.tp1, after: afterOf(s), cancelAt: s.cancelAt });
     });
   });
   return out;
@@ -119,6 +119,8 @@ function touch(M, s) {
       continue;
     }
     if (S * ((s.L ? b.l : b.h) - s.entry) <= 0) return { k, px: S * (b.o - s.entry) < 0 ? b.o : s.entry };
+    /* cancelAt 이 적힌 셋업은 1차 익절가 대신 그 가격을 넘을 때 취소한다 */
+    if (s.cancelAt) { if (S * ((s.L ? b.h : b.l) - s.cancelAt) > 0) return { cancel: '취소 가격 선도달', k }; continue; }
     if (S * ((s.L ? b.h : b.l) - s.tp1) < 0) armed = true;
     else if (armed) return { cancel: '1차 익절가 선도달', k };
   }

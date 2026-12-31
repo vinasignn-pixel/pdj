@@ -30,3 +30,8 @@
 ## 힘 확정 알림
 
 9. `GYM_DATA=<btc5m.bin> node tools/gym/force-bt.js data/bt/force.json` : 1H 대파동과 2H 이상 중·대파동 패턴이 봉 마감으로 확정된 뒤의 빈도와 성적. `all`은 알리는 범위 전체, `rows`는 TF·파동별입니다. 정의는 `tools/force.js`.
+
+## 과거 차트 복기 (2026-12-31)
+
+10. `past-review.js link <몫> 3 <폴더>/l<몫>.json` 을 0·1·2로 돌린 뒤 `past-review.js test <세 파일을 쉼표로> data/bt/past-review.json` : 6시간봉 마감마다 연계 결론의 방향 적중, 하루 변동 폭, 눌림·바로·돌파 진입 × 손절 폭 × 손익비 24가지. `fade` 는 쏠림 반대 진입과 비용 몫(탐색), `edge <60|240>` 은 신호 가격이 구간 끝을 넘은 경우.
+- `link` 결론은 엔진 `tfLink` 의 근사 규칙입니다. 사람이 차트를 보고 낸 결론이나 책 이론 전체의 판정이 아닙니다.

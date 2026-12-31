@@ -74,13 +74,16 @@ if (require.main === module) (async () => {
     const id = [x.dir, x.entry, x.sl, e.type, e.t].join('|'); if (st.sent.includes(id) || now - e.t > 70 * M1) continue;
     alerts.push({ ...x, ev: undefined, event: e.type, at: S.kst(e.t), lateMin: Math.round((now - e.t) / M1), px: Math.round(e.px), pat: e.pat, rr: e.rr }); st.sent.push(id);
   }
-  let force = [], alive = [], forceError;
+  let force = [], alive = [], hold, forceError;
   try {
     const r = await F.forces(now, now - 130 * M1, M[M.length - 1].c), out = ({ t, id, ...x }) => ({ ...x, at: S.kst(t) });
     for (const f of r.fresh) { const id = 'force|' + f.id; if (st.sent.includes(id)) continue; st.sent.push(id); force.push({ ...out(f), lateMin: Math.round((now - f.t) / M1) }); }
     alive = r.alive.map(out);
+    /* HOLD='롱' 또는 '숏': 들고 있는 방향과 반대인 작은 TF 힘 확정을 hold 에 넣는다 */
+    if (process.env.HOLD) { const q = await F.small(now, process.env.HOLD === '숏', M[M.length - 1].c); hold = { fresh: [], alive: q.filter(f => f.alive).map(out) };
+      for (const f of q) { const id = 'hold|' + f.id; if (now - f.t > 130 * M1 || st.sent.includes(id)) continue; st.sent.push(id); hold.fresh.push({ ...out(f), lateMin: Math.round((now - f.t) / M1) }); } }
   } catch (e) { forceError = String(e.message || e); }
   const live = w.filter(x => ['대기', '구간 안 신호 대기', '신호 확정'].includes(x.state)), near = live.some(x => Math.abs(x.gapPct) <= NEAR || (x.state !== '대기' && x.rrNow >= 1) || (x.state === '구간 안 신호 대기' && x.gapPct <= 1));
   st.sent = st.sent.slice(-300); if (file) fs.writeFileSync(file, JSON.stringify(st));
-  console.log(JSON.stringify({ now: S.kst(now), price: M[M.length - 1].c, big1H: big(M, '60'), big4H: big(M, '240'), alerts, force, alive, forceError, watch: w.map(({ ev, ...x }) => x), next: near ? 10 : 60 }, null, 1));
+  console.log(JSON.stringify({ now: S.kst(now), price: M[M.length - 1].c, big1H: big(M, '60'), big4H: big(M, '240'), alerts, force, alive, hold, forceError, watch: w.map(({ ev, ...x }) => x), next: near ? 10 : 60 }, null, 1));
 })();

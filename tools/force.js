@@ -18,9 +18,9 @@ function forceAt(A, w, i, L) {
     nm: `${W.NAME[A.tf]} ${m.nm} ${n === 3 ? (L ? '쓰리바닥' : '쓰리봉') : (L ? '쌍바닥' : '쌍봉')}` };
 }
 /* 최근 look봉 안의 확정들. 살아 있음 = 바닥(봉우리) 가격이 안 깨졌고, 갈 이평(확정 때 이미 지났으면 그다음 이평)에 아직 안 닿았고, 같은 파동의 반대 패턴이 뒤에 안 나옴 */
-function scan(A, look = 120, px = A.c[A.n - 1]) {
+function scan(A, look = 120, px = A.c[A.n - 1], pick = WATCH) {
   const ev = [], seen = new Set(), ms = W.MS[A.tf];
-  for (const w of ['mid', 'big']) if (WATCH(A.tf, w)) for (let i = Math.max(60, A.n - look); i < A.n; i++) for (const L of [true, false]) {
+  for (const w of ['mid', 'big']) if (pick(A.tf, w)) for (let i = Math.max(60, A.n - look); i < A.n; i++) for (const L of [true, false]) {
     const f = forceAt(A, w, i, L); if (!f || seen.has(f.id)) continue; seen.add(f.id);
     const after = A.b.slice(i + 1); f.t = A.b[i].t + ms; f.broken = after.some(b => L ? b.l < f.stop : b.h > f.stop);
     const p = f.hit ? f.far : f.ma; f.goal = p; f.reached = (f.hit && f.farHit) || after.some((b, q) => L ? b.h >= A.ma[p][i + q] : b.l <= A.ma[p][i + q]); let q = px; for (let j = A.n - p + 1; j < A.n; j++) q += A.c[j]; f.goalNow = q / p; /* 진행 중인 봉까지 넣은 지금 이평 */ if (L ? px >= f.goalNow : px <= f.goalNow) f.reached = true; ev.push(f);
@@ -30,15 +30,21 @@ function scan(A, look = 120, px = A.c[A.n - 1]) {
 }
 /* now 까지 마감된 봉. 2D·3D 는 1D 를 합친다(홈페이지와 같은 자리에서 끊김) */
 async function klines(tf, now) {
-  const src = tf === '2D' || tf === '3D' ? 'D' : tf, iv = { '60': '1h', '120': '2h', '240': '4h', '360': '6h', '720': '12h', D: '1d', W: '1w' }[src];
+  const src = tf === '2D' || tf === '3D' ? 'D' : tf, half = tf === '10', iv = { '10': '5m', '30': '30m', '60': '1h', '120': '2h', '240': '4h', '360': '6h', '720': '12h', D: '1d', W: '1w' }[src];
   const r = await fetch(`https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=${iv}&limit=1000&endTime=${now - 1}`); if (!r.ok) throw new Error('HTTP ' + r.status);
-  const b = (await r.json()).map(a => ({ t: +a[0], o: +a[1], h: +a[2], l: +a[3], c: +a[4], v: +a[5] })).filter(x => x.t + W.MS[src] <= now);
-  if (src === tf) return b; const o = W.resample(b, W.MS[tf]); if (b[0].t !== o[0].t) o.shift(); return o.filter(x => x.t + W.MS[tf] <= now);
+  const b = (await r.json()).map(a => ({ t: +a[0], o: +a[1], h: +a[2], l: +a[3], c: +a[4], v: +a[5] })).filter(x => x.t + (half ? 3e5 : W.MS[src]) <= now);
+  if (src === tf && !half) return b; const o = W.resample(b, W.MS[tf]); if (b[0].t !== o[0].t) o.shift(); return o.filter(x => x.t + W.MS[tf] <= now);
 }
 /* 지금 알릴 확정(since 이후)과 살아 있는 힘 목록 */
 async function forces(now, since, px) {
   const all = (await Promise.all(TFS.map(async tf => scan(W.analyzeTF(await klines(tf, now), tf), 120, px)))).flat();
-  const say = f => ({ dir: f.L ? '상승' : '하락', nm: f.nm, seq: f.seq.join('→'), same: f.same, clean: f.clean, k: f.k, d: f.d, close: f.c, stop: f.stop, [`ma${f.ma}`]: Math.round(f.maPx), maHit: f.hit, [`ma${f.far}`]: isFinite(f.farPx) ? Math.round(f.farPx) : null, farHit: f.farHit, goal: f.goal, goalPx: isFinite(f.goalNow) ? Math.round(f.goalNow) : null, t: f.t, id: f.id });
   return { fresh: all.filter(f => f.t > since).map(say), alive: all.filter(f => f.alive).sort((a, b) => W.MS[b.tf] - W.MS[a.tf] || a.t - b.t).map(say) };
 }
-module.exports = { TFS, WAVE, WATCH, forceAt, scan, klines, forces };
+const say = f => ({ dir: f.L ? '상승' : '하락', nm: f.nm, seq: f.seq.join('→'), same: f.same, clean: f.clean, k: f.k, d: f.d, close: f.c, stop: f.stop, [`ma${f.ma}`]: Math.round(f.maPx), maHit: f.hit, [`ma${f.far}`]: isFinite(f.farPx) ? Math.round(f.farPx) : null, farHit: f.farHit, goal: f.goal, goalPx: isFinite(f.goalNow) ? Math.round(f.goalNow) : null, t: f.t, id: f.id });
+/* 포지션을 들고 있을 때 보는 작은 TF의 반대편 힘: 10분·30분 중·대파동과 1H 중파동. L = 보려는 힘의 방향(롱 보유면 false) */
+const SMALL = ['10', '30', '60'];
+async function small(now, L, px) {
+  const all = (await Promise.all(SMALL.map(async tf => scan(W.analyzeTF(await klines(tf, now), tf), 120, px, (t, w) => t !== '60' || w === 'mid')))).flat();
+  return all.filter(f => f.L === L).sort((a, b) => a.t - b.t).map(f => ({ ...say(f), alive: f.alive, broken: f.broken }));
+}
+module.exports = { small, TFS, WAVE, WATCH, forceAt, scan, klines, forces };

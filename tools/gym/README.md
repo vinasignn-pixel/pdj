@@ -35,3 +35,10 @@
 
 10. `past-review.js link <몫> 3 <폴더>/l<몫>.json` 을 0·1·2로 돌린 뒤 `past-review.js test <세 파일을 쉼표로> data/bt/past-review.json` : 6시간봉 마감마다 연계 결론의 방향 적중, 하루 변동 폭, 눌림·바로·돌파 진입 × 손절 폭 × 손익비 24가지. `fade` 는 쏠림 반대 진입과 비용 몫(탐색), `edge <60|240>` 은 신호 가격이 구간 끝을 넘은 경우.
 - `link` 결론은 엔진 `tfLink` 의 근사 규칙입니다. 사람이 차트를 보고 낸 결론이나 책 이론 전체의 판정이 아닙니다.
+
+## 책 공식 매매 시험 (2026-12-31)
+
+11. `GYM_DATA=<심볼5m.bin> node tools/gym/book-bt.js run <이름> <out.json>` 을 BTC·ETH·SOL(`SYM=ETHUSDT node tools/gym/fetch.js`)로 돌린 뒤 `sum`·`check`·`gate <btc> <eth> <sol> <결과>` : 책 공식 10가지 × 청산 3가지, 책 조건 10가지. 결과 `data/bt/book.json`(펀딩비 전), `book-check.json`(펀딩비 포함, 비교군·연도·롱숏), `book-gate.json`(공식 안에서의 조건 비교, 역추세 손실).
+- 비교군은 그 시점에 알 수 있던 것만 씁니다(any·tr·late). 신호 앞뒤에서 뽑으면 오르기 전 진입이 섞여 비교군이 부풀어 오릅니다.
+- 데이터를 2022-06에서 잘라 다시 돌려 앞선 결과 22,840건(1H~12H)이 똑같은지로 미래 값 참조가 없음을 확인했습니다.
+- ETH·SOL 은 BTC 와 함께 움직여 완전히 독립된 확인은 아닙니다.

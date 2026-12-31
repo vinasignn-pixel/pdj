@@ -1,0 +1,44 @@
+/* 힘 확정 감지: 봉 마감에서 중·대파동 바닥(천장) 패턴이 확정된 순간을 찾는다. tools/watch.js 와 tools/gym/force-bt.js 가 함께 쓴다.
+   확정 = 마감봉에서 %K가 %D를 넘고(천장은 아래로), 이번 바닥이 바로 앞 바닥보다 높거나 비슷할 때(차이 3 이하는 '비슷').
+   셋째 바닥이면 쓰리바닥·쓰리봉. 사이에 반대쪽 과열권(80/20)을 다녀오면 새로 센다(wet-engine waveState). */
+const W = require('../wet-engine.js');
+/* 알리는 범위: 1H는 대파동만, 2H 이상은 중·대파동. 1H 중파동과 30분 이하는 너무 잦아 뺀다(빈도와 성적은 data/bt/force.json) */
+const TFS = ['60', '120', '240', '360', '720', 'D', '2D', '3D', 'W'], WATCH = (tf, w) => tf !== '60' || w === 'big';
+const WAVE = { mid: { nm: '중파동', ma: 20, far: 60 }, big: { nm: '대파동', ma: 60, far: 120 } };
+const r1 = x => +x.toFixed(1);
+/* A = 마감된 봉만 있는 분석틀, i = 볼 봉. 없으면 null */
+function forceAt(A, w, i, L) {
+  const { k, d } = A.st[w]; if (!isFinite(d[i - 1])) return null;
+  if (!(L ? k[i] > d[i] && k[i - 1] <= d[i - 1] : k[i] < d[i] && k[i - 1] >= d[i - 1])) return null;
+  const x = W.waveState(W.view(A, i), w, i, L); if (x.n < 2) return null;
+  const b = x.base.slice(-3), g = (L ? 1 : -1) * (b.at(-1).ext - b.at(-2).ext); if (g < -3) return null;
+  const same = g <= 3, n = Math.min(x.n, 3), m = WAVE[w], S = L ? 1 : -1, c = A.c[i], px = b.slice(-2).map(s => s.px);
+  return { tf: A.tf, w, L, i, id: [A.tf, w, L ? 'L' : 'S', A.b[x.base.at(-1).s].t].join('|'), /* 같은 바닥에서 %K가 들락거려도 한 번만 센다 */ n, same, clean: !!x.clean, seq: b.map(s => r1(s.ext)), k: r1(k[i]), d: r1(d[i]), c, stop: L ? Math.min(...px) : Math.max(...px),
+    ma: m.ma, maPx: A.ma[m.ma][i], hit: S * (A.ma[m.ma][i] - c) <= 0, far: m.far, farPx: A.ma[m.far][i], farHit: S * (A.ma[m.far][i] - c) <= 0,
+    nm: `${W.NAME[A.tf]} ${m.nm} ${n === 3 ? (L ? '쓰리바닥' : '쓰리봉') : (L ? '쌍바닥' : '쌍봉')}` };
+}
+/* 최근 look봉 안의 확정들. 살아 있음 = 바닥(봉우리) 가격이 안 깨졌고, 갈 이평(확정 때 이미 지났으면 그다음 이평)에 아직 안 닿았고, 같은 파동의 반대 패턴이 뒤에 안 나옴 */
+function scan(A, look = 120, px = A.c[A.n - 1]) {
+  const ev = [], seen = new Set(), ms = W.MS[A.tf];
+  for (const w of ['mid', 'big']) if (WATCH(A.tf, w)) for (let i = Math.max(60, A.n - look); i < A.n; i++) for (const L of [true, false]) {
+    const f = forceAt(A, w, i, L); if (!f || seen.has(f.id)) continue; seen.add(f.id);
+    const after = A.b.slice(i + 1); f.t = A.b[i].t + ms; f.broken = after.some(b => L ? b.l < f.stop : b.h > f.stop);
+    const p = f.hit ? f.far : f.ma; f.goal = p; f.reached = (f.hit && f.farHit) || after.some((b, q) => L ? b.h >= A.ma[p][i + q] : b.l <= A.ma[p][i + q]); let q = px; for (let j = A.n - p + 1; j < A.n; j++) q += A.c[j]; f.goalNow = q / p; /* 진행 중인 봉까지 넣은 지금 이평 */ if (L ? px >= f.goalNow : px <= f.goalNow) f.reached = true; ev.push(f);
+  }
+  for (const f of ev) f.alive = !f.broken && !f.reached && !ev.some(g => g.w === f.w && g.t > f.t);
+  return ev.sort((a, b) => a.t - b.t);
+}
+/* now 까지 마감된 봉. 2D·3D 는 1D 를 합친다(홈페이지와 같은 자리에서 끊김) */
+async function klines(tf, now) {
+  const src = tf === '2D' || tf === '3D' ? 'D' : tf, iv = { '60': '1h', '120': '2h', '240': '4h', '360': '6h', '720': '12h', D: '1d', W: '1w' }[src];
+  const r = await fetch(`https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=${iv}&limit=1000&endTime=${now - 1}`); if (!r.ok) throw new Error('HTTP ' + r.status);
+  const b = (await r.json()).map(a => ({ t: +a[0], o: +a[1], h: +a[2], l: +a[3], c: +a[4], v: +a[5] })).filter(x => x.t + W.MS[src] <= now);
+  if (src === tf) return b; const o = W.resample(b, W.MS[tf]); if (b[0].t !== o[0].t) o.shift(); return o.filter(x => x.t + W.MS[tf] <= now);
+}
+/* 지금 알릴 확정(since 이후)과 살아 있는 힘 목록 */
+async function forces(now, since, px) {
+  const all = (await Promise.all(TFS.map(async tf => scan(W.analyzeTF(await klines(tf, now), tf), 120, px)))).flat();
+  const say = f => ({ dir: f.L ? '상승' : '하락', nm: f.nm, seq: f.seq.join('→'), same: f.same, clean: f.clean, k: f.k, d: f.d, close: f.c, stop: f.stop, [`ma${f.ma}`]: Math.round(f.maPx), maHit: f.hit, [`ma${f.far}`]: isFinite(f.farPx) ? Math.round(f.farPx) : null, farHit: f.farHit, goal: f.goal, goalPx: isFinite(f.goalNow) ? Math.round(f.goalNow) : null, t: f.t, id: f.id });
+  return { fresh: all.filter(f => f.t > since).map(say), alive: all.filter(f => f.alive).sort((a, b) => W.MS[b.tf] - W.MS[a.tf] || a.t - b.t).map(say) };
+}
+module.exports = { TFS, WAVE, WATCH, forceAt, scan, klines, forces };

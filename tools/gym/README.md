@@ -24,3 +24,7 @@
 - 구간의 시작과 끝, 힘의 근원은 지나고 나서 정한 것입니다. 구간 판정 비율을 적중률로 인용하지 않습니다. 확률은 `wet-claims.json`을 씁니다.
 - 공식은 코드로 옮긴 근사 규칙이므로 결과는 책 이론 전체의 판정이 아닙니다.
 - 화면의 실전 셋업은 `wet-engine.js`의 `WATCH`(관찰 후보 8종)로 제한합니다. 채점 도구는 `W.setWatch(null)`로 전체를 봅니다.
+
+## 힘 확정 알림
+
+9. `GYM_DATA=<btc5m.bin> node tools/gym/force-bt.js data/bt/force.json` : 1H 대파동과 2H 이상 중·대파동 패턴이 봉 마감으로 확정된 뒤의 빈도와 성적. `all`은 알리는 범위 전체, `rows`는 TF·파동별입니다. 정의는 `tools/force.js`.

@@ -3,11 +3,14 @@
              상태파일에 이미 알린 것을 적어 같은 알림을 두 번 내지 않는다. 파일이 없으면 최근 70분 것만 새 알림으로 본다.
              ASOF=2026-12-28T01:10:00Z 로 지난 시각을 재현할 수 있다.
    출력(JSON): alerts(새 알림), watch(셋업별 상태), next(다음 확인까지 분: 구간 0.5% 안이거나, 닿은 뒤 지금 가격의 손익비가 1 이상이거나, 닿고 신호를 기다리는 중에 1% 안이면 10, 아니면 60)
+   force(새로 확정된 힘): 1H 대파동과 2H 이상 중·대파동의 쌍바닥·쓰리바닥·쌍봉·쓰리봉이 봉 마감으로 확정된 것(tools/force.js, 성적 data/bt/force.json).
+   alive: 아직 깨지지 않은 힘(큰 TF부터). 못 받아 오면 forceError 만 남기고 셋업 감시는 그대로 한다.
    신호 정의는 채점 도구(tools/score.js)의 '기계 판정'을 그대로 쓴다. 성적은 data/bt/alert.json.
    이 신호는 과거 두 기간 모두 평균 손실이라 '진입 추천'이 아니라 '확인하러 갈 때'를 알리는 용도다. */
 const fs = require('fs');
 const W = require('../wet-engine.js');
 const S = require('./score.js');
+const F = require('./force.js');
 const NEAR = 0.5, M1 = 6e4, M10 = 6e5, H = 36e5;
 
 /* 두 번째 대파동 바닥(봉우리)에서 %K가 돌아섰지만 아직 %D를 못 넘은 상태(형성 중). 진행 중 바닥에서 처음 돌아선 봉의 마감 시각 */
@@ -71,7 +74,13 @@ if (require.main === module) (async () => {
     const id = [x.dir, x.entry, x.sl, e.type, e.t].join('|'); if (st.sent.includes(id) || now - e.t > 70 * M1) continue;
     alerts.push({ ...x, ev: undefined, event: e.type, at: S.kst(e.t), lateMin: Math.round((now - e.t) / M1), px: Math.round(e.px), pat: e.pat, rr: e.rr }); st.sent.push(id);
   }
+  let force = [], alive = [], forceError;
+  try {
+    const r = await F.forces(now, now - 130 * M1, M[M.length - 1].c), out = ({ t, id, ...x }) => ({ ...x, at: S.kst(t) });
+    for (const f of r.fresh) { const id = 'force|' + f.id; if (st.sent.includes(id)) continue; st.sent.push(id); force.push({ ...out(f), lateMin: Math.round((now - f.t) / M1) }); }
+    alive = r.alive.map(out);
+  } catch (e) { forceError = String(e.message || e); }
   const live = w.filter(x => ['대기', '구간 안 신호 대기', '신호 확정'].includes(x.state)), near = live.some(x => Math.abs(x.gapPct) <= NEAR || (x.state !== '대기' && x.rrNow >= 1) || (x.state === '구간 안 신호 대기' && x.gapPct <= 1));
   st.sent = st.sent.slice(-300); if (file) fs.writeFileSync(file, JSON.stringify(st));
-  console.log(JSON.stringify({ now: S.kst(now), price: M[M.length - 1].c, big1H: big(M, '60'), big4H: big(M, '240'), alerts, watch: w.map(({ ev, ...x }) => x), next: near ? 10 : 60 }, null, 1));
+  console.log(JSON.stringify({ now: S.kst(now), price: M[M.length - 1].c, big1H: big(M, '60'), big4H: big(M, '240'), alerts, force, alive, forceError, watch: w.map(({ ev, ...x }) => x), next: near ? 10 : 60 }, null, 1));
 })();

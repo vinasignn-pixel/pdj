@@ -1,0 +1,54 @@
+/* 셋업 점검(2026-12-31, 30일 48,902 숏이 정식 규칙 U4를 어긴 채 나간 뒤 추가). 롱·숏에 똑같이 적용한다.
+   쓰는 법:  NODE_USE_ENV_PROXY=1 node tools/guard.js data/analysis/<파일>.json | data/briefing.json    저장 전 셋업 문구 점검
+             NODE_USE_ENV_PROXY=1 node tools/guard.js --at 숏 2026-12-30T14:50Z                          신호 시각에 들어가도 되는지(체결 기록 전)
+             node tools/guard.js --text <파일...>                                                       시세 없이 문구만
+   막음(종료 코드 1): U4. 10분 신호로 들어가는 셋업은 '1H 대파동이 매매 방향'이 필수 조건이어야 한다. '1H 중파동 또는 대파동'은 안 된다.
+   경고: B5(4H 중파동 반대 패턴 성립 = 4H 대파동 힘의 소멸), B6(2D 중파동이 반대이고 20이평 미도달). 과거 시험에서 피한다고 나아지지 않아 막지 않고, 셋업에 값으로 적게 한다. */
+const fs = require('fs'), W = require('../wet-engine.js'), H = 36e5;
+const isL = s => /^롱/.test(s.dir);
+/* 문구 점검: null = 통과 또는 해당 없음 */
+function text(s) {
+  const t = [s.trigger, s.entry].filter(x => typeof x === 'string').join(' '), L = isL(s);
+  if (/진행 중\)/.test(s.name || '') || !/10분/.test(t)) return null;
+  if (/1H 중파동\s*(또는|이나|나|혹은|\/)\s*(1H )?대파동|1H 대파동\s*(또는|이나|나|혹은|\/)\s*(1H )?중파동|1H 중[·/]대파동 중/.test(t)) return "'1H 중파동 또는 대파동'은 1H 대파동이 반대여도 통과됩니다";
+  const m = [...t.matchAll(/1H(?:[·, ]+\d+H)*\s*대파동[^.]{0,30}?%D\s*(위|아래)/g)].map(x => x[1]);
+  if (!m.length) return '1H 대파동 방향 조건이 없습니다';
+  return m.includes(L ? '위' : '아래') ? null : '1H 대파동 조건이 매매 방향과 반대입니다';
+}
+async function kl(iv, end, n) { const r = await fetch(`https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=${iv}&limit=${n}&endTime=${end - 1}`); if (!r.ok) throw new Error('HTTP ' + r.status); return (await r.json()).map(a => ({ t: +a[0], o: +a[1], h: +a[2], l: +a[3], c: +a[4], v: +a[5] })); }
+/* 그 시각까지 마감된 봉의 값 */
+async function forces(T) {
+  const [h, d] = await Promise.all([kl('1h', T, 1000), kl('1d', T, 1000)]), px = h[h.length - 1].c, o = { px };
+  for (const [tf, b] of [['60', h], ['240', h], ['2D', d]]) o[tf] = W.analyzeTF(W.resample(b, W.MS[tf]).filter(x => x.t + W.MS[tf] <= T), tf);
+  return o;
+}
+function judge(F, L) {
+  const s = L ? 1 : -1, r = { block: [], warn: [] }, v = (tf, w) => { const A = F[tf], i = A.n - 1; return [A.st[w].k[i], A.st[w].d[i]]; }, f = ([k, d]) => k.toFixed(1) + '/' + d.toFixed(1), no = ([k, d]) => (k - d) * s <= 0;
+  const b1 = v('60', 'big'), m1 = v('60', 'mid'), b4 = v('240', 'big'), m4 = v('240', 'mid'), m2 = v('2D', 'mid'), ma = F['2D'].ma[20][F['2D'].n - 1];
+  r.val = `1H 대 ${f(b1)} 중 ${f(m1)} · 4H 대 ${f(b4)} 중 ${f(m4)} · 2D 중 ${f(m2)}, 2D 20이평 ${Math.round(ma)}`;
+  if (no(b1)) r.block.push(`U4: 1H 대파동 ${f(b1)}이 매매 방향과 반대`);
+  const q = W.waveState(F['240'], 'mid', F['240'].n - 1, !L); if (q.n >= 2 && !q.open && q.cross) r.warn.push(`B5: 4H 중파동 ${L ? '쌍봉' : '쌍바닥'}(${q.base.slice(-2).map(x => x.ext.toFixed(1)).join(' → ')})이 성립`);
+  if (no(m2) && (ma - F.px) * s < 0) r.warn.push(`B6: 2D 중파동 ${f(m2)}이 반대이고 20이평 ${Math.round(ma)} 미도달`);
+  return r;
+}
+module.exports = { text, forces, judge };
+if (require.main === module) (async () => {
+  const a = process.argv.slice(2); let bad = 0;
+  if (a[0] === '--at') {
+    const T = Date.parse(a[2]); if (!/^(롱|숏)$/.test(a[1]) || !isFinite(T)) throw new Error('--at 롱|숏 시각(UTC)');
+    const j = judge(await forces(T), a[1] === '롱'); bad = j.block.length;
+    console.log(`${a[1]} ${a[2]} 직전 마감 값: ${j.val}\n${bad ? '[진입 금지] ' + j.block.join(' · ') : '[U4 통과]'}${j.warn.length ? '\n[맞서는 힘] ' + j.warn.join('\n[맞서는 힘] ') : ''}`);
+  } else {
+    const only = a[0] === '--text'; if (only) a.shift(); if (!a.length) throw new Error('파일을 적으십시오');
+    for (const file of a) {
+      const j = JSON.parse(fs.readFileSync(file, 'utf8')), list = j.setups || j.plans || [], F = only ? null : await forces(Date.parse(j.asOf || j.createdAt || j.updatedAt));
+      list.forEach((s, i) => { const x = text(s), g = F && !/진행 중\)/.test(s.name || '') ? judge(F, isL(s)) : null; if (x) bad++;
+        if (x) console.log(`[막음] ${file} #${i + 1} ${s.name}: ${x} (U4)`);
+        else if (!only) console.log(`[통과] #${i + 1} ${s.name}`);
+        if (g) for (const w of [...g.block.map(y => y + ' → 지금은 진입 불가, 돌아선 뒤에만'), ...g.warn]) console.log(`   맞서는 힘 ${w}`); });
+      if (F) console.log('   값: ' + judge(F, true).val);
+    }
+    console.log(bad ? `막힌 셋업 ${bad}개. 고친 뒤 다시 돌리십시오` : '막힌 셋업 없음');
+  }
+  process.exit(bad ? 1 : 0);
+})().catch(e => { console.error('점검 실패:', e.message); process.exit(2); });

@@ -14,6 +14,7 @@
 > - `review` 는 어제 `plans` 를 전부 다루고, `headline` 끝과 보고에 도구의 `[성적 줄]` 을 그대로 넣습니다.
 > - 체결 판정은 `data/analysis/ledger.json` 에 적습니다(key = `브리핑 <KST 날짜>#<번호>`). 규칙은 `data/analysis/rules.json` 의 `official` 만 결론에 쓰고, `candidates` 는 사례만 쌓습니다.
 > - 모든 `plans` 항목에 `lv` 를 넣고, 순서 조건이 있으면 `after: {px, side: "아래"|"위"}` 를 넣습니다. 커밋에 `data/analysis` 도 포함합니다.
+> - **힘에 맞선 진입 막기(2026-12-31)**: `plans` 의 `trigger` 도 ANALYSIS.md 3-2의 같은 항목을 따르고, 커밋 전에 `NODE_USE_ENV_PROXY=1 node tools/guard.js data/briefing.json` 으로 `막힌 셋업 없음` 을 확인합니다. `맞서는 힘` 은 `note` 에 값으로 적습니다.
 
 > **우선 규칙(사용자 지시 2026-12-20, 모든 분석에 적용)**: 예약 작업 지시문에 다른 TF 목록이 적혀 있어도 이 문서가 우선합니다. TF는 반드시 **1W → 3D → 2D → 1D → 12H → 6H → 4H → 2H → 1H → 30분 → 10분** 사다리로 보고(스냅샷 `tfs`·`link`, 초안 `data/analysis/draft.json` 의 `tfs`·`ladder`·`baseCandidates`·`mixedTFs`), 혼조 TF를 빼고 **명확한 파동의 힘이 보이는 TF를 기준 차트**로 잡아 그 위아래 한 단계로 결론·셋업을 냅니다. 어제 브리핑 복기는 tools/ANALYSIS.md 2장의 다섯 칸(예측·실제·판정·원인(원문 쪽수)·재발 방지 규칙)으로 `review` 에 쓰고, 재발 방지 규칙은 data/analysis/lessons.md 에도 추가합니다. 기준은 「파동에너지 이론의 모든것」 원문입니다.
 

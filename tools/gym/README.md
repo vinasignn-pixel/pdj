@@ -60,3 +60,4 @@
 - 시세는 `SYM=ETHUSDT fetch.js`, SOL 은 FROM 을 2020-08-11T06:00Z 로 바꿔 받습니다.
 - `python3 conf-bt.py BTC <btc5m.bin> <btc.pkl>`(자산마다) 뒤 `python3 conf-bt.py sum data/bt/conf.json <pkl...>` : 확신도 두 조건을 다른 코드로 재확인하고 10분 진입에도 통하는지 시험. 4H~1D 확정 진입에는 통하고, 10분 진입은 BTC 2023-11 이후가 0 이하라 올리는 데 쓰지 않습니다.
 - `ladder-bt.py` 10분 대파동 힘이 1H·4H로 번진 비율과 단계별 성적(`data/bt/ladder.json`), `predict-bt.py` 대파동 두 번째 바닥·봉우리가 형성 중일 때 작은 파동의 꺾임으로 미리 들어간 성적과 확정 뒤 진입 비교(`data/bt/predict.json`).
+- `turnband-bt.py` 5-20이평 변곡의 두 번째 바닥이 20이평에서 벗어나는 폭과 허용 폭별 성적(`data/bt/turnband.json`), `turnband-alert.js` 작은 차트 알림의 변곡 조건 허용 폭 비교(`data/bt/turnband-alert.json`).

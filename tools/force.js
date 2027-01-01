@@ -13,9 +13,9 @@ function forceAt(A, w, i, L) {
   const x = W.waveState(W.view(A, i), w, i, L); if (x.n < 2) return null;
   const b = x.base.slice(-3), g = (L ? 1 : -1) * (b.at(-1).ext - b.at(-2).ext); if (g < -3) return null;
   const same = g <= 3, n = Math.min(x.n, 3), m = WAVE[w], S = L ? 1 : -1, c = A.c[i], px = b.slice(-2).map(s => s.px);
-  /* 이평 변곡(책 PDF p.66·88): 5이평이 20이평을 힘 쪽으로 넘어 있고 20이평 기울기(3봉 전과 비교)도 같은 쪽 */
-  const cross = S * (A.ma[5][i] - A.ma[20][i]) > 0, slope = S * (A.ma[20][i] - A.ma[20][i - 3]) > 0;
-  return { tf: A.tf, w, L, i, flow: flow(A, i), turn: cross && slope, cross, slope, id: [A.tf, w, L ? 'L' : 'S', A.b[x.base.at(-1).s].t].join('|'), /* 같은 바닥에서 %K가 들락거려도 한 번만 센다 */ n, same, clean: !!x.clean, seq: b.map(s => r1(s.ext)), k: r1(k[i]), d: r1(d[i]), c, stop: L ? Math.min(...px) : Math.max(...px),
+  /* 이평 변곡은 선이 아니라 구간으로 본다: 5이평이 20이평 0.25ATR 안, 20이평 기울기 0.1ATR 안까지 허용(tools/gym/turnband-alert.js) */
+  const gap = S * (A.ma[5][i] - A.ma[20][i]) / A.atr[i], sl3 = S * (A.ma[20][i] - A.ma[20][i - 3]) / A.atr[i], cross = gap > -0.25, slope = sl3 > -0.1, strict = gap > 0 && sl3 > 0;
+  return { tf: A.tf, w, L, i, flow: flow(A, i), turn: cross && slope, strict, gap: +gap.toFixed(2), cross, slope, id: [A.tf, w, L ? 'L' : 'S', A.b[x.base.at(-1).s].t].join('|'), /* 같은 바닥에서 %K가 들락거려도 한 번만 센다 */ n, same, clean: !!x.clean, seq: b.map(s => r1(s.ext)), k: r1(k[i]), d: r1(d[i]), c, stop: L ? Math.min(...px) : Math.max(...px),
     ma: m.ma, maPx: A.ma[m.ma][i], hit: S * (A.ma[m.ma][i] - c) <= 0, far: m.far, farPx: A.ma[m.far][i], farHit: S * (A.ma[m.far][i] - c) <= 0,
     nm: `${W.NAME[A.tf]} ${m.nm} ${n === 3 ? (L ? '쓰리바닥' : '쓰리봉') : (L ? '쌍바닥' : '쌍봉')}` };
 }
@@ -45,7 +45,7 @@ async function forces(now, since, px) {
   const all = (await Promise.all(TFS.map(async tf => scan(W.analyzeTF(await klines(tf, now), tf), 120, px)))).flat();
   return { fresh: all.filter(f => f.t > since).map(say), alive: all.filter(f => f.alive).sort((a, b) => W.MS[b.tf] - W.MS[a.tf] || a.t - b.t).map(say) };
 }
-const say = f => ({ dir: f.L ? '상승' : '하락', nm: f.nm, flow: f.flow, seq: f.seq.join('→'), same: f.same, clean: f.clean, turn: f.turn, cross: f.cross, slope: f.slope, k: f.k, d: f.d, close: f.c, stop: f.stop, [`ma${f.ma}`]: Math.round(f.maPx), maHit: f.hit, [`ma${f.far}`]: isFinite(f.farPx) ? Math.round(f.farPx) : null, farHit: f.farHit, goal: f.goal, goalPx: isFinite(f.goalNow) ? Math.round(f.goalNow) : null, t: f.t, id: f.id });
+const say = f => ({ dir: f.L ? '상승' : '하락', nm: f.nm, flow: f.flow, seq: f.seq.join('→'), same: f.same, clean: f.clean, turn: f.turn, strict: f.strict, gap: f.gap, k: f.k, d: f.d, close: f.c, stop: f.stop, [`ma${f.ma}`]: Math.round(f.maPx), maHit: f.hit, [`ma${f.far}`]: isFinite(f.farPx) ? Math.round(f.farPx) : null, farHit: f.farHit, goal: f.goal, goalPx: isFinite(f.goalNow) ? Math.round(f.goalNow) : null, t: f.t, id: f.id });
 /* 포지션을 들고 있을 때 보는 작은 TF의 반대편 힘: 10분·30분 중·대파동과 1H 중파동. 그 차트의 이평 변곡(turn)이 없는 확정은 알리지 않는다:
    방향 적중은 그대로 절반이지만 60분 안에 반대로 뒤집히는 비율이 31%·24% → 4%·3%로 준다(data/bt/inflect.json). L = 보려는 힘의 방향(롱 보유면 false) */
 const SMALL = ['10', '30', '60'];
@@ -68,4 +68,15 @@ const FORM = ['60', '120', '240', '360', '720', 'D'];
 async function forming(now, since) { const o = []; await Promise.all(FORM.map(async tf => { const A = W.analyzeTF(await klines(tf, now), tf); for (let i = A.n - 1; i > 260 && A.b[i].t + W.MS[tf] > since; i--) for (const L of [true, false]) { const f = formingAt(A, i, L); if (f) o.push(f); } })); return o.sort((a, b) => W.MS[b.tf] - W.MS[a.tf]); }
 /* 10분 힘이 어디까지 번졌나: 10분 대파동의 짝은 1H 소파동, 1H 대파동의 짝은 4H 소파동(책 PDF p.118). 마감된 봉의 %K>%D 를 상승으로 본다 */
 async function ladder(now) { const o = {}; for (const [tf, ws] of [['10', ['mid', 'big']], ['60', ['small', 'mid', 'big']], ['240', ['small', 'mid', 'big']]]) { const A = W.analyzeTF(await klines(tf, now), tf), i = A.n - 1; for (const w of ws) { const k = A.st[w].k[i], d = A.st[w].d[i]; o[W.NAME[tf] + { small: '소', mid: '중', big: '대' }[w]] = `${k > d ? '상승' : '하락'} ${r1(k)}/${r1(d)}`; } } return o; }
-module.exports = { formingAt, forming, ladder, flow, flow6, small, TFS, WAVE, WATCH, forceAt, scan, klines, forces };
+/* 5-20 이평 변곡(책 PDF p.66·88, tools/gym/turnband-bt.py 와 같은 정의): 하락하던 20이평 아래 5이평 첫 바닥 → 20이평을 넘은 봉우리 → 두 번째 바닥이 20이평 ±0.5ATR → 0.25ATR 다시 오름. 하락 변곡은 거울 */
+function turns(A, L) {
+  const S = L ? 1 : -1, v = j => S * A.ma[5][j], m = j => S * A.ma[20][j], z = j => (v(j) - m(j)) / A.atr[j], out = []; let hi = v(30), lo = hi, ih = 30, il = 30, d = 0, T = null, P = null;
+  for (let i = 31; i < A.n; i++) { const x = v(i), r = .25 * A.atr[i];
+    if (d >= 0) { if (x > hi) { hi = x; ih = i; } else if (x <= hi - r) { P = ih; d = -1; lo = x; il = i; continue; } }
+    if (d <= 0) { if (x < lo) { lo = x; il = i; } else if (x >= lo + r) {
+      if (T != null && P != null && T < P && z(T) < 0 && m(T) - m(T - 3) < 0 && v(il) >= v(T) - .25 * A.atr[il] && z(P) > 0 && Math.abs(z(il)) <= .5 && isFinite(A.ma[60][i]))
+        out.push({ dir: L ? '상승' : '하락', nm: `${W.NAME[A.tf]} 5-20이평 변곡`, tf: A.tf, i, off: +z(il).toFixed(2), ma5: Math.round(A.ma[5][i]), ma20: Math.round(A.ma[20][i]), low5: Math.round(A.ma[5][il]), peak5: Math.round(A.ma[5][P]), close: A.c[i], stop15: Math.round(A.c[i] - S * 1.5 * A.atr[i]), t: A.b[i].t + W.MS[A.tf], id: ['turn', A.tf, L ? 'L' : 'S', A.b[il].t].join('|') });
+      T = il; d = 1; hi = x; ih = i; } } }
+  return out; }
+async function turn20(now, since) { const o = []; await Promise.all(['120', '240', '360'].map(async tf => { const A = W.analyzeTF(await klines(tf, now), tf); for (const L of [true, false]) o.push(...turns(A, L).filter(x => x.t > since)); })); return o.sort((a, b) => a.t - b.t); }
+module.exports = { turns, turn20, formingAt, forming, ladder, flow, flow6, small, TFS, WAVE, WATCH, forceAt, scan, klines, forces };

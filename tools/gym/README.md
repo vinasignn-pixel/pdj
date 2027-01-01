@@ -48,3 +48,8 @@
 12. `GYM_DATA=<심볼5m.bin> node tools/gym/link-bt.js run <out.json>` 을 세 심볼로 돌린 뒤 `sum <btc> <eth> <sol> data/bt/link.json`, `SAVE=data/bt/link-sens.json TAG=<이름> … pool <btc> <eth> <sol>` : 근원 → 안쪽 파동 → 위 차트 → 2파 뒤 아래 차트 타점 → 도달 이평 → 소멸을 한 단계씩 더한 성적(A0~A6), 위 차트 힘과 반대(N5), 그 힘이 살아 있는 아무 때나(K5), '작은 파동은 큰 파동을 따라가나'(follow).
 - 원문에 숫자가 없어 해석한 값은 파일 머리의 INTERP 에 있습니다. 민감도는 `STRICT=1|0`, `MIX`, `LIFE`, `GAP`, `PAD` 로 돌립니다.
 - 데이터를 2022-06 에서 잘라 다시 돌려 앞선 거래 6,299건이 똑같음을 확인했습니다(1H~12H).
+
+## 과거 시점 대량 복기 (2027-01-02)
+- `learn-feat.js` 3시간마다 16개 TF 상태를 숫자로 적고 실제 결과를 붙임 → `learn-a.py`(방향·힘 예측) `learn-b.py`(눌림 깊이·폭) `learn-last.py`(힘을 맞히면 가격도 맞나). 경로는 /tmp/g 기준.
+- `forming-bt.js` 두 번째 봉우리·바닥이 만들어지는 단계별 성적(실패 포함). `events-bt.py` 캔들·이평·거래량 사건 36가지. `candle_bt.py`·`candle-filter.py` 장대봉 따라가기와 반대쪽 거르기(후보 C28).
+- 결과 `data/bt/learn.json`, `data/bt/events.json`.

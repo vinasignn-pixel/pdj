@@ -50,6 +50,7 @@
      `name`, `dir`(롱/숏 글자 포함), `entry`(구간), `trigger`(진입 신호: 하위 TF 바닥·천장 확인이나 봉 마감 돌파), `invalid`(무효화 조건), `sl`, `tp1`, `tp2`, `rr`, `note`,
      `lv`: `{ "entry": [하단, 상단], "sl": 숫자, "tp1": 숫자, "tp2": 숫자 }` — 카드가 실시간 가격과 비교해 '진입 구간 도달/손절 이탈/익절 도달'을 표시하는 데 쓴다.
      1D가 역배열이면 롱은 '역추세 단타'로 표시한다. `plans` 는 비우지 않는다.
+   - `count`(파동 위치, 매번 필수): 기준 차트가 1·2·3파 중 어디인지, 2파면 하나·둘·셋 중 몇 번째와 모양, 틀리는 가격. 형식과 세는 법은 ANALYSIS.md 3-0-2. `plans` 의 `note` 에도 그 셋업이 몇 파를 노리는지 적는다.
    - `force`, `wave`, `reach`, `alt`(그 밖의 경우), `invalid`, `confidence`
    - `arrangement`: `[{tf, txt}]` (1W·3D·2D·1D·12H·6H·4H·2H·1H·30분·10분)
    - `evidence`, `source`

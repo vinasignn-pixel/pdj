@@ -54,3 +54,7 @@
 - `learn-feat.js` 3시간마다 16개 TF 상태를 숫자로 적고 실제 결과를 붙임 → `learn-a.py`(방향·힘 예측) `learn-b.py`(눌림 깊이·폭) `learn-last.py`(힘을 맞히면 가격도 맞나). 경로는 /tmp/g 기준.
 - `forming-bt.js` 두 번째 봉우리·바닥이 만들어지는 단계별 성적(실패 포함). `events-bt.py` 캔들·이평·거래량 사건 36가지. `candle_bt.py`·`candle-filter.py` 장대봉 따라가기와 반대쪽 거르기(후보 C28).
 - 결과 `data/bt/learn.json`, `data/bt/events.json`.
+
+## 이평선 × 스토캐스틱 흐름 (2027-01-02)
+- `flow-bt.py` 조합 찾기 → `flow-check.py` 다른 TF·SOL 재확인 → `flow-final.py` 손절·익절·한 건씩·해마다·미래 정보 검사·작은 차트 거르기. 결과 `data/bt/flow.json`.
+- 시세는 `SYM=ETHUSDT fetch.js`, SOL 은 FROM 을 2020-08-11T06:00Z 로 바꿔 받습니다.

@@ -5,6 +5,7 @@
    막음(종료 코드 1): U4. 10분 신호로 들어가는 셋업은 '1H 대파동이 매매 방향'이 필수 조건이어야 한다. '1H 중파동 또는 대파동'은 안 된다.
    막음: 결론 방향(final.dir, 브리핑은 view 첫머리)이 롱·숏이 아니면 막는다(사용자 결정 2027-01-02 '관점 필수'). 최근 5번 중 관점이 나온 횟수도 보여 준다.
    막음: 파동 위치(final.count, 브리핑은 count)가 없거나 1·2·3파, 틀리는 가격, 2파의 몇 번째·모양이 빠지면 막는다(사용자 지시 2027-01-02, ANALYSIS.md 3-0-2).
+   막음: 말하는 방식(ANALYSIS.md). '확신도 낮음' 문구, '관점 폐기' 문장 없음, 손절 라인과 1순위 셋업 손절 불일치.
    경고: B5(4H 중파동 반대 패턴 성립 = 4H 대파동 힘의 소멸), B6(2D 중파동이 반대이고 20이평 미도달). 과거 시험에서 피한다고 나아지지 않아 막지 않고, 셋업에 값으로 적게 한다. */
 const fs = require('fs'), W = require('../wet-engine.js'), H = 36e5;
 const isL = s => /^롱/.test(s.dir);
@@ -49,6 +50,10 @@ if (require.main === module) (async () => {
         else if (!only) console.log(`[통과] #${i + 1} ${s.name}`);
         if (g) for (const w of [...g.block.map(y => y + ' → 지금은 진입 불가, 돌아선 뒤에만'), ...g.warn]) console.log(`   맞서는 힘 ${w}`); });
       const ct = j.final ? j.final.count : j.count, cb = !Array.isArray(ct) || !ct.length ? '칸이 없습니다' : ct.some(x => !x.tf || !/상승|하락/.test(x.dir) || ![1, 2, 3].includes(x.wave) || !isFinite(x.wrong) || typeof x.wrong !== 'number') ? 'tf·방향·1~3파·틀리는 가격(숫자) 중 빠진 것이 있습니다' : ct.some(x => x.wave === 2 && (!x.leg || !x.shape)) ? '2파의 몇 번째(leg)와 모양(shape)이 빠졌습니다' : ''; if (cb) { bad++; console.log(`[막음] ${file} 파동 위치: ${cb} (ANALYSIS.md 3-0-2)`); }
+      const pub = JSON.stringify(j, (k, x) => k === 'conf' ? undefined : x), say = (j.final ? j.final.text : j.invalid) || ''; // 말하는 방식(사용자 지시 2027-01-02)
+      if (/확신도[^.'"]{0,15}낮/.test(pub) || list.some(s => /^낮음/.test(s.prob || '')) || /^낮음/.test(j.confidence || '')) { bad++; console.log(`[막음] ${file} 말투: '확신도 낮음' 대신 손절 라인과 맞은 조건 수를 씁니다(등급은 conf 에만)`); }
+      if (!/관점\s*폐기/.test(say)) { bad++; console.log(`[막음] ${file} 말투: '손절 라인 ○○을 넘으면 관점 폐기' 문장이 없습니다`); }
+      if (j.final) { const top = list.find(s => s.dir === j.final.dir); if (!top || +top.sl !== +j.final.invalid) { bad++; console.log(`[막음] ${file} 손절 라인 ${j.final.invalid} 이 1순위 ${j.final.dir} 셋업 손절 ${top && top.sl} 과 다릅니다`); } }
       const v = j.final ? j.final.dir : j.view; if (!/^(롱|숏)/.test(v || '')) { bad++; console.log(`[막음] ${file} 결론 '${String(v).slice(0, 20)}': 롱 또는 숏 관점이 있어야 합니다(관점 필수)`); }
       if (F) console.log('   값: ' + judge(F, true).val);
     }

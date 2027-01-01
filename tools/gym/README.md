@@ -59,3 +59,4 @@
 - `flow-bt.py` 조합 찾기 → `flow-check.py` 다른 TF·SOL 재확인 → `flow-final.py` 손절·익절·한 건씩·해마다·미래 정보 검사·작은 차트 거르기. 결과 `data/bt/flow.json`.
 - 시세는 `SYM=ETHUSDT fetch.js`, SOL 은 FROM 을 2020-08-11T06:00Z 로 바꿔 받습니다.
 - `python3 conf-bt.py BTC <btc5m.bin> <btc.pkl>`(자산마다) 뒤 `python3 conf-bt.py sum data/bt/conf.json <pkl...>` : 확신도 두 조건을 다른 코드로 재확인하고 10분 진입에도 통하는지 시험. 4H~1D 확정 진입에는 통하고, 10분 진입은 BTC 2023-11 이후가 0 이하라 올리는 데 쓰지 않습니다.
+- `ladder-bt.py` 10분 대파동 힘이 1H·4H로 번진 비율과 단계별 성적(`data/bt/ladder.json`), `predict-bt.py` 대파동 두 번째 바닥·봉우리가 형성 중일 때 작은 파동의 꺾임으로 미리 들어간 성적과 확정 뒤 진입 비교(`data/bt/predict.json`).

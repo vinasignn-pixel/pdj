@@ -53,4 +53,19 @@ async function small(now, L, px) {
   const all = (await Promise.all(SMALL.map(async tf => scan(W.analyzeTF(await klines(tf, now), tf), 120, px, (t, w) => t !== '60' || w === 'mid')))).flat();
   return all.filter(f => f.L === L).sort((a, b) => a.t - b.t).map(f => ({ ...say(f), alive: f.alive, broken: f.broken }));
 }
-module.exports = { flow, flow6, small, TFS, WAVE, WATCH, forceAt, scan, klines, forces };
+/* 확정 전에 따라가기(tools/gym/predict-bt.py 와 같은 정의, data/bt/predict.json): 대파동이 첫 바닥 뒤 다시 내려오는 중(%K<=%D, 첫 바닥 -3 이상)인데 같은 차트 중파동이 먼저 쌍바닥으로 돌아선 첫 봉. 천장은 거울 */
+function formingAt(A, i, L) {
+  const S = L ? 1 : -1, K = w => j => S * A.st[w].k[j], D = w => j => S * A.st[w].d[j], dn = (w, j) => K(w)(j) <= D(w)(j), B = K('big');
+  const start = (w, j) => { while (j > 60 && dn(w, j - 1)) j--; return j; }, prev = (w, x) => { let e = x - 1; while (e > 60 && !dn(w, e)) e--; return [start(w, e), e]; };
+  const low = (f, a, b) => { let m = Infinity; for (let j = a; j <= b; j++) m = Math.min(m, f(j)); return m; }, px = j => S * (L ? A.b[j].l : A.b[j].h);
+  if (i < 260 || !dn('big', i)) return null; const x = start('big', i), [a, b] = prev('big', x), k0 = low(B, a, b);
+  const trig = j => { if (dn('mid', j) || !dn('mid', j - 1)) return false; const y = start('mid', j - 1), [c, d] = prev('mid', y); return low(K('mid'), y, j) >= low(K('mid'), c, d) - 3 && low(B, x, j) >= k0 - 3; };
+  if (!trig(i)) return null; for (let j = x; j < i; j++) if (trig(j)) return null;
+  const r = v => r1(S * v), T = A.b[i].t + W.MS[A.tf];
+  return { dir: L ? '상승' : '하락', nm: `${W.NAME[A.tf]} 대파동 ${L ? '쌍바닥' : '쌍봉'} 형성 중`, tf: A.tf, first: r(k0), now: r(low(B, x, i)), hot: S > 0 ? k0 < 20 : -k0 > 80, k: r1(A.st.big.k[i]), d: r1(A.st.big.d[i]), mk: r1(A.st.mid.k[i]), md: r1(A.st.mid.d[i]), close: A.c[i], stop: S * Math.min(low(px, a, b), low(px, x, i)), flow: flow(A, i), t: T, id: ['form', A.tf, L ? 'L' : 'S', A.b[x].t].join('|') };
+}
+const FORM = ['60', '120', '240', '360', '720', 'D'];
+async function forming(now, since) { const o = []; await Promise.all(FORM.map(async tf => { const A = W.analyzeTF(await klines(tf, now), tf); for (let i = A.n - 1; i > 260 && A.b[i].t + W.MS[tf] > since; i--) for (const L of [true, false]) { const f = formingAt(A, i, L); if (f) o.push(f); } })); return o.sort((a, b) => W.MS[b.tf] - W.MS[a.tf]); }
+/* 10분 힘이 어디까지 번졌나: 10분 대파동의 짝은 1H 소파동, 1H 대파동의 짝은 4H 소파동(책 PDF p.118). 마감된 봉의 %K>%D 를 상승으로 본다 */
+async function ladder(now) { const o = {}; for (const [tf, ws] of [['10', ['mid', 'big']], ['60', ['small', 'mid', 'big']], ['240', ['small', 'mid', 'big']]]) { const A = W.analyzeTF(await klines(tf, now), tf), i = A.n - 1; for (const w of ws) { const k = A.st[w].k[i], d = A.st[w].d[i]; o[W.NAME[tf] + { small: '소', mid: '중', big: '대' }[w]] = `${k > d ? '상승' : '하락'} ${r1(k)}/${r1(d)}`; } } return o; }
+module.exports = { formingAt, forming, ladder, flow, flow6, small, TFS, WAVE, WATCH, forceAt, scan, klines, forces };

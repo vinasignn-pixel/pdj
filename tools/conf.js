@@ -1,6 +1,6 @@
 /* 확신도 조건 n/2. 마감된 봉만 쓴다.  NODE_USE_ENV_PROXY=1 node tools/conf.js [BTCUSDT] [2027-01-01T12:00Z]
    ① 6H 60·120이평이 3봉 전보다 둘 다 위(롱)/둘 다 아래(숏)  ② 그 TF 최근 8봉 안 마지막 장대봉(몸통 ≥ 앞 봉까지의 ATR14 × 1.5, 거래량 ≥ 직전 20봉 중앙값 × 2)의 방향
-   10분 신호로 들어가는 셋업은 4H~12H 장대봉 가운데 가장 최근 것을 쓴다. 성적은 rules.json U5, data/bt/conf.json */
+   10분 신호로 들어가는 셋업은 4H~12H 장대봉 가운데 가장 최근 것을 쓴다. 성적은 rules.json U6, data/bt/conf.json */
 const H = 36e5, med = a => { a = [...a].sort((x, y) => x - y); const m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; };
 const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
 function slope(b) { const c = b.map(x => x.c), d = p => avg(c.slice(-p)) - avg(c.slice(-p - 3, -3)), x = d(60), y = d(120); return { d60: x, d120: y, s: x > 0 && y > 0 ? 1 : x < 0 && y < 0 ? -1 : 0 }; }

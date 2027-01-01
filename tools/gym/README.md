@@ -58,3 +58,4 @@
 ## 이평선 × 스토캐스틱 흐름 (2027-01-02)
 - `flow-bt.py` 조합 찾기 → `flow-check.py` 다른 TF·SOL 재확인 → `flow-final.py` 손절·익절·한 건씩·해마다·미래 정보 검사·작은 차트 거르기. 결과 `data/bt/flow.json`.
 - 시세는 `SYM=ETHUSDT fetch.js`, SOL 은 FROM 을 2020-08-11T06:00Z 로 바꿔 받습니다.
+- `python3 conf-bt.py BTC <btc5m.bin> <btc.pkl>`(자산마다) 뒤 `python3 conf-bt.py sum data/bt/conf.json <pkl...>` : 확신도 두 조건을 다른 코드로 재확인하고 10분 진입에도 통하는지 시험. 4H~1D 확정 진입에는 통하고, 10분 진입은 BTC 2023-11 이후가 0 이하라 올리는 데 쓰지 않습니다.

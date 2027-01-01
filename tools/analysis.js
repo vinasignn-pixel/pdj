@@ -1,6 +1,6 @@
 /* BTC 차트분석 초안: TF 사다리 1M → 1W → 3D → 2D → 1D → 12H → 8H → 6H → 4H → 3H → 2H → 1H → 30분 → 15분 → 10분 → 5분(사용자 지시 2026-12-20, 2027-01-01 에 1M·8H·3H·15분·5분 추가) 마감봉으로
    대·중·소파동의 쌍바닥·쓰리바닥·쌍봉·쓰리봉 형성 가능성과 최소 도달범위(익절가), 파동 짝(ladder), 기준 차트 후보(baseCandidates)를
-   계산해 data/analysis/draft.json 에 저장한다. 6시간봉 마감마다 GitHub Actions에서 돌고, 예약 작업 "BTC 6시간봉 차트분석"이
+   계산해 data/analysis/draft.json 에 저장한다. 3시간마다 GitHub Actions에서 돌고, 예약 작업 "BTC 3시간 차트분석"이
    이 초안으로 복기·관점·최종 결론·셋업을 써서 data/analysis/<날짜>-<HH>.json 으로 올린다(tools/ANALYSIS.md). */
 const fs = require('fs');
 const path = require('path');

@@ -48,7 +48,7 @@ function render(d){const box=document.getElementById('anBody');if(!box)return;ki
  (d.tfs||[]).forEach((t,i)=>{if(t.bars&&t.bars.length)chart(document.getElementById('anC'+i),t,t.path||(t.autoPath&&t.autoPath.pts),t.hl)});
  const ft=(d.tfs||[]).find(t=>t.tf===fin.tf)||(d.tfs||[])[1];if(ft)chart(document.getElementById('anF'),ft,fin.path||ft.path,fin.hl||(fin.path?null:ft.hl))}
 async function open(){const sel=document.getElementById('anDate'),box=document.getElementById('anBody');if(!box)return;
- try{if(!IDX)IDX=await j('data/analysis/index.json')}catch(x){box.innerHTML='<p class="mut">첫 분석은 다음 6시간봉 마감(03·09·15·21시) 뒤에 올라옵니다.</p>';return}
+ try{if(!IDX)IDX=await j('data/analysis/index.json')}catch(x){box.innerHTML='<p class="mut">첫 분석은 다음 3시간 회차 뒤에 올라옵니다.</p>';return}
  if(!IDX.length){box.innerHTML='<p class="mut">아직 올라온 분석이 없습니다.</p>';return}
  if(sel&&!sel.options.length){sel.innerHTML=IDX.map(x=>`<option value="${e(x.file)}">${e(x.date)}${x.dir?' · '+e(x.dir):''}</option>`).join('');sel.onchange=()=>load(sel.value)}
  if(!CUR)load(IDX[0].file)}

@@ -4,7 +4,7 @@
 > 1. 시작하자마자 기준 시각 `ASOF` = 지금 UTC 시각을 분 단위로 내림(예 `2026-12-20T06:15:00Z`)으로 정하고, 이미 있는 초안·스냅샷이 최근이어도 **반드시 새로** 만듭니다:
 >    `gh api -X POST repos/vinasignn-pixel/pdj/actions/workflows/btc-analysis.yml/dispatches -f ref=main -f "inputs[asof]=$ASOF"` (브리핑은 `btc-snapshot.yml` 도 같은 `ASOF` 로 함께).
 > 2. 20초 간격으로 `git pull` 하며 `data/analysis/draft.json`(브리핑은 `data/btc-snapshot.json` 도)의 `asOf` 가 `ASOF` 와 같아질 때까지 기다립니다(최대 8분). 끝내 안 되면 작성하지 말고 실패 이유만 보고합니다(옛 초안으로 쓰지 않음).
-> 3. 초안의 모든 TF 마지막 봉은 기준 시각까지의 **진행 중 봉**(`partial: true`)이라 11개 TF가 모두 같은 기준 가격(`refPrice` = `price`)으로 끝납니다. `priceCheck` 의 `same` 이 모두 true인지 확인하고, 아니면 그 TF를 '시세 불일치'로 적습니다.
+> 3. 초안의 모든 TF 마지막 봉은 기준 시각까지의 **진행 중 봉**(`partial: true`)이라 모든 TF가 같은 기준 가격(`refPrice` = `price`)으로 끝납니다. `priceCheck` 의 `same` 이 모두 true인지 확인하고, 아니면 그 TF를 '시세 불일치'로 적습니다.
 >    진행 중 봉의 이평·스토캐스틱(`kd`)은 기준 시각 값이고 봉 마감 전이라 바뀔 수 있습니다. 직전 마감봉 값은 `kdClosed` 입니다. 마감 전 봉으로 판정한 패턴은 '형성 중'이라고 쓰고, 확정은 봉 마감 뒤에만 씁니다.
 > 4. 저장 파일에 `asOf`·`asOfKST`·`price`(= 초안 `refPrice`)를 넣고, 글에서 '현재가'·'지금 가격'은 이 기준 가격 하나만 씁니다(TF마다 다른 종가를 현재가로 쓰지 않음). 보고에도 "기준 시각 ○○:○○ KST · 기준 가격 ○○" 를 첫 줄에 적습니다.
 
@@ -16,7 +16,7 @@
 > - 모든 `plans` 항목에 `lv` 를 넣고, 순서 조건이 있으면 `after: {px, side: "아래"|"위"}` 를 넣습니다. 커밋에 `data/analysis` 도 포함합니다.
 > - **힘에 맞선 진입 막기(2026-12-31)**: `plans` 의 `trigger` 도 ANALYSIS.md 3-2의 같은 항목을 따르고, 커밋 전에 `NODE_USE_ENV_PROXY=1 node tools/guard.js data/briefing.json` 으로 `막힌 셋업 없음` 을 확인합니다. `맞서는 힘` 은 `note` 에 값으로 적습니다.
 
-> **우선 규칙(사용자 지시 2026-12-20, 모든 분석에 적용)**: 예약 작업 지시문에 다른 TF 목록이 적혀 있어도 이 문서가 우선합니다. TF는 반드시 **1W → 3D → 2D → 1D → 12H → 6H → 4H → 2H → 1H → 30분 → 10분** 사다리로 보고(스냅샷 `tfs`·`link`, 초안 `data/analysis/draft.json` 의 `tfs`·`ladder`·`baseCandidates`·`mixedTFs`), 혼조 TF를 빼고 **명확한 파동의 힘이 보이는 TF를 기준 차트**로 잡아 그 위아래 한 단계로 결론·셋업을 냅니다. 어제 브리핑 복기는 tools/ANALYSIS.md 2장의 다섯 칸(예측·실제·판정·원인(원문 쪽수)·재발 방지 규칙)으로 `review` 에 쓰고, 재발 방지 규칙은 data/analysis/lessons.md 에도 추가합니다. 기준은 「파동에너지 이론의 모든것」 원문입니다.
+> **우선 규칙(사용자 지시 2026-12-20, 모든 분석에 적용)**: 예약 작업 지시문에 다른 TF 목록이 적혀 있어도 이 문서가 우선합니다. TF는 반드시 **1M → 1W → 3D → 2D → 1D → 12H → 8H → 6H → 4H → 3H → 2H → 1H → 30분 → 15분 → 10분 → 5분** 사다리로 보고(1M·8H·3H·15분·5분은 2027-01-01 추가로 초안에만 있고 스냅샷에는 없음. 스냅샷 `tfs`·`link`, 초안 `data/analysis/draft.json` 의 `tfs`·`ladder`·`baseCandidates`·`mixedTFs`), 혼조 TF를 빼고 **명확한 파동의 힘이 보이는 TF를 기준 차트**로 잡아 그 위아래 한 단계로 결론·셋업을 냅니다. 어제 브리핑 복기는 tools/ANALYSIS.md 2장의 다섯 칸(예측·실제·판정·원인(원문 쪽수)·재발 방지 규칙)으로 `review` 에 쓰고, 재발 방지 규칙은 data/analysis/lessons.md 에도 추가합니다. 기준은 「파동에너지 이론의 모든것」 원문입니다.
 
 1. 맨 위 '기준 시각 규칙'대로 이번 실행 시각(`ASOF`)으로 스냅샷과 초안을 **둘 다 새로** 만들고, 두 파일의 `asOf` 가 `ASOF` 와 같아질 때까지 기다린다(createdAt 2시간 규칙은 쓰지 않음).
 2. 스냅샷(시간봉별 이평 배열·기울기·이격도, 스토캐스틱 소·중·대 K/D·과매수/과매도·바닥/천장 패턴, 최근 캔들)을

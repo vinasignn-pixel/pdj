@@ -46,6 +46,7 @@
 ## 타임프레임 연계 전체 시험 (2027-01-01)
 
 12. `GYM_DATA=<심볼5m.bin> node tools/gym/link-bt.js run <out.json>` 을 세 심볼로 돌린 뒤 `sum <btc> <eth> <sol> data/bt/link.json`, `SAVE=data/bt/link-sens.json TAG=<이름> … pool <btc> <eth> <sol>` : 근원 → 안쪽 파동 → 위 차트 → 2파 뒤 아래 차트 타점 → 도달 이평 → 소멸을 한 단계씩 더한 성적(A0~A6), 위 차트 힘과 반대(N5), 그 힘이 살아 있는 아무 때나(K5), '작은 파동은 큰 파동을 따라가나'(follow).
+13. `GYM_DATA=<btc5m.bin> node tools/gym/inflect-bt.js data/bt/inflect.json` : 힘 확정에 이평 변곡(5-20, 20-60, 기울기 일치)과 1H 방향을 더했을 때의 방향 적중과 뒤집힘 비율. 적중은 어느 조건에서도 절반이고 뒤집힘만 줄어듭니다.
 - 원문에 숫자가 없어 해석한 값은 파일 머리의 INTERP 에 있습니다. 민감도는 `STRICT=1|0`, `MIX`, `LIFE`, `GAP`, `PAD` 로 돌립니다.
 - 데이터를 2022-06 에서 잘라 다시 돌려 앞선 거래 6,299건이 똑같음을 확인했습니다(1H~12H).
 

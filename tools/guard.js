@@ -3,6 +3,7 @@
              NODE_USE_ENV_PROXY=1 node tools/guard.js --at 숏 2026-12-30T14:50Z                          신호 시각에 들어가도 되는지(체결 기록 전)
              node tools/guard.js --text <파일...>                                                       시세 없이 문구만
    막음(종료 코드 1): U4. 10분 신호로 들어가는 셋업은 '1H 대파동이 매매 방향'이 필수 조건이어야 한다. '1H 중파동 또는 대파동'은 안 된다.
+   막음: 결론 방향(final.dir, 브리핑은 view 첫머리)이 롱·숏이 아니면 막는다(사용자 결정 2027-01-02 '관점 필수'). 최근 5번 중 관점이 나온 횟수도 보여 준다.
    경고: B5(4H 중파동 반대 패턴 성립 = 4H 대파동 힘의 소멸), B6(2D 중파동이 반대이고 20이평 미도달). 과거 시험에서 피한다고 나아지지 않아 막지 않고, 셋업에 값으로 적게 한다. */
 const fs = require('fs'), W = require('../wet-engine.js'), H = 36e5;
 const isL = s => /^롱/.test(s.dir);
@@ -46,9 +47,11 @@ if (require.main === module) (async () => {
         if (x) console.log(`[막음] ${file} #${i + 1} ${s.name}: ${x} (U4)`);
         else if (!only) console.log(`[통과] #${i + 1} ${s.name}`);
         if (g) for (const w of [...g.block.map(y => y + ' → 지금은 진입 불가, 돌아선 뒤에만'), ...g.warn]) console.log(`   맞서는 힘 ${w}`); });
+      const v = j.final ? j.final.dir : j.view; if (!/^(롱|숏)/.test(v || '')) { bad++; console.log(`[막음] ${file} 결론 '${String(v).slice(0, 20)}': 롱 또는 숏 관점이 있어야 합니다(관점 필수)`); }
       if (F) console.log('   값: ' + judge(F, true).val);
     }
-    console.log(bad ? `막힌 셋업 ${bad}개. 고친 뒤 다시 돌리십시오` : '막힌 셋업 없음');
+    try { const q = JSON.parse(fs.readFileSync(require('path').join(__dirname, '../data/analysis/index.json'), 'utf8')).slice(0, 5); console.log(`최근 분석 ${q.length}번 중 관점 ${q.filter(x => /^(롱|숏)/.test(x.dir || '')).length}번(최소 4번)`); } catch (e) {}
+    console.log(bad ? `막힌 항목 ${bad}개. 고친 뒤 다시 돌리십시오` : '막힌 셋업 없음');
   }
   process.exit(bad ? 1 : 0);
 })().catch(e => { console.error('점검 실패:', e.message); process.exit(2); });

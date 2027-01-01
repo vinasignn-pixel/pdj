@@ -304,7 +304,7 @@ function forecast(M,tf){const A=M[tf];if(!A||A.n<300||!FC.p2[tf])return null;con
 /* ───── 시장 국면 · 매물대 구간 (사용자 실전 원칙) ─────
  국면: 축적(상승 전 바닥권 횡보) · 재축적(상승 뒤 짧은 횡보) · 분배(상승 뒤 고점권 횡보) · 하락 단계(분배 이후 하락) + 추세 진행 중(상승).
  국면별 전략: 축적=박스권 매매, 재축적=돌파 매매, 분배=박스권·숏, 하락=반등 숏, 상승=눌림 롱. */
-const PHASE_ST={'축적':'박스권 매매 — 구간 하단 지지 확인 롱, 상단 저항 익절','재축적':'돌파 매매 — 박스 상단 돌파·지지 전환 확인 후 롱','분배':'박스권·숏 — 상단 저항 숏, 하단 이탈 시 추가 숏','하락 단계':'반등 숏 — 저항 구간까지 반등에서 숏, 롱은 짧게','하락 중 횡보':'반등 숏 우선 — 박스 상단 숏, 하단 이탈 추격 금지','상승 추세':'눌림 롱 — 지지 구간까지 눌림에서 롱','전환 중':'관망·짧게 — 국면이 정해질 때까지 구간 양끝만'};
+const PHASE_ST={'축적':'박스권 매매 — 구간 하단 지지 확인 롱, 상단 저항 익절','재축적':'돌파 매매 — 박스 상단 돌파·지지 전환 확인 후 롱','분배':'박스권·숏 — 상단 저항 숏, 하단 이탈 시 추가 숏','하락 단계':'반등 숏 — 저항 구간까지 반등에서 숏, 롱은 짧게','하락 중 횡보':'반등 숏 우선 — 박스 상단 숏, 하단 이탈 추격 금지','상승 추세':'눌림 롱 — 지지 구간까지 눌림에서 롱','전환 중':'짧게 — 국면이 정해질 때까지 구간 양끝만'};
 function phaseAt(A,i){if(!A||i<250)return null;const b=A.b,c=A.c,at=A.atr[i];if(!isFinite(at)||!at)return null;
  let hi=-Infinity,lo=Infinity;for(let j=i-39;j<=i;j++){if(b[j].h>hi)hi=b[j].h;if(b[j].l<lo)lo=b[j].l}
  let H=-Infinity,L=Infinity;for(let j=i-249;j<=i;j++){if(b[j].h>H)H=b[j].h;if(b[j].l<L)L=b[j].l}
@@ -496,7 +496,7 @@ function tfLink(M){const LAD=LINK_TF.filter(t=>M[t]);const R={};for(const tf of 
  let C=[];for(const tf of LAD){const A=M[tf],ar=arrangement(A,A.n-1);if(ar.up<3&&ar.dn<3){skip.push(NAME[tf]);continue}C=C.concat(originsAt(A,tf).map(o=>({...o,ar})))}
  C.sort((a,b)=>rk[b.tf]-rk[a.tf]||wk[b.w]-wk[a.w]||(b.div-a.div)||(a.age-b.age));const O=C[0];
  if(skip.length)steps.push(`배열 혼조라 근원 분석에서 뺀 TF: ${skip.join('·')}`);
- if(!O){steps.unshift(`힘의 근원: ${LAD.map(t=>NAME[t]||t).join('·')} 어디에도 깔끔한 쌍바닥·쌍봉·다이버전스가 없습니다`);return{rows,dir:0,state:'none',head:'힘의 근원이 뚜렷하지 않음 — 진입 금지(관망)',steps,rel:''}}
+ if(!O){steps.unshift(`힘의 근원: ${LAD.map(t=>NAME[t]||t).join('·')} 어디에도 깔끔한 쌍바닥·쌍봉·다이버전스가 없습니다`);return{rows,dir:0,state:'none',head:'힘의 근원이 뚜렷하지 않음 — 진입 대기',steps,rel:''}}
  rows.forEach(r=>{r.role=r.tf===O.tf?'기준 차트(힘의 근원)':rk[r.tf]>rk[O.tf]?'위 차트':'아래 차트'});
  const L=O.L,A=M[O.tf],i=A.n-1,nm=NAME[O.tf],up=L?'상승':'하락';
  steps.unshift(`힘의 근원: ${nm} ${WNM[O.w]} ${O.name}${O.div?'·다이버전스':''} (${O.open?'형성 중':O.age+'봉 전 확정'}) → ${up} 힘 · 기준 차트 ${nm} (${O.ar.txt})`);

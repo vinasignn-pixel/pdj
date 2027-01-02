@@ -6,6 +6,7 @@
    막음: 결론 방향(final.dir, 브리핑은 view 첫머리)이 롱·숏이 아니면 막는다(사용자 결정 2027-01-02 '관점 필수'). 최근 5번 중 관점이 나온 횟수도 보여 준다.
    막음: 파동 위치(final.count, 브리핑은 count)가 없거나 1·2·3파, 틀리는 가격, 2파의 몇 번째·모양이 빠지면 막는다(사용자 지시 2027-01-02, ANALYSIS.md 3-0-2).
    막음: 말하는 방식(ANALYSIS.md). '확신도 낮음' 문구, '관점 폐기' 문장 없음, 손절 라인과 1순위 셋업 손절 불일치.
+   막음: 30분 이평 타점·손절 간격(사용자 결정 2027-01-03, ANALYSIS.md 3-2, tools/entry.js). 새 셋업은 swing(직전 1H 고점·저점)에서 1H 평균폭 절반 이상 띄운 sl 이어야 하고, 메인 방향에 ma 셋업이 하나 있어야 한다.
    경고: B5(4H 중파동 반대 패턴 성립 = 4H 대파동 힘의 소멸), B6(2D 중파동이 반대이고 20이평 미도달). 과거 시험에서 피한다고 나아지지 않아 막지 않고, 셋업에 값으로 적게 한다. */
 const F0 = require('./force.js'), fs = require('fs'), W = require('../wet-engine.js'), H = 36e5;
 const isL = s => /^롱/.test(s.dir);
@@ -68,6 +69,18 @@ if (require.main === module) (async () => {
         const zn = s => { const z = s.lv && Array.isArray(s.lv.entry) ? s.lv.entry : (String(s.zone || s.entry || '').match(/\d[\d,]*(?:\.\d+)?/g) || []).map(x => +x.replace(/,/g, '')); return z.length ? [Math.min(...z), Math.max(...z)] : null; }, af = s => SC.afterOf(s);
         for (const s of list) { if (/진행 중\)/.test(s.name || '')) continue; if (!SC.fits(mv, isL(s), af(s))) say2(`'${s.name}'은 반대 방향인데 폐기 가격 ${mv.invalid} 뒤의 계획이 아닙니다(after 를 넣거나 빼십시오)`); }
         const lv = list.filter(s => !/진행 중\)/.test(s.name || '')); for (const a1 of lv.filter(isL)) for (const b1 of lv.filter(s => !isL(s))) { const p = zn(a1), q = zn(b1); if (p && q && p[0] <= q[1] && q[0] <= p[1] && !af(a1) && !af(b1)) say2(`'${a1.name}'과 '${b1.name}'이 같은 가격대입니다`); }
+      }
+      if (F && Date.parse(j.createdAt || j.updatedAt) >= Date.parse('2027-01-02T16:30:00Z')) { /* 30분 이평 타점·손절 간격 */
+        const E = require('./entry.js'), T0 = Date.parse(j.asOf || j.createdAt || j.updatedAt), L0 = /^롱/.test(String(j.final ? j.final.dir : j.view)), lv = await E.levels(T0, L0), say3 = m => { bad++; console.log(`[막음] ${file} ${m}`); };
+        const self = Date.parse(j.createdAt || j.updatedAt), old = SC.collect().filter(x => x.T < self - 6e4), live = list.filter(s => !/진행 중\)/.test(s.name || '')), slOf = s => s.lv && s.lv.sl ? +s.lv.sl : +String(s.sl).replace(/,/g, '').match(/\d+(\.\d+)?/)[0];
+        for (const s of live) { const L = isL(s), sl = slOf(s); if (s.limit || old.some(x => x.L === L && +x.sl === sl)) continue; /* 이미 안내한 손절은 옮기지 않는다. limit 은 pullback.js 가 1 ATR 띄움 */
+          if (!isFinite(s.swing)) say3(`'${s.name}': swing(손절 기준이 된 직전 1H 고점·저점 숫자)이 없습니다`);
+          else if ((L ? s.swing - sl : sl - s.swing) < E.GAP * lv.atr1H - 2) say3(`'${s.name}': 손절 ${sl}이 직전 고점·저점 ${s.swing}에서 ${Math.round(Math.abs(sl - s.swing))}만 떨어졌습니다. 1H 평균폭 절반 ${Math.round(E.GAP * lv.atr1H)} 이상 띄우십시오`); }
+        const mine = live.filter(s => isL(s) === L0 && s.ma);
+        if (lv.list.length && !mine.length && !(j.noMa && j.noMa.length > 10)) say3("30분 이평 타점(ma) 셋업이 없습니다. tools/entry.js 를 돌려 넣거나, 손익비 1 이상인 자리가 없으면 noMa 에 이유를 적으십시오");
+        for (const s of mine) { const m = s.ma; if (![10, 20, 40, 60, 120].includes(m.p) || !isFinite(m.px) || !m.reach || !isFinite(m.reach.h24) || !m.fib) say3(`'${s.name}': ma 에 p·px·reach{h3,h6,h24}·fib 가 모두 있어야 합니다`);
+          const x = lv.list.find(y => y.p === m.p); if (x && Math.abs(x.px - m.px) > .5 * lv.atr1H) say3(`'${s.name}': 30분 ${m.p}이평은 ${x.px}인데 ${m.px}로 적혀 있습니다`);
+          const why = judge(F, L0).gate; if (why && !/준비/.test(s.name + s.trigger)) say3(`'${s.name}': 큰 차트 반대(${why})라 '준비'로만 냅니다`); }
       }
       const v = j.final ? j.final.dir : j.view; if (!/^(롱|숏)/.test(v || '')) { bad++; console.log(`[막음] ${file} 결론 '${String(v).slice(0, 20)}': 롱 또는 숏 관점이 있어야 합니다(관점 필수)`); }
       if (F) console.log('   값: ' + judge(F, true).val);

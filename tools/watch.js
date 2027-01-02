@@ -38,6 +38,7 @@ function check(M, A, P, s, now, G = () => null) {
   const t = S.touch(M, s);
   if (t.cancel) return { ...o, state: t.cancel === '구간 미도달' || t.cancel === '순서 조건 미충족' ? '대기' : '취소', why: t.cancel, ev };
   const tt = M[t.k].t; ev.push({ type: '구간 도달', t: tt + M1, px: t.px }); o.state = '구간 안 신호 대기';
+  if (s.ma) { const why = G(tt + M1, L, s.need1H); o.ma = s.ma; if (why) ev.push({ type: READY, t: tt + M1, px: t.px, why }); } /* 30분 이평 타점: 닿으면 바로 자리. 큰 차트가 반대면 '준비' */
   const dead = M.slice(t.k).find(b => g * ((L ? b.l : b.h) - s.sl) <= 0), lim = dead ? dead.t : Infinity;
   const f = forming(A, L); if (f && f.t > tt && f.t <= lim && f.t <= now) {
     const fp = M[S.at(M, f.t) - 1].c, rr = (s.tp1 - fp) / (fp - s.sl);

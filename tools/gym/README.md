@@ -62,3 +62,5 @@
 - `ladder-bt.py` 10분 대파동 힘이 1H·4H로 번진 비율과 단계별 성적(`data/bt/ladder.json`), `predict-bt.py` 대파동 두 번째 바닥·봉우리가 형성 중일 때 작은 파동의 꺾임으로 미리 들어간 성적과 확정 뒤 진입 비교(`data/bt/predict.json`).
 - `turnband-bt.py` 5-20이평 변곡의 두 번째 바닥이 20이평에서 벗어나는 폭과 허용 폭별 성적(`data/bt/turnband.json`), `turnband-alert.js` 작은 차트 알림의 변곡 조건 허용 폭 비교(`data/bt/turnband-alert.json`).
 - `gather-bt.js` 단기 차트(10분·30분·1H 중)에 힘이 모이는 단계와 확정 단계의 하루 횟수·완성 비율·방향 적중(`data/bt/gather.json`).
+
+- `python3 tools/gym/ma-entry-bt.py <BTC|ETH|SOL> <10m|15m|30m|1H|2H|4H> <5m.bin> <out.pkl>` : 단기 차트 이평 타점(2027-01-03). 결과 `data/bt/ma-entry.json`

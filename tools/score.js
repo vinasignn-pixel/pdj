@@ -42,7 +42,7 @@ function collect() {
       let e = nums(p.entry); if (!L && /이탈 뒤|돌파 뒤/.test(p.entry)) e = e.slice(1);
       const z = (L ? L.entry : e).slice(0, 2);
       return { name: p.name, dir: long ? '롱' : '숏', zone: z.join('~'), entry: long ? Math.max(...z) : Math.min(...z),
-        sl: L ? L.sl : nums(p.sl)[0], tp1: L ? L.tp1 : nums(p.tp1)[0], tp2: L ? L.tp2 : nums(p.tp2)[0], after: p.after, early: p.early };
+        sl: L ? L.sl : nums(p.sl)[0], tp1: L ? L.tp1 : nums(p.tp1)[0], tp2: L ? L.tp2 : nums(p.tp2)[0], after: p.after, early: p.early, ma: p.ma };
     }) });
   }
   for (const b of EX.batches) B.push({ src: b.src, id: b.id, T: Date.parse(b.at), until: b.until && Date.parse(b.until), list: b.setups });
@@ -56,7 +56,7 @@ function collect() {
       const key = b.id + '#' + (k + 1), z = nums(s.zone);
       if (EX.after[key] !== undefined) s = { ...s, after: EX.after[key] };
       out.push({ key, src: b.src, T: b.T, until, L: s.dir.startsWith('롱'), name: s.name, zone: z.length ? [Math.min(...z), Math.max(...z)] : null,
-        entry: s.entry, sl: s.sl, tp1: s.tp1, tp2: s.tp2 ?? s.tp1, after: afterOf(s), cancelAt: s.cancelAt, early: s.early, need1H: s.need1H });
+        entry: s.entry, sl: s.sl, tp1: s.tp1, tp2: s.tp2 ?? s.tp1, after: afterOf(s), cancelAt: s.cancelAt, early: s.early, need1H: s.need1H, ma: s.ma });
     });
   });
   return out;

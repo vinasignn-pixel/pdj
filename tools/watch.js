@@ -43,11 +43,13 @@ function check(M, A, P, s, now, G = () => null) {
     const fp = M[S.at(M, f.t) - 1].c, rr = (s.tp1 - fp) / (fp - s.sl);
     const why = G(f.t, L, s.need1H); if (rr >= 1) ev.push({ type: why ? READY : '10분 대파동 형성 중', why, t: f.t, px: fp, pat: `${f.a}→${f.b}`, rr: +rr.toFixed(2) }); /* 이미 구간에서 멀어져 손익비가 1 미만이면 알리지 않는다 */
   }
-  if (s.early) for (let i = 1; i < A.n; i++) { /* 선진입 셋업: 구간에 닿은 뒤 10분 중파동이 매매 방향으로 돌아선(%K가 %D를 넘은) 첫 마감. 1H 확정은 기다리지 않는다 */
-    const T = A.b[i].t + M10, { k, d } = A.st.mid; if (T <= tt || T > now || T > lim || T >= s.until || !(g * (k[i] - d[i]) > 0)) continue;
+  let held = false; if (s.early) for (let i = 1; i < A.n; i++) { /* 선진입 셋업: 구간에 닿은 뒤 10분 중파동이 매매 방향으로 돌아선(%K가 %D를 넘은) 첫 마감. 1H 확정은 기다리지 않는다 */
+    const T = A.b[i].t + M10, { k, d } = A.st.mid; if (T <= tt || T > now || T > lim || T >= s.until) continue; if (!(g * (k[i] - d[i]) > 0)) { held = false; continue; }
+    const fresh = g * (k[i - 1] - d[i - 1]) <= 0; /* 새로 돌아선 봉, 또는 돌아선 채 '준비'로 막혀 있다가 풀린 봉만 신호 */
     const e = A.c[i], rr = (s.tp1 - e) / (e - s.sl), why = G(T, L, s.need1H), x = { t: T, px: e, pat: `${k[i].toFixed(1)}/${d[i].toFixed(1)}`, rr: +rr.toFixed(2) }; if (rr < 1) continue;
     /* 큰 차트가 반대면 '준비' 한 번만 알리고, 1H 대파동이 %D 를 넘어 마감해 풀리는 순간까지 계속 본다 */
-    if (why) { if (!ev.some(q => q.type === READY)) ev.push({ type: READY, ...x, why }); continue; }
+    if (why) { held = true; if (fresh && !ev.some(q => q.type === READY)) ev.push({ type: READY, ...x, why }); continue; }
+    if (!fresh && !held) continue;
     ev.push({ type: '선진입 신호(10분 중파동 먼저 돌아섬)', ...x }); break; }
   for (const p of P[L]) {
     if (p.t <= tt || p.t >= s.until || p.t > now || p.t > lim) continue;

@@ -41,17 +41,17 @@ function check(M, A, P, s, now, G = () => null) {
   const dead = M.slice(t.k).find(b => g * ((L ? b.l : b.h) - s.sl) <= 0), lim = dead ? dead.t : Infinity;
   const f = forming(A, L); if (f && f.t > tt && f.t <= lim && f.t <= now) {
     const fp = M[S.at(M, f.t) - 1].c, rr = (s.tp1 - fp) / (fp - s.sl);
-    const why = G(f.t, L); if (rr >= 1) ev.push({ type: why ? READY : '10분 대파동 형성 중', why, t: f.t, px: fp, pat: `${f.a}→${f.b}`, rr: +rr.toFixed(2) }); /* 이미 구간에서 멀어져 손익비가 1 미만이면 알리지 않는다 */
+    const why = G(f.t, L, s.need1H); if (rr >= 1) ev.push({ type: why ? READY : '10분 대파동 형성 중', why, t: f.t, px: fp, pat: `${f.a}→${f.b}`, rr: +rr.toFixed(2) }); /* 이미 구간에서 멀어져 손익비가 1 미만이면 알리지 않는다 */
   }
   if (s.early) for (let i = 1; i < A.n; i++) { /* 선진입 셋업: 구간에 닿은 뒤 10분 중파동이 매매 방향으로 돌아선(%K가 %D를 넘은) 첫 마감. 1H 확정은 기다리지 않는다 */
     const T = A.b[i].t + M10, { k, d } = A.st.mid; if (T <= tt || T > now || T > lim || T >= s.until || !(g * (k[i] - d[i]) > 0)) continue;
-    const e = A.c[i], rr = (s.tp1 - e) / (e - s.sl), why = G(T, L), x = { t: T, px: e, pat: `${k[i].toFixed(1)}/${d[i].toFixed(1)}`, rr: +rr.toFixed(2) }; if (rr < 1) continue;
+    const e = A.c[i], rr = (s.tp1 - e) / (e - s.sl), why = G(T, L, s.need1H), x = { t: T, px: e, pat: `${k[i].toFixed(1)}/${d[i].toFixed(1)}`, rr: +rr.toFixed(2) }; if (rr < 1) continue;
     /* 큰 차트가 반대면 '준비' 한 번만 알리고, 1H 대파동이 %D 를 넘어 마감해 풀리는 순간까지 계속 본다 */
     if (why) { if (!ev.some(q => q.type === READY)) ev.push({ type: READY, ...x, why }); continue; }
     ev.push({ type: '선진입 신호(10분 중파동 먼저 돌아섬)', ...x }); break; }
   for (const p of P[L]) {
     if (p.t <= tt || p.t >= s.until || p.t > now || p.t > lim) continue;
-    const rr = g * (s.tp1 - p.px) / (g * (p.px - s.sl)), why = G(p.t, L);
+    const rr = g * (s.tp1 - p.px) / (g * (p.px - s.sl)), why = G(p.t, L, s.need1H);
     if (why) { if (rr >= 1 && !ev.some(q => q.type === READY)) ev.push({ type: READY, t: p.t, px: p.px, pat: `${p.w} ${p.a}→${p.b}`, rr: +rr.toFixed(2), why }); continue; }
     ev.push({ type: rr >= 1 ? '10분 신호 확정' : '10분 신호(손익비 1 미만)', t: p.t, px: p.px, pat: `${p.w} ${p.a}→${p.b}`, rr: +rr.toFixed(2) });
     if (rr >= 1) o.state = '신호 확정'; /* 1H·4H 조건이 안 맞았을 수 있으니 다음 신호도 계속 본다 */
@@ -63,7 +63,7 @@ function check(M, A, P, s, now, G = () => null) {
 }
 function evaluate(M, list, now) {
   const A = W.analyzeTF(W.resample(M, M10).filter(b => b.t + M10 <= M[M.length - 1].t + M1), '10'), P = { true: S.patterns(A, true), false: S.patterns(A, false) };
-  const fr = tf => W.analyzeTF(W.resample(M, W.MS[tf]).filter(b => b.t + W.MS[tf] <= M[M.length - 1].t + M1), tf), A1 = fr('60'), A4 = fr('240'), G = (T, L) => A1 && A4 ? F.gateAt(A1, A4, T, L) : null;
+  const fr = tf => W.analyzeTF(W.resample(M, W.MS[tf]).filter(b => b.t + W.MS[tf] <= M[M.length - 1].t + M1), tf), A1 = fr('60'), A4 = fr('240'), G = (T, L, n) => A1 && A4 ? F.gateAt(A1, A4, T, L, n) : null; /* n = 셋업의 need1H: 1H 대파동이 반대면 다른 조건과 상관없이 준비 */
   const act = list.filter(s => s.T <= now && now < s.until).sort((a, b) => b.T - a.T), seen = new Set();
   /* 같은 자리(방향·진입·손절)를 다음 분석이 이어 쓰면, 앞 분석에서 이미 닿아 기다리던 상태를 그대로 잇는다 */
   const from = s => { const q = list.filter(x => x.T < s.T && x.until >= s.T && !x.early === !s.early && x.L === s.L && x.entry === s.entry && x.sl === s.sl).sort((a, b) => a.T - b.T)[0];

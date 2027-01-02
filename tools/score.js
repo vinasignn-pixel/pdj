@@ -56,7 +56,7 @@ function collect() {
       const key = b.id + '#' + (k + 1), z = nums(s.zone);
       if (EX.after[key] !== undefined) s = { ...s, after: EX.after[key] };
       out.push({ key, src: b.src, T: b.T, until, L: s.dir.startsWith('롱'), name: s.name, zone: z.length ? [Math.min(...z), Math.max(...z)] : null,
-        entry: s.entry, sl: s.sl, tp1: s.tp1, tp2: s.tp2 ?? s.tp1, after: afterOf(s), cancelAt: s.cancelAt, early: s.early });
+        entry: s.entry, sl: s.sl, tp1: s.tp1, tp2: s.tp2 ?? s.tp1, after: afterOf(s), cancelAt: s.cancelAt, early: s.early, need1H: s.need1H });
     });
   });
   return out;

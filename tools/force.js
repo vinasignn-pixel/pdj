@@ -94,9 +94,9 @@ function earlyOf(A, B, L, since) {
 }
 /* 큰 차트 반대 거르기(사용자 지시 2027-01-03 '같은 실수 반복 금지', 시험 data/bt/early-filter.json): 1H 대파동이 매매 반대쪽이고, 4H 중파동 또는 1H 60·120이평 기울기도 반대이면 진입 자리가 아니라 '준비'.
    풀리는 조건은 1H 대파동이 %D 를 넘어 마감하는 것. 반대 이유 문자열, 통과면 null. T 까지 마감된 봉만 본다 */
-function gateAt(A1, A4, T, L) {
+function gateAt(A1, A4, T, L, only1H = false) {
   const S = L ? 1 : -1, ix = A => { let i = A.n - 1; while (i >= 0 && A.b[i].t + W.MS[A.tf] > T) i--; return i; }, i = ix(A1), j = ix(A4), v = (A, w, q) => [A.st[w].k[q], A.st[w].d[q]], no = ([k, d]) => S * (k - d) <= 0, f = ([k, d]) => r1(k) + '/' + r1(d);
-  const b = v(A1, 'big', i), m = v(A4, 'mid', j), fl = flow(A1, i), sl = fl === (L ? '하락' : '상승'); if (!no(b) || !(no(m) || sl)) return null;
+  const b = v(A1, 'big', i), m = v(A4, 'mid', j), fl = flow(A1, i), sl = fl === (L ? '하락' : '상승'); if (!no(b) || !(only1H || no(m) || sl)) return null;
   return [`1H 대파동 ${f(b)}`, no(m) && `4H 중파동 ${f(m)}`, sl && `1H 60·120이평 ${fl}`].filter(Boolean).join(', ');
 }
 async function early(now, since) { const o = []; await Promise.all(Object.entries(PAIR).map(async ([tf, sm]) => { const [A, B] = await Promise.all([klines(tf, now), klines(sm, now)]), a = W.analyzeTF(A, tf), b = W.analyzeTF(B, sm); for (const L of [true, false]) { const f = earlyOf(a, b, L, since); if (f) o.push(f); } })); return o.sort((a, b) => a.t - b.t); }

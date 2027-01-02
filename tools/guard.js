@@ -7,7 +7,7 @@
    막음: 파동 위치(final.count, 브리핑은 count)가 없거나 1·2·3파, 틀리는 가격, 2파의 몇 번째·모양이 빠지면 막는다(사용자 지시 2027-01-02, ANALYSIS.md 3-0-2).
    막음: 말하는 방식(ANALYSIS.md). '확신도 낮음' 문구, '관점 폐기' 문장 없음, 손절 라인과 1순위 셋업 손절 불일치.
    경고: B5(4H 중파동 반대 패턴 성립 = 4H 대파동 힘의 소멸), B6(2D 중파동이 반대이고 20이평 미도달). 과거 시험에서 피한다고 나아지지 않아 막지 않고, 셋업에 값으로 적게 한다. */
-const fs = require('fs'), W = require('../wet-engine.js'), H = 36e5;
+const F0 = require('./force.js'), fs = require('fs'), W = require('../wet-engine.js'), H = 36e5;
 const isL = s => /^롱/.test(s.dir);
 /* 문구 점검: null = 통과 또는 해당 없음 */
 function text(s) {
@@ -29,6 +29,7 @@ async function forces(T) {
 function judge(F, L) {
   const s = L ? 1 : -1, r = { block: [], warn: [] }, v = (tf, w) => { const A = F[tf], i = A.n - 1; return [A.st[w].k[i], A.st[w].d[i]]; }, f = ([k, d]) => k.toFixed(1) + '/' + d.toFixed(1), no = ([k, d]) => (k - d) * s <= 0;
   const b1 = v('60', 'big'), m1 = v('60', 'mid'), b4 = v('240', 'big'), m4 = v('240', 'mid'), m2 = v('2D', 'mid'), ma = F['2D'].ma[20][F['2D'].n - 1];
+  r.gate = F0.gateAt(F['60'], F['240'], Infinity, L);
   r.val = `1H 대 ${f(b1)} 중 ${f(m1)} · 4H 대 ${f(b4)} 중 ${f(m4)} · 2D 중 ${f(m2)}, 2D 20이평 ${Math.round(ma)}`;
   if (no(b1)) r.block.push(`U4: 1H 대파동 ${f(b1)}이 매매 방향과 반대`);
   const q = W.waveState(F['240'], 'mid', F['240'].n - 1, !L); if (q.n >= 2 && !q.open && q.cross) r.warn.push(`B5: 4H 중파동 ${L ? '쌍봉' : '쌍바닥'}(${q.base.slice(-2).map(x => x.ext.toFixed(1)).join(' → ')})이 성립`);
@@ -40,13 +41,16 @@ if (require.main === module) (async () => {
   const a = process.argv.slice(2); let bad = 0;
   if (a[0] === '--at') {
     const T = Date.parse(a[2]); if (!/^(롱|숏)$/.test(a[1]) || !isFinite(T)) throw new Error('--at 롱|숏 시각(UTC)');
-    const j = judge(await forces(T), a[1] === '롱'); bad = j.block.length;
+    const j = judge(await forces(T), a[1] === '롱'); if (j.gate) j.block.push('큰 차트 반대(준비): ' + j.gate); bad = j.block.length;
     console.log(`${a[1]} ${a[2]} 직전 마감 값: ${j.val}\n${bad ? '[진입 금지] ' + j.block.join(' · ') : '[U4 통과]'}${j.warn.length ? '\n[맞서는 힘] ' + j.warn.join('\n[맞서는 힘] ') : ''}`);
   } else {
     const only = a[0] === '--text'; if (only) a.shift(); if (!a.length) throw new Error('파일을 적으십시오');
     for (const file of a) {
       const j = JSON.parse(fs.readFileSync(file, 'utf8')), list = j.setups || j.plans || [], F = only ? null : await forces(Date.parse(j.asOf || j.createdAt || j.updatedAt));
       list.forEach((s, i) => { const x = text(s), g = F && !/진행 중\)/.test(s.name || '') ? judge(F, isL(s)) : null; if (x) bad++;
+        /* 큰 차트 반대(1H 대파동 반대 + 4H 중파동 또는 1H 이평 기울기 반대)면 '준비'로만 적어야 한다(2027-01-03) */
+        const gt = g && g.gate && s.early && /10분/.test(String(s.trigger)) && !(/준비/.test(String(s.trigger)) && new RegExp('1H 대파동이 %D ' + (isL(s) ? '위' : '아래') + '로 마감').test(String(s.trigger)));
+        if (gt) { bad++; console.log(`[막음] ${file} #${i + 1} ${s.name}: 큰 차트 반대(${g.gate}). trigger 에 '준비'와 '1H 대파동이 %D ${isL(s) ? '위' : '아래'}로 마감한 뒤에만'을 적으십시오`); }
         if (x) console.log(`[막음] ${file} #${i + 1} ${s.name}: ${x} (U4)`);
         else if (!only) console.log(`[통과] #${i + 1} ${s.name}`);
         if (g) for (const w of [...g.block.map(y => y + (s.early ? ' (선진입이라 막지 않음, 확정 전이라는 뜻. 값만 적음)' : s.limit ? ' (되돌림 지정가라 막지 않음, 값만 적음)' : ' → 지금은 진입 불가, 돌아선 뒤에만')), ...g.warn]) console.log(`   맞서는 힘 ${w}`); });

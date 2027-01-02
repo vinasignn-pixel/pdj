@@ -92,5 +92,12 @@ function earlyOf(A, B, L, since) {
     return { dir: L ? '상승' : '하락', nm: `${W.NAME[A.tf]} 대파동 ${L ? '쌍바닥' : '쌍봉'} 선진입 자리`, tf: A.tf, small: f.nm, sseq: f.seq.join('→'), first: r1(S * k0), now: r1(S * k1), k: r1(A.st.big.k[i]), d: r1(A.st.big.d[i]), slope: fl === '엇갈림' ? '엇갈림' : (fl === '상승') === L ? '같음' : '반대', close: f.c, stop, ma20: g(20), ma60: g(60), ma120: g(120), t: T, id: ['early', A.tf, L ? 'L' : 'S', A.b[x].t].join('|') }; }
   return null;
 }
+/* 큰 차트 반대 거르기(사용자 지시 2027-01-03 '같은 실수 반복 금지', 시험 data/bt/early-filter.json): 1H 대파동이 매매 반대쪽이고, 4H 중파동 또는 1H 60·120이평 기울기도 반대이면 진입 자리가 아니라 '준비'.
+   풀리는 조건은 1H 대파동이 %D 를 넘어 마감하는 것. 반대 이유 문자열, 통과면 null. T 까지 마감된 봉만 본다 */
+function gateAt(A1, A4, T, L) {
+  const S = L ? 1 : -1, ix = A => { let i = A.n - 1; while (i >= 0 && A.b[i].t + W.MS[A.tf] > T) i--; return i; }, i = ix(A1), j = ix(A4), v = (A, w, q) => [A.st[w].k[q], A.st[w].d[q]], no = ([k, d]) => S * (k - d) <= 0, f = ([k, d]) => r1(k) + '/' + r1(d);
+  const b = v(A1, 'big', i), m = v(A4, 'mid', j), fl = flow(A1, i), sl = fl === (L ? '하락' : '상승'); if (!no(b) || !(no(m) || sl)) return null;
+  return [`1H 대파동 ${f(b)}`, no(m) && `4H 중파동 ${f(m)}`, sl && `1H 60·120이평 ${fl}`].filter(Boolean).join(', ');
+}
 async function early(now, since) { const o = []; await Promise.all(Object.entries(PAIR).map(async ([tf, sm]) => { const [A, B] = await Promise.all([klines(tf, now), klines(sm, now)]), a = W.analyzeTF(A, tf), b = W.analyzeTF(B, sm); for (const L of [true, false]) { const f = earlyOf(a, b, L, since); if (f) o.push(f); } })); return o.sort((a, b) => a.t - b.t); }
-module.exports = { earlyOf, early, turns, turn20, formingAt, forming, ladder, flow, flow6, small, TFS, WAVE, WATCH, forceAt, scan, klines, forces };
+module.exports = { gateAt, earlyOf, early, turns, turn20, formingAt, forming, ladder, flow, flow6, small, TFS, WAVE, WATCH, forceAt, scan, klines, forces };

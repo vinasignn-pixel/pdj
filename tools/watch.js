@@ -14,7 +14,7 @@ const W = require('../wet-engine.js');
 const S = require('./score.js');
 const F = require('./force.js');
 const PB = require('./pullback.js');
-const NEAR = 0.5, M1 = 6e4, M10 = 6e5, H = 36e5;
+const READY = '준비(큰 차트 반대, 진입 자리 아님)', NEAR = 0.5, M1 = 6e4, M10 = 6e5, H = 36e5;
 
 /* 두 번째 대파동 바닥(봉우리)에서 %K가 돌아섰지만 아직 %D를 못 넘은 상태(형성 중). 진행 중 바닥에서 처음 돌아선 봉의 마감 시각 */
 function forming(A, L) {
@@ -32,7 +32,7 @@ function forming(A, L) {
 const big = (M, tf) => { const A = W.analyzeTF(W.resample(M, W.MS[tf]).filter(b => b.t + W.MS[tf] <= M[M.length - 1].t + M1), tf); if (!A) return null; const i = A.n - 1; return { k: +A.st.big.k[i].toFixed(1), d: +A.st.big.d[i].toFixed(1) }; };
 
 /* 셋업 하나의 지금 상태와 일어난 일. M = 1분 마감봉, now 까지만 */
-function check(M, A, P, s, now) {
+function check(M, A, P, s, now, G = () => null) {
   const L = s.L, g = L ? 1 : -1, px = M[M.length - 1].c, ev = [];
   const o = { key: s.key, early: s.early, dir: L ? '롱' : '숏', name: s.name, zone: s.zone, entry: s.entry, sl: s.sl, tp1: s.tp1, tp2: s.tp2, gapPct: +(g * (px - s.entry) / px * 100).toFixed(2), rrNow: +((s.tp1 - px) / (px - s.sl)).toFixed(2) };
   const t = S.touch(M, s);
@@ -41,14 +41,18 @@ function check(M, A, P, s, now) {
   const dead = M.slice(t.k).find(b => g * ((L ? b.l : b.h) - s.sl) <= 0), lim = dead ? dead.t : Infinity;
   const f = forming(A, L); if (f && f.t > tt && f.t <= lim && f.t <= now) {
     const fp = M[S.at(M, f.t) - 1].c, rr = (s.tp1 - fp) / (fp - s.sl);
-    if (rr >= 1) ev.push({ type: '10분 대파동 형성 중', t: f.t, px: fp, pat: `${f.a}→${f.b}`, rr: +rr.toFixed(2) }); /* 이미 구간에서 멀어져 손익비가 1 미만이면 알리지 않는다 */
+    const why = G(f.t, L); if (rr >= 1) ev.push({ type: why ? READY : '10분 대파동 형성 중', why, t: f.t, px: fp, pat: `${f.a}→${f.b}`, rr: +rr.toFixed(2) }); /* 이미 구간에서 멀어져 손익비가 1 미만이면 알리지 않는다 */
   }
   if (s.early) for (let i = 1; i < A.n; i++) { /* 선진입 셋업: 구간에 닿은 뒤 10분 중파동이 매매 방향으로 돌아선(%K가 %D를 넘은) 첫 마감. 1H 확정은 기다리지 않는다 */
-    const T = A.b[i].t + M10, { k, d } = A.st.mid; if (T <= tt || T > now || T > lim || T >= s.until || !(g * (k[i] - d[i]) > 0 && g * (k[i - 1] - d[i - 1]) <= 0)) continue;
-    const e = A.c[i], rr = (s.tp1 - e) / (e - s.sl); if (rr < 1) continue; ev.push({ type: '선진입 신호(10분 중파동 먼저 돌아섬)', t: T, px: e, pat: `${k[i].toFixed(1)}/${d[i].toFixed(1)}`, rr: +rr.toFixed(2) }); break; }
+    const T = A.b[i].t + M10, { k, d } = A.st.mid; if (T <= tt || T > now || T > lim || T >= s.until || !(g * (k[i] - d[i]) > 0)) continue;
+    const e = A.c[i], rr = (s.tp1 - e) / (e - s.sl), why = G(T, L), x = { t: T, px: e, pat: `${k[i].toFixed(1)}/${d[i].toFixed(1)}`, rr: +rr.toFixed(2) }; if (rr < 1) continue;
+    /* 큰 차트가 반대면 '준비' 한 번만 알리고, 1H 대파동이 %D 를 넘어 마감해 풀리는 순간까지 계속 본다 */
+    if (why) { if (!ev.some(q => q.type === READY)) ev.push({ type: READY, ...x, why }); continue; }
+    ev.push({ type: '선진입 신호(10분 중파동 먼저 돌아섬)', ...x }); break; }
   for (const p of P[L]) {
     if (p.t <= tt || p.t >= s.until || p.t > now || p.t > lim) continue;
-    const rr = g * (s.tp1 - p.px) / (g * (p.px - s.sl));
+    const rr = g * (s.tp1 - p.px) / (g * (p.px - s.sl)), why = G(p.t, L);
+    if (why) { if (rr >= 1 && !ev.some(q => q.type === READY)) ev.push({ type: READY, t: p.t, px: p.px, pat: `${p.w} ${p.a}→${p.b}`, rr: +rr.toFixed(2), why }); continue; }
     ev.push({ type: rr >= 1 ? '10분 신호 확정' : '10분 신호(손익비 1 미만)', t: p.t, px: p.px, pat: `${p.w} ${p.a}→${p.b}`, rr: +rr.toFixed(2) });
     if (rr >= 1) o.state = '신호 확정'; /* 1H·4H 조건이 안 맞았을 수 있으니 다음 신호도 계속 본다 */
   }
@@ -59,12 +63,13 @@ function check(M, A, P, s, now) {
 }
 function evaluate(M, list, now) {
   const A = W.analyzeTF(W.resample(M, M10).filter(b => b.t + M10 <= M[M.length - 1].t + M1), '10'), P = { true: S.patterns(A, true), false: S.patterns(A, false) };
+  const fr = tf => W.analyzeTF(W.resample(M, W.MS[tf]).filter(b => b.t + W.MS[tf] <= M[M.length - 1].t + M1), tf), A1 = fr('60'), A4 = fr('240'), G = (T, L) => A1 && A4 ? F.gateAt(A1, A4, T, L) : null;
   const act = list.filter(s => s.T <= now && now < s.until).sort((a, b) => b.T - a.T), seen = new Set();
   /* 같은 자리(방향·진입·손절)를 다음 분석이 이어 쓰면, 앞 분석에서 이미 닿아 기다리던 상태를 그대로 잇는다 */
   const from = s => { const q = list.filter(x => x.T < s.T && x.until >= s.T && !x.early === !s.early && x.L === s.L && x.entry === s.entry && x.sl === s.sl).sort((a, b) => a.T - b.T)[0];
     if (!q) return s; const m = M.filter(b => b.t < s.T), r = m.length && check(m, A, { true: [], false: [] }, { ...q, tp1: s.tp1 }, s.T);
     return r && r.state === '구간 안 신호 대기' ? { ...s, T: q.T, after: q.after } : s; };
-  return act.filter(s => { const k = [s.L, s.entry, s.sl].join(); return !seen.has(k) && seen.add(k); }).map(s => check(M, A, P, from(s), now));
+  return act.filter(s => { const k = [s.L, s.entry, s.sl].join(); return !seen.has(k) && seen.add(k); }).map(s => check(M, A, P, from(s), now, G));
 }
 module.exports = { evaluate, NEAR };
 
@@ -78,12 +83,13 @@ if (require.main === module) (async () => {
   for (const x of w) for (const e of x.ev) {
     if (e.type === '10분 신호(손익비 1 미만)') continue; /* 매매하지 않는 신호(규칙 S1)는 알리지 않는다 */
     const id = [x.dir, x.entry, x.sl, e.type, e.t].join('|'); if (st.sent.includes(id) || now - e.t > 70 * M1) continue;
-    alerts.push({ ...x, ev: undefined, event: e.type, at: S.kst(e.t), lateMin: Math.round((now - e.t) / M1), px: Math.round(e.px), pat: e.pat, rr: e.rr }); st.sent.push(id);
+    alerts.push({ ...x, ev: undefined, event: e.type, at: S.kst(e.t), lateMin: Math.round((now - e.t) / M1), px: Math.round(e.px), pat: e.pat, rr: e.rr, why: e.why }); st.sent.push(id);
   }
-  let force = [], alive = [], hold, flow6, form = [], early = [], turn20 = [], build, ladder, forceError;
+  let force = [], alive = [], hold, flow6, form = [], early = [], turn20 = [], build, ladder, gate, forceError;
   try {
     const r = await F.forces(now, now - 130 * M1, M[M.length - 1].c), out = ({ t, id, ...x }) => ({ ...x, at: S.kst(t) });
     for (const f of r.fresh) { const id = 'force|' + f.id; if (st.sent.includes(id)) continue; st.sent.push(id); force.push({ ...out(f), lateMin: Math.round((now - f.t) / M1) }); }
+    { const [g1, g4] = await Promise.all(['60', '240'].map(async tf => W.analyzeTF(await F.klines(tf, now), tf))); gate = { 롱: F.gateAt(g1, g4, now, true), 숏: F.gateAt(g1, g4, now, false) }; } /* null = 통과, 글 = '준비'로만 */
     alive = r.alive.map(out); flow6 = await F.flow6(now); ladder = await F.ladder(now);
     for (const f of await F.turn20(now, now - 130 * M1)) if (!st.sent.includes(f.id)) { st.sent.push(f.id); turn20.push({ ...out(f), lateMin: Math.round((now - f.t) / M1) }); }
     for (const f of await F.forming(now, now - 130 * M1)) if (!st.sent.includes(f.id)) { st.sent.push(f.id); form.push({ ...out(f), lateMin: Math.round((now - f.t) / M1) }); }
@@ -108,5 +114,5 @@ if (require.main === module) (async () => {
   } } catch (e) { pullError = String(e.message || e); }
   const live = w.filter(x => ['대기', '구간 안 신호 대기', '신호 확정'].includes(x.state)), near = live.some(x => Math.abs(x.gapPct) <= NEAR || (x.state !== '대기' && x.rrNow >= 1) || (x.state === '구간 안 신호 대기' && x.gapPct <= 1));
   st.sent = st.sent.slice(-300); if (file) fs.writeFileSync(file, JSON.stringify(st));
-  console.log(JSON.stringify({ now: S.kst(now), price: M[M.length - 1].c, big1H: big(M, '60'), big4H: big(M, '240'), alerts, force, alive, hold, flow6, form, early, turn20, build, ladder, forceError, watch: w.map(({ ev, ...x }) => x), pull, pullError, next: near || pullNear ? 10 : 60 }, null, 1));
+  console.log(JSON.stringify({ now: S.kst(now), price: M[M.length - 1].c, big1H: big(M, '60'), big4H: big(M, '240'), alerts, force, alive, hold, flow6, form, early, turn20, build, ladder, gate, forceError, watch: w.map(({ ev, ...x }) => x), pull, pullError, next: near || pullNear ? 10 : 60 }, null, 1));
 })();

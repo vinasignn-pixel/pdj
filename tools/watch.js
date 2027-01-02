@@ -74,7 +74,7 @@ if (require.main === module) (async () => {
     const id = [x.dir, x.entry, x.sl, e.type, e.t].join('|'); if (st.sent.includes(id) || now - e.t > 70 * M1) continue;
     alerts.push({ ...x, ev: undefined, event: e.type, at: S.kst(e.t), lateMin: Math.round((now - e.t) / M1), px: Math.round(e.px), pat: e.pat, rr: e.rr }); st.sent.push(id);
   }
-  let force = [], alive = [], hold, flow6, form = [], turn20 = [], ladder, forceError;
+  let force = [], alive = [], hold, flow6, form = [], turn20 = [], build, ladder, forceError;
   try {
     const r = await F.forces(now, now - 130 * M1, M[M.length - 1].c), out = ({ t, id, ...x }) => ({ ...x, at: S.kst(t) });
     for (const f of r.fresh) { const id = 'force|' + f.id; if (st.sent.includes(id)) continue; st.sent.push(id); force.push({ ...out(f), lateMin: Math.round((now - f.t) / M1) }); }
@@ -87,8 +87,11 @@ if (require.main === module) (async () => {
         /* 같은 가격(0.5% 안)에서 3시간 안에 반대 신호가 또 나오면 chop: 방향 없는 횡보라 알리지 않는다(2027-01-02 사용자 지적) */
         const l = st.lastHold, chop = !!l && l.dir !== f.dir && f.t - l.t <= 108e5 && Math.abs(f.close / l.px - 1) <= 0.005; if (!chop) st.lastHold = { dir: f.dir, px: f.close, t: f.t };
         hold.fresh.push({ ...out(f), chop, lateMin: Math.round((now - f.t) / M1) }); } }
+    /* WANT='롱' 또는 '숏': 포지션이 없어도 그 방향 힘이 단기 차트(10분·30분 중·대파동, 1H 중파동)에 모이면 알린다(2027-01-02 사용자 요청). 모임 = 대파동 두 번째 바닥 형성 중 중파동 먼저 꺾임, 확정 = 패턴 + 이평 변곡. 3시간·0.5% 안의 같은 단계 반복은 한 번만 */
+    if (process.env.WANT) { const L = process.env.WANT === '롱', px = M[M.length - 1].c, a = (await F.forming(now, now - 130 * M1, ['10', '30'])).filter(f => (f.dir === '상승') === L).map(f => ({ ...f, kind: '모임' })), b = (await F.small(now, L, px)).filter(f => f.turn && now - f.t <= 130 * M1).map(f => ({ ...f, kind: '확정' })); build = []; st.build ??= {};
+      for (const f of [...a, ...b].sort((x, y) => x.t - y.t)) { const id = 'build|' + f.kind + f.id; if (st.sent.includes(id)) continue; st.sent.push(id); if (f.broken || (L ? px <= f.stop : px >= f.stop)) continue; /* 알리기 전에 이미 바닥이 깨진 것 */ const l = st.build[f.kind]; if (l && f.t - l.t <= 108e5 && Math.abs(f.close / l.px - 1) <= 0.005) continue; st.build[f.kind] = { t: f.t, px: f.close }; build.push({ ...out(f), lateMin: Math.round((now - f.t) / M1) }); } }
   } catch (e) { forceError = String(e.message || e); }
   const live = w.filter(x => ['대기', '구간 안 신호 대기', '신호 확정'].includes(x.state)), near = live.some(x => Math.abs(x.gapPct) <= NEAR || (x.state !== '대기' && x.rrNow >= 1) || (x.state === '구간 안 신호 대기' && x.gapPct <= 1));
   st.sent = st.sent.slice(-300); if (file) fs.writeFileSync(file, JSON.stringify(st));
-  console.log(JSON.stringify({ now: S.kst(now), price: M[M.length - 1].c, big1H: big(M, '60'), big4H: big(M, '240'), alerts, force, alive, hold, flow6, form, turn20, ladder, forceError, watch: w.map(({ ev, ...x }) => x), next: near ? 10 : 60 }, null, 1));
+  console.log(JSON.stringify({ now: S.kst(now), price: M[M.length - 1].c, big1H: big(M, '60'), big4H: big(M, '240'), alerts, force, alive, hold, flow6, form, turn20, build, ladder, forceError, watch: w.map(({ ev, ...x }) => x), next: near ? 10 : 60 }, null, 1));
 })();

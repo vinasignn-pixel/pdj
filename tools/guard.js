@@ -75,7 +75,9 @@ if (require.main === module) (async () => {
         const self = Date.parse(j.createdAt || j.updatedAt), old = SC.collect().filter(x => x.T < self - 6e4), live = list.filter(s => !/진행 중\)/.test(s.name || '')), slOf = s => s.lv && s.lv.sl ? +s.lv.sl : +String(s.sl).replace(/,/g, '').match(/\d+(\.\d+)?/)[0];
         for (const s of live) { const L = isL(s), sl = slOf(s); if (s.limit || old.some(x => x.L === L && +x.sl === sl)) continue; /* 이미 안내한 손절은 옮기지 않는다. limit 은 pullback.js 가 1 ATR 띄움 */
           if (!isFinite(s.swing)) say3(`'${s.name}': swing(손절 기준이 된 직전 1H 고점·저점 숫자)이 없습니다`);
-          else if ((L ? s.swing - sl : sl - s.swing) < E.GAP * lv.atr1H - 2) say3(`'${s.name}': 손절 ${sl}이 직전 고점·저점 ${s.swing}에서 ${Math.round(Math.abs(sl - s.swing))}만 떨어졌습니다. 1H 평균폭 절반 ${Math.round(E.GAP * lv.atr1H)} 이상 띄우십시오`); }
+          else if ((L ? s.swing - sl : sl - s.swing) < E.GAP * lv.atr1H - 2) say3(`'${s.name}': 손절 ${sl}이 직전 고점·저점 ${s.swing}에서 ${Math.round(Math.abs(sl - s.swing))}만 떨어졌습니다. 1H 평균폭 절반 ${Math.round(E.GAP * lv.atr1H)} 이상 띄우십시오`);
+          const nz = z => (String(z || '').match(/\d[\d,]*(?:\.\d+)?/g) || []).map(x => +x.replace(/,/g, '')), e0 = s.lv ? (L ? Math.max(...s.lv.entry) : Math.min(...s.lv.entry)) : +s.entry, t1 = s.lv ? +s.lv.tp1 : nz(s.tp1)[0], t2 = s.lv ? +s.lv.tp2 : nz(s.tp2)[0], rt = (t1 - e0) / (t2 - e0);
+          if (self >= Date.parse('2027-01-02T16:20:00Z') && !(Math.abs(rt - E.TP1) <= .05)) say3(`'${s.name}': 1차 익절 ${t1}이 목표 ${t2}까지 거리의 ${Math.round(rt * 100)}%입니다. 70%(${Math.round(e0 + E.TP1 * (t2 - e0))})에 두십시오`); }
         const mine = live.filter(s => isL(s) === L0 && s.ma);
         if (lv.list.length && !mine.length && !(j.noMa && j.noMa.length > 10)) say3("30분 이평 타점(ma) 셋업이 없습니다. tools/entry.js 를 돌려 넣거나, 손익비 1 이상인 자리가 없으면 noMa 에 이유를 적으십시오");
         for (const s of mine) { const m = s.ma; if (![10, 20, 40, 60, 120].includes(m.p) || !isFinite(m.px) || !m.reach || !isFinite(m.reach.h24) || !m.fib) say3(`'${s.name}': ma 에 p·px·reach{h3,h6,h24}·fib 가 모두 있어야 합니다`);

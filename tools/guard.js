@@ -48,7 +48,7 @@ if (require.main === module) (async () => {
       list.forEach((s, i) => { const x = text(s), g = F && !/진행 중\)/.test(s.name || '') ? judge(F, isL(s)) : null; if (x) bad++;
         if (x) console.log(`[막음] ${file} #${i + 1} ${s.name}: ${x} (U4)`);
         else if (!only) console.log(`[통과] #${i + 1} ${s.name}`);
-        if (g) for (const w of [...g.block.map(y => y + ' → 지금은 진입 불가, 돌아선 뒤에만'), ...g.warn]) console.log(`   맞서는 힘 ${w}`); });
+        if (g) for (const w of [...g.block.map(y => y + (s.limit ? ' (되돌림 지정가라 막지 않음, 값만 적음)' : ' → 지금은 진입 불가, 돌아선 뒤에만')), ...g.warn]) console.log(`   맞서는 힘 ${w}`); });
       const ct = j.final ? j.final.count : j.count, cb = !Array.isArray(ct) || !ct.length ? '칸이 없습니다' : ct.some(x => !x.tf || !/상승|하락/.test(x.dir) || ![1, 2, 3].includes(x.wave) || !isFinite(x.wrong) || typeof x.wrong !== 'number') ? 'tf·방향·1~3파·틀리는 가격(숫자) 중 빠진 것이 있습니다' : ct.some(x => x.wave === 2 && (!x.leg || !x.shape)) ? '2파의 몇 번째(leg)와 모양(shape)이 빠졌습니다' : ''; if (cb) { bad++; console.log(`[막음] ${file} 파동 위치: ${cb} (ANALYSIS.md 3-0-2)`); }
       const pub = JSON.stringify(j, (k, x) => k === 'conf' ? undefined : x), say = (j.final ? j.final.text : j.invalid) || ''; // 말하는 방식(사용자 지시 2027-01-02)
       if (/확신도[^.'"]{0,15}낮/.test(pub) || list.some(s => /^낮음/.test(s.prob || '')) || /^낮음/.test(j.confidence || '')) { bad++; console.log(`[막음] ${file} 말투: '확신도 낮음' 대신 손절 라인과 맞은 조건 수를 씁니다(등급은 conf 에만)`); }

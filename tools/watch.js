@@ -73,7 +73,8 @@ function evaluate(M, list, now) {
   const from = s => { const q = list.filter(x => x.T < s.T && x.until >= s.T && !x.early === !s.early && x.L === s.L && x.entry === s.entry && x.sl === s.sl).sort((a, b) => a.T - b.T)[0];
     if (!q) return s; const m = M.filter(b => b.t < s.T), r = m.length && check(m, A, { true: [], false: [] }, { ...q, tp1: s.tp1 }, s.T);
     return r && r.state === '구간 안 신호 대기' ? { ...s, T: q.T, after: q.after } : s; };
-  return act.filter(s => { const k = [s.L, s.entry, s.sl].join(); return !seen.has(k) && seen.add(k); }).map(s => check(M, A, P, from(s), now, G));
+  const pub = list.filter(x => x.T <= now && x.zone); /* 한 목록(live-setups.js, 2027-01-03): 나중 분석·브리핑·수시 셋업에 밀려난 '대기' 자리는 알리지 않는다. 이미 닿은 자리는 끝까지 본다 */
+  return act.filter(s => { const k = [s.L, s.entry, s.sl].join(); return !seen.has(k) && seen.add(k); }).map(s => check(M, A, P, from(s), now, G)).filter((r, i) => { const s = act.find(x => x.key === r.key); return r.state !== '대기' || !s || !s.zone || !require('../live-setups.js').replaced(s, pub); });
 }
 module.exports = { evaluate, NEAR };
 

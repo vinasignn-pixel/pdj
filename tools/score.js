@@ -203,6 +203,7 @@ if (require.main === module) (async () => {
   if (process.argv.includes('--last')) { const L = {}; for (const s of list) L[s.src] = s.T; show = list.filter(s => s.T === L[s.src] || (s.ledger && (!s.ledger.t1 || s.ledger.t1 > Date.now() - 24 * H))); }
   for (const s of show) console.log(`${s.key} ${s.L ? '롱' : '숏'} ${s.entry} 손절 ${s.sl} 익절 ${s.tp1}/${s.tp2} | ${s.name}\n   기록: ${f(s.ledger)}\n   기계: ${f(s.signal)}\n   구간 도달: ${f(s.touch)}`);
   console.log('\n[성적 줄] ' + line);
+  if (RU.freeze) { const z = RU.freeze, n = LG.fills.filter(g => Date.parse(g.at) >= Date.parse(z.since)).length, end = n >= z.needFills || Date.now() >= Date.parse(z.until); console.log(`[규칙 고정] ${kst(Date.parse(z.since))}부터 체결 ${n}/${z.needFills}건, 늦어도 ${kst(Date.parse(z.until))}까지` + (end ? ' → 기간이 끝났습니다. 후보를 모아 사용자에게 물으십시오' : '. 규칙은 바꾸지 말고 후보로만 적으십시오')); }
   console.log('[손절 원인] 구간 도달 기준', JSON.stringify(S.touch.causes), '· 기록 기준', JSON.stringify(S.ledger.causes));
   console.log('[확인 필요]', todo.length ? todo.join(', ') + ' → ledger.json 의 fills(체결) 또는 skips(안 맞은 조건)에 적으십시오' : '없음');
   console.log('[후보 규칙]', rules.filter(r => r.n).map(r => `${r.id} ${r.n}/${RU.need}건 적용 ${r.with}R vs 미적용 ${r.without}R${r.ready ? ' ← 채택 검토' : ''}`).join(' · ') || '쌓인 사례 없음');

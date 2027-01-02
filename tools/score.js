@@ -176,7 +176,10 @@ function sum(list, k) {
   /* 승패는 1차 익절에 닿았는지로 가른다. 누적 R은 진행 중인 물량을 마지막 가격으로 평가해 더한 값 */
   return { fills: x.length, tp1: n(r => /익절/.test(r.out)), sl: n(r => r.out === '손절'), open: n(r => r.out === '진행 중'), sumR: +x.reduce((a, r) => a + r.R, 0).toFixed(2) };
 }
-module.exports = { collect, bars, run, cause, touch, patterns, scoreAll, sum, at, kst, COST };
+/* 메인 관점 하나(사용자 결정 2027-01-03, data/analysis/main-view.json). 반대 방향 셋업은 폐기 가격을 넘은 뒤의 계획(after)일 때만 허용 */
+const mainView = () => { const p = path.join(AN, 'main-view.json'); return fs.existsSync(p) ? rd(p) : null; };
+const fits = (v, L, after) => !v || (v.dir === '롱') === L || !!(after && (v.dir === '숏' ? after.side === '위' && after.px >= v.invalid : after.side === '아래' && after.px <= v.invalid));
+module.exports = { mainView, fits, afterOf, collect, bars, run, cause, touch, patterns, scoreAll, sum, at, kst, COST };
 
 const avg = a => a.length ? +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(2) : null;
 if (require.main === module) (async () => {

@@ -66,7 +66,8 @@ function check(M, A, P, s, now, G = () => null) {
 function evaluate(M, list, now) {
   const A = W.analyzeTF(W.resample(M, M10).filter(b => b.t + M10 <= M[M.length - 1].t + M1), '10'), P = { true: S.patterns(A, true), false: S.patterns(A, false) };
   const fr = tf => W.analyzeTF(W.resample(M, W.MS[tf]).filter(b => b.t + W.MS[tf] <= M[M.length - 1].t + M1), tf), A1 = fr('60'), A4 = fr('240'), G = (T, L, n) => A1 && A4 ? F.gateAt(A1, A4, T, L, n) : null; /* n = 셋업의 need1H: 1H 대파동이 반대면 다른 조건과 상관없이 준비 */
-  const act = list.filter(s => s.T <= now && now < s.until).sort((a, b) => b.T - a.T), seen = new Set();
+  const V = process.env.ASOF ? null : S.mainView(); /* 메인 관점과 반대인 셋업은 폐기 가격 뒤의 계획만 본다 */
+  const act = list.filter(s => S.fits(V, s.L, s.after) && s.T <= now && now < s.until).sort((a, b) => b.T - a.T), seen = new Set();
   /* 같은 자리(방향·진입·손절)를 다음 분석이 이어 쓰면, 앞 분석에서 이미 닿아 기다리던 상태를 그대로 잇는다 */
   const from = s => { const q = list.filter(x => x.T < s.T && x.until >= s.T && !x.early === !s.early && x.L === s.L && x.entry === s.entry && x.sl === s.sl).sort((a, b) => a.T - b.T)[0];
     if (!q) return s; const m = M.filter(b => b.t < s.T), r = m.length && check(m, A, { true: [], false: [] }, { ...q, tp1: s.tp1 }, s.T);
@@ -87,6 +88,8 @@ if (require.main === module) (async () => {
     const id = [x.dir, x.entry, x.sl, e.type, e.t].join('|'); if (st.sent.includes(id) || now - e.t > 70 * M1) continue;
     alerts.push({ ...x, ev: undefined, event: e.type, at: S.kst(e.t), lateMin: Math.round((now - e.t) / M1), px: Math.round(e.px), pat: e.pat, rr: e.rr, why: e.why }); st.sent.push(id);
   }
+  const mv = S.mainView(); let mainView = null;
+  if (mv) { const t0 = Date.parse(mv.since), up = mv.dir === '숏', h = M.find(b => b.t >= t0 && (up ? b.h > mv.invalid : b.l < mv.invalid)), id = ['main', mv.dir, mv.invalid, mv.since].join('|'); mainView = { dir: mv.dir, invalid: mv.invalid, broken: h ? S.kst(h.t) : null }; /* broken 은 깨진 시각, 새로 깨졌으면 fresh */ if (h && !st.sent.includes(id)) { st.sent.push(id); mainView.fresh = true; } }
   let force = [], alive = [], hold, flow6, form = [], early = [], turn20 = [], build, ladder, gate, forceError;
   try {
     const r = await F.forces(now, now - 130 * M1, M[M.length - 1].c), out = ({ t, id, ...x }) => ({ ...x, at: S.kst(t) });
@@ -116,5 +119,5 @@ if (require.main === module) (async () => {
   } } catch (e) { pullError = String(e.message || e); }
   const live = w.filter(x => ['대기', '구간 안 신호 대기', '신호 확정'].includes(x.state)), near = live.some(x => Math.abs(x.gapPct) <= NEAR || (x.state !== '대기' && x.rrNow >= 1) || (x.state === '구간 안 신호 대기' && x.gapPct <= 1));
   st.sent = st.sent.slice(-300); if (file) fs.writeFileSync(file, JSON.stringify(st));
-  console.log(JSON.stringify({ now: S.kst(now), price: M[M.length - 1].c, big1H: big(M, '60'), big4H: big(M, '240'), alerts, force, alive, hold, flow6, form, early, turn20, build, ladder, gate, forceError, watch: w.map(({ ev, ...x }) => x), pull, pullError, next: near || pullNear ? 10 : 60 }, null, 1));
+  console.log(JSON.stringify({ now: S.kst(now), price: M[M.length - 1].c, mainView, big1H: big(M, '60'), big4H: big(M, '240'), alerts, force, alive, hold, flow6, form, early, turn20, build, ladder, gate, forceError, watch: w.map(({ ev, ...x }) => x), pull, pullError, next: near || pullNear ? 10 : 60 }, null, 1));
 })();

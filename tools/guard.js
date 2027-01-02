@@ -59,6 +59,16 @@ if (require.main === module) (async () => {
       if (/확신도[^.'"]{0,15}낮/.test(pub) || list.some(s => /^낮음/.test(s.prob || '')) || /^낮음/.test(j.confidence || '')) { bad++; console.log(`[막음] ${file} 말투: '확신도 낮음' 대신 손절 라인과 맞은 조건 수를 씁니다(등급은 conf 에만)`); }
       if (!/관점\s*폐기/.test(say)) { bad++; console.log(`[막음] ${file} 말투: '손절 라인 ○○을 넘으면 관점 폐기' 문장이 없습니다`); }
       if (j.final) { const top = list.find(s => s.dir === j.final.dir); if (!top || +top.sl !== +j.final.invalid) { bad++; console.log(`[막음] ${file} 손절 라인 ${j.final.invalid} 이 1순위 ${j.final.dir} 셋업 손절 ${top && top.sl} 과 다릅니다`); } }
+      /* 메인 관점 하나(사용자 결정 2027-01-03): 방향·폐기 가격이 main-view.json 과 같고, 반대 셋업은 폐기 가격 뒤의 계획만, 같은 가격대에 롱·숏을 함께 내지 않는다 */
+      const SC = require('./score.js'), mv = SC.mainView();
+      if (mv && Date.parse(j.createdAt || j.updatedAt || j.asOf) >= Date.parse(mv.since)) {
+        const dv = String((j.final ? j.final.dir : j.view) || '').slice(0, 1) === '롱' ? '롱' : '숏', say2 = m => { bad++; console.log(`[막음] ${file} 메인 관점: ${m}`); };
+        if (dv !== mv.dir) say2(`결론 ${dv}이 메인 관점 ${mv.dir}과 다릅니다. 폐기 가격 ${mv.invalid}을 넘었거나 기준 차트의 힘이 바뀌었을 때만 main-view.json 을 이유와 함께 고치십시오`);
+        if (j.final && +j.final.invalid !== +mv.invalid) say2(`폐기 가격 ${j.final.invalid}이 main-view.json 의 ${mv.invalid}과 다릅니다`);
+        const zn = s => { const z = s.lv && Array.isArray(s.lv.entry) ? s.lv.entry : (String(s.zone || s.entry || '').match(/\d[\d,]*(?:\.\d+)?/g) || []).map(x => +x.replace(/,/g, '')); return z.length ? [Math.min(...z), Math.max(...z)] : null; }, af = s => SC.afterOf(s);
+        for (const s of list) { if (/진행 중\)/.test(s.name || '')) continue; if (!SC.fits(mv, isL(s), af(s))) say2(`'${s.name}'은 반대 방향인데 폐기 가격 ${mv.invalid} 뒤의 계획이 아닙니다(after 를 넣거나 빼십시오)`); }
+        const lv = list.filter(s => !/진행 중\)/.test(s.name || '')); for (const a1 of lv.filter(isL)) for (const b1 of lv.filter(s => !isL(s))) { const p = zn(a1), q = zn(b1); if (p && q && p[0] <= q[1] && q[0] <= p[1] && !af(a1) && !af(b1)) say2(`'${a1.name}'과 '${b1.name}'이 같은 가격대입니다`); }
+      }
       const v = j.final ? j.final.dir : j.view; if (!/^(롱|숏)/.test(v || '')) { bad++; console.log(`[막음] ${file} 결론 '${String(v).slice(0, 20)}': 롱 또는 숏 관점이 있어야 합니다(관점 필수)`); }
       if (F) console.log('   값: ' + judge(F, true).val);
     }

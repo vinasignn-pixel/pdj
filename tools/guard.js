@@ -6,6 +6,7 @@
    막음: 결론 방향(final.dir, 브리핑은 view 첫머리)이 롱·숏이 아니면 막는다(사용자 결정 2027-01-02 '관점 필수'). 최근 5번 중 관점이 나온 횟수도 보여 준다.
    막음: 파동 위치(final.count, 브리핑은 count)가 없거나 1·2·3파, 틀리는 가격, 2파의 몇 번째·모양이 빠지면 막는다(사용자 지시 2027-01-02, ANALYSIS.md 3-0-2).
    막음: 말하는 방식(ANALYSIS.md). '확신도 낮음' 문구, '관점 폐기' 문장 없음, 손절 라인과 1순위 셋업 손절 불일치.
+   막음: 결론 첫 문장이 '할 일: …(가격)'이 아니거나, 결론에 양쪽을 다 말하는 문장이 있을 때(사용자 지시 2027-01-03).
    막음: 30분 이평 타점·손절 간격(사용자 결정 2027-01-03, ANALYSIS.md 3-2, tools/entry.js). 새 셋업은 swing(직전 1H 고점·저점)에서 1H 평균폭 절반 이상 띄운 sl 이어야 하고, 메인 방향에 ma 셋업이 하나 있어야 한다.
    경고: B5(4H 중파동 반대 패턴 성립 = 4H 대파동 힘의 소멸), B6(2D 중파동이 반대이고 20이평 미도달). 과거 시험에서 피한다고 나아지지 않아 막지 않고, 셋업에 값으로 적게 한다. */
 const F0 = require('./force.js'), fs = require('fs'), W = require('../wet-engine.js'), H = 36e5;
@@ -59,6 +60,11 @@ if (require.main === module) (async () => {
       const pub = JSON.stringify(j, (k, x) => k === 'conf' ? undefined : x), say = (j.final ? j.final.text : j.invalid) || ''; // 말하는 방식(사용자 지시 2027-01-02)
       if (/확신도[^.'"]{0,15}낮/.test(pub) || list.some(s => /^낮음/.test(s.prob || '')) || /^낮음/.test(j.confidence || '')) { bad++; console.log(`[막음] ${file} 말투: '확신도 낮음' 대신 손절 라인과 맞은 조건 수를 씁니다(등급은 conf 에만)`); }
       if (!/관점\s*폐기/.test(say)) { bad++; console.log(`[막음] ${file} 말투: '손절 라인 ○○을 넘으면 관점 폐기' 문장이 없습니다`); }
+      if (Date.parse(j.createdAt || j.updatedAt || j.asOf) >= Date.parse('2027-01-02T16:30:00Z')) { /* 할 일 하나(사용자 지시 2027-01-03 01:20) */
+        const act = String((j.final ? j.final.text : j.headline) || ''), both = [act, j.view, j.final ? '' : j.invalid].join(' ').match(/[^.]{0,30}(수도 있|않을 수 있|할 수 있|될 수 있|가능성)[^.]{0,15}/);
+        if (!/^할 일:[^.]*\d{2},?\d{3}/.test(act)) { bad++; console.log(`[막음] ${file} 말투: 결론 첫 문장은 '할 일: …'로 시작하고 가격이 있어야 합니다`); }
+        if (both) { bad++; console.log(`[막음] ${file} 말투: 양쪽을 다 말하는 문장 '${both[0].trim()}'. 할 일과 틀리는 가격으로 바꾸십시오`); }
+      }
       if (j.final) { const top = list.find(s => s.dir === j.final.dir); if (!top || +top.sl !== +j.final.invalid) { bad++; console.log(`[막음] ${file} 손절 라인 ${j.final.invalid} 이 1순위 ${j.final.dir} 셋업 손절 ${top && top.sl} 과 다릅니다`); } }
       /* 메인 관점 하나(사용자 결정 2027-01-03): 방향·폐기 가격이 main-view.json 과 같고, 반대 셋업은 폐기 가격 뒤의 계획만, 같은 가격대에 롱·숏을 함께 내지 않는다 */
       const SC = require('./score.js'), mv = SC.mainView();

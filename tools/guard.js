@@ -13,6 +13,7 @@ const isL = s => /^롱/.test(s.dir);
 function text(s) {
   const t = [s.trigger, s.entry].filter(x => typeof x === 'string').join(' '), L = isL(s);
   if (/진행 중\)/.test(s.name || '') || !/10분/.test(t)) return null;
+  if (s.early) return /1H[^.]*대파동[^.]*(두 번째|세 번째)[^.]*확정 전/.test(t) ? null : "선진입 셋업은 trigger 에 '1H 대파동 두 번째 바닥(봉우리) 확정 전'과 근거 값을 적어야 합니다";
   if (/1H 중파동\s*(또는|이나|나|혹은|\/)\s*(1H )?대파동|1H 대파동\s*(또는|이나|나|혹은|\/)\s*(1H )?중파동|1H 중[·/]대파동 중/.test(t)) return "'1H 중파동 또는 대파동'은 1H 대파동이 반대여도 통과됩니다";
   const m = [...t.matchAll(/1H(?:[·, ]+\d+H)*\s*대파동[^.]{0,30}?%D\s*(위|아래)/g)].map(x => x[1]);
   if (!m.length) return '1H 대파동 방향 조건이 없습니다';
@@ -48,7 +49,7 @@ if (require.main === module) (async () => {
       list.forEach((s, i) => { const x = text(s), g = F && !/진행 중\)/.test(s.name || '') ? judge(F, isL(s)) : null; if (x) bad++;
         if (x) console.log(`[막음] ${file} #${i + 1} ${s.name}: ${x} (U4)`);
         else if (!only) console.log(`[통과] #${i + 1} ${s.name}`);
-        if (g) for (const w of [...g.block.map(y => y + (s.limit ? ' (되돌림 지정가라 막지 않음, 값만 적음)' : ' → 지금은 진입 불가, 돌아선 뒤에만')), ...g.warn]) console.log(`   맞서는 힘 ${w}`); });
+        if (g) for (const w of [...g.block.map(y => y + (s.early ? ' (선진입이라 막지 않음, 확정 전이라는 뜻. 값만 적음)' : s.limit ? ' (되돌림 지정가라 막지 않음, 값만 적음)' : ' → 지금은 진입 불가, 돌아선 뒤에만')), ...g.warn]) console.log(`   맞서는 힘 ${w}`); });
       const ct = j.final ? j.final.count : j.count, cb = !Array.isArray(ct) || !ct.length ? '칸이 없습니다' : ct.some(x => !x.tf || !/상승|하락/.test(x.dir) || ![1, 2, 3].includes(x.wave) || !isFinite(x.wrong) || typeof x.wrong !== 'number') ? 'tf·방향·1~3파·틀리는 가격(숫자) 중 빠진 것이 있습니다' : ct.some(x => x.wave === 2 && (!x.leg || !x.shape)) ? '2파의 몇 번째(leg)와 모양(shape)이 빠졌습니다' : ''; if (cb) { bad++; console.log(`[막음] ${file} 파동 위치: ${cb} (ANALYSIS.md 3-0-2)`); }
       const pub = JSON.stringify(j, (k, x) => k === 'conf' ? undefined : x), say = (j.final ? j.final.text : j.invalid) || ''; // 말하는 방식(사용자 지시 2027-01-02)
       if (/확신도[^.'"]{0,15}낮/.test(pub) || list.some(s => /^낮음/.test(s.prob || '')) || /^낮음/.test(j.confidence || '')) { bad++; console.log(`[막음] ${file} 말투: '확신도 낮음' 대신 손절 라인과 맞은 조건 수를 씁니다(등급은 conf 에만)`); }

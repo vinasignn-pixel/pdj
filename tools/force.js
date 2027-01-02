@@ -79,4 +79,18 @@ function turns(A, L) {
       T = il; d = 1; hi = x; ih = i; } } }
   return out; }
 async function turn20(now, since) { const o = []; await Promise.all(['120', '240', '360'].map(async tf => { const A = W.analyzeTF(await klines(tf, now), tf); for (const L of [true, false]) o.push(...turns(A, L).filter(x => x.t > since)); })); return o.sort((a, b) => a.t - b.t); }
-module.exports = { turns, turn20, formingAt, forming, ladder, flow, flow6, small, TFS, WAVE, WATCH, forceAt, scan, klines, forces };
+/* 선진입(사용자 지시 2027-01-02 21:05 '확정 전 작은 파동의 흐름과 확정될 확률을 보고 우선 진입'): 큰 차트 대파동의 첫 바닥이 과열권(20/80)이고 두 번째 바닥이 아직 확정 전(%K<=%D, 첫 바닥 -3 이상)인데
+   짝이 되는 작은 차트 대파동이 먼저 쌍바닥을 확정한 첫 순간. 성적 data/bt/early.json(tools/gym/early-cut.py). slope = 그 차트 60·120이평 기울기가 같음/반대/엇갈림 */
+const PAIR = { '60': '10', '120': '30', '240': '60', '360': '120' };
+function earlyOf(A, B, L, since) {
+  const S = L ? 1 : -1, i = A.n - 1, K = j => S * A.st.big.k[j], dn = j => K(j) <= S * A.st.big.d[j], ms = W.MS[A.tf], px = b => L ? b.l : b.h; if (!dn(i)) return null;
+  let x = i; while (x > 60 && dn(x - 1)) x--; let e = x - 1; while (e > 60 && !dn(e)) e--; let a = e; while (a > 60 && dn(a - 1)) a--;
+  const low = (f, p, q) => { let m = Infinity; for (let j = p; j <= q; j++) m = Math.min(m, f(j)); return m; }, k0 = low(K, a, e), k1 = low(K, x, i); if (k1 < k0 - 3 || !(L ? k0 < 20 : -k0 > 80)) return null;
+  for (let j = 60; j < B.n; j++) { const T = B.b[j].t + W.MS[B.tf]; if (T < A.b[x].t + ms) continue; const f = forceAt(B, 'big', j, L); if (!f) continue;
+    if (T <= since) return null; /* 이 구간의 첫 신호는 이미 지나감 */
+    const fl = flow(A, i), stop = S * Math.min(low(q => S * px(A.b[q]), a, i), ...B.b.slice(-12).map(b => S * px(b))), g = p => Math.round(A.ma[p][i]);
+    return { dir: L ? '상승' : '하락', nm: `${W.NAME[A.tf]} 대파동 ${L ? '쌍바닥' : '쌍봉'} 선진입 자리`, tf: A.tf, small: f.nm, sseq: f.seq.join('→'), first: r1(S * k0), now: r1(S * k1), k: r1(A.st.big.k[i]), d: r1(A.st.big.d[i]), slope: fl === '엇갈림' ? '엇갈림' : (fl === '상승') === L ? '같음' : '반대', close: f.c, stop, ma20: g(20), ma60: g(60), ma120: g(120), t: T, id: ['early', A.tf, L ? 'L' : 'S', A.b[x].t].join('|') }; }
+  return null;
+}
+async function early(now, since) { const o = []; await Promise.all(Object.entries(PAIR).map(async ([tf, sm]) => { const [A, B] = await Promise.all([klines(tf, now), klines(sm, now)]), a = W.analyzeTF(A, tf), b = W.analyzeTF(B, sm); for (const L of [true, false]) { const f = earlyOf(a, b, L, since); if (f) o.push(f); } })); return o.sort((a, b) => a.t - b.t); }
+module.exports = { earlyOf, early, turns, turn20, formingAt, forming, ladder, flow, flow6, small, TFS, WAVE, WATCH, forceAt, scan, klines, forces };
